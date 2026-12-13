@@ -25,6 +25,7 @@ with sync_playwright() as pw:
  to(47);p.keyboard.press('ArrowLeft');to(59);p.keyboard.press('ArrowDown');to(61);snap(5)
  to(66);snap(6);assert not p.evaluate('trial.visible().some(Boolean)');assert step(0)[3]==3
  step(2);snap(7);assert p.evaluate('trial.visible().every(Boolean)')
+ to(96);assert step(.32)[0]=='capture';snap(8);assert step(.73)[0]=='capture';snap(9)
  assert step(100)[0]=='lost'
  p.click('#start');assert step(.1)[3]==3
  assert not errors

@@ -105,7 +105,7 @@ for (const p of parents) {
     if (b.isBone) p.bones[b.name] = { b, q: b.quaternion.clone() };
   });
 }
-function animateParent(p, timing, phase, effort) {
+function animateParent(p, timing, phase, effort, stride) {
   const list = Object.values(p.bones);
   for (const { b, q } of list) b.quaternion.copy(q);
   p.mixer.setTime(timing);
@@ -117,10 +117,16 @@ function animateParent(p, timing, phase, effort) {
   function pitch(name, angle) {
     const b = p.bones[name].b;
     b.parent.getWorldQuaternion(inv).invert().multiply(p.root.quaternion);
-    turn.setFromAxisAngle(V(1, 0, 0).applyQuaternion(inv), angle);
+    turn.setFromAxisAngle(
+      V(1, 0, 0).applyQuaternion(inv),
+      angle * (name.startsWith("Arm") || name.startsWith("Elbow") ? 1 : stride),
+    );
     b.quaternion.premultiply(turn);
   }
-  pitch("Chest", 0.16 + 0.04 * cos(phase * 2));
+  pitch(
+    "Chest",
+    0.16 + 0.04 * cos(phase * 2) + game.duck * 0.38 + game.stumble * 0.17,
+  );
   pitch("Head", -0.08);
   for (const s of [-1, 1]) {
     const swing = s * sin(phase),
@@ -139,30 +145,51 @@ function family(home, t) {
     const evt = game.throws.find(([z, k, id]) => id === i && z >= game.d - 3);
     const eta = evt ? (evt[0] - game.d) / game.speed : 100;
     const pace = game.pace * 2 * PI + i * 1.35;
-    const gap = game.gap + i * 0.22;
+    const stop = T.MathUtils.smoothstep(game.caught, 0.1, 0.82);
+    const gap = T.MathUtils.lerp(game.gap + i * 0.22, -0.38, stop);
+    const stride = 1 - stop;
     const visible = game.pursuit > 0;
     root.visible = shade.visible = home || visible;
     shot.visible = false;
     if (!home && !visible && eta > 0.62) return;
-    const x = game.follow * 0.74 + side * (0.91 + 0.045 * sin(pace));
+    const x = T.MathUtils.lerp(
+      game.follow * 0.74 + side * (0.91 + 0.045 * sin(pace)),
+      game.x * 0.55 + side * 0.79,
+      stop,
+    );
     root.position.set(
       home ? side * 0.89 : x,
-      home ? 0 : 0.066 * sin(pace) ** 2,
+      home ? 0 : stride * (0.066 * sin(pace) ** 2 + 0.21 * game.hop),
       home ? -1.28 : -game.d + gap,
     );
     root.rotation.set(
       0,
-      home ? -side * 0.24 : PI - 0.19 * (game.x - x),
+      home
+        ? -side * 0.24
+        : T.MathUtils.lerp(
+            PI - 0.19 * (game.x - x),
+            (side > 0 ? 2 * PI : 0) - side * 0.68,
+            stop,
+          ),
       home ? 0 : 0.034 * sin(pace),
       "YXZ",
     );
     shade.position.set(x, 0.008, root.position.z);
     if (home) shade.position.x = root.position.x;
-    const windup = clamp((1.38 - eta) / 0.76) * clamp((eta + 0.27) / 0.6);
+    const windup =
+      game.hp === 0
+        ? 0
+        : clamp((1.38 - eta) / 0.76) * clamp((eta + 0.27) / 0.6);
     const timing = home ? 1.13 + 0.14 * sin(t * 2 + i) : 0.12 + windup * 1.13;
-    animateParent(p, timing, pace, home ? 0 : 1 - 0.88 * windup);
-    prop.visible = home || eta > 0.62 || eta < -0.18;
-    if (home || eta > 0.62 || eta < -0.18) return;
+    animateParent(
+      p,
+      timing,
+      pace,
+      home ? 0 : (1 - 0.88 * windup) * stride,
+      stride,
+    );
+    prop.visible = !game.hp || home || eta > 0.62 || eta < -0.18;
+    if (!game.hp || home || eta > 0.62 || eta < -0.18) return;
     const u = (0.62 - eta) / 0.62;
     prop.getWorldPosition(shot.position);
     shot.visible = true;
@@ -177,6 +204,7 @@ function family(home, t) {
   });
 }
 for (const obj of street.children) {
+  if (obj.name === "Street lamps and overhead services") obj.scale.y = 1.28;
   if (obj.name.startsWith("Plane tree")) obj.scale.y = 1.65;
   if (obj.name === "Overhanging grapevine") obj.position.y += 2;
 }
@@ -320,7 +348,7 @@ function panel() {
       ? "توقف"
       : state === "won"
         ? "رسیدی!"
-        : "گرفتت!";
+        : "گرفتنت!";
   $("#subtitle").textContent = home
     ? "تهران  •  تعقیب خانوادگی"
     : "امتیاز " +
@@ -344,7 +372,7 @@ function reset() {
   panel();
 }
 function begin() {
-  if (game.phase === "run") return;
+  if (["run", "capture"].includes(game.phase)) return;
   if (game.phase !== "pause") reset();
   game.phase = "run";
   previous = performance.now();
@@ -391,7 +419,7 @@ function swipe(e, release) {
   if (!drag || !e.isPrimary) return;
   let dx = e.clientX - drag[0],
     dy = e.clientY - drag[1];
-  if (max(abs(dx), abs(dy)) >= max(12, screen.clientWidth * 0.043))
+  if (max(abs(dx), abs(dy)) >= max(12, screen.clientWidth * 0.036))
     game.input(
       abs(dx) > abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down",
     );
@@ -511,6 +539,18 @@ function plant(sign, blend) {
     knee.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation),
   );
 }
+// Restore the sampled clip before applying procedural offsets, including on paused redraws.
+const flatFeet = [-1, 1].map((s) =>
+  ali
+    .getObjectByName("Foot" + s)
+    .getWorldQuaternion(new T.Quaternion())
+    .premultiply(ali.quaternion.clone().invert()),
+);
+const baseAli = [];
+ali.traverse((b) => {
+  if (b.isBone)
+    baseAli.push({ b, p: b.position.clone(), q: b.quaternion.clone() });
+});
 function drawChase() {
   let { x, y, d, time, phase, eta, next } = game,
     z = -d,
@@ -518,50 +558,154 @@ function drawChase() {
     t = home ? clock : time;
   const lean = game.lean * 0.1745;
   wind.value = t;
-  const crouch = min(1, game.slide / 0.08, (0.78 - game.slide) / 0.08);
-  const air = y / 1.5;
-  const land = sin((PI * game.land) / 0.14);
-  ali.position.set(x, y + 0.28 * crouch, z);
+  const smooth = T.MathUtils.smoothstep,
+    caught = smooth(game.caught, 0.12, 0.8);
+  const roll = game.hp ? 1 - game.slide / 0.78 : 1;
+  const tuck = smooth(roll, 0, 0.19) * (1 - smooth(roll, 0.76, 1));
+  const spin = 2 * PI * smooth(roll, 0.09, 0.91);
+  const air = y / 1.5,
+    land = sin((PI * game.land) / 0.14);
+  const trip = game.stumble * (1 - caught);
+  const ax = x * (1 - 0.45 * caught);
+  ali.position.set(ax, y, z);
   ali.rotation.set(
-    -1.19 * crouch - 0.07 * air,
-    home ? 0.14 : PI - lean * 0.55,
-    lean,
+    spin,
+    home ? 0.14 : (PI - lean * 0.55) * (1 - caught),
+    lean * (1 - caught),
     "YXZ",
   );
+  for (const entry of baseAli) {
+    entry.b.quaternion.copy(entry.q);
+    entry.b.position.copy(entry.p);
+  }
   mix.setTime(home ? 0.122 + 0.022 * sin(t * 3) : game.stride + 0.122);
+  for (const entry of baseAli) {
+    entry.q.copy(entry.b.quaternion);
+    entry.p.copy(entry.b.position);
+  }
   if (!home) {
+    const hip = ali.getObjectByName("Root");
+    hip.position.y -= land * 0.055 + trip * 0.085;
+    hip.position.y = T.MathUtils.lerp(hip.position.y, 0.652, caught);
+    if (tuck > 0) {
+      const offset = V(0, hip.position.y + 0.1, 0.255).applyQuaternion(
+        ali.quaternion,
+      );
+      ali.position.lerp(V(ax, y + 0.52, z).sub(offset), tuck);
+    }
     ali.updateMatrixWorld(true);
-    for (const sign of [-1, 1]) plant(sign, (1 - air) * (1 - crouch));
+    for (const sign of [-1, 1])
+      plant(sign, (1 - air) * (1 - tuck) * (1 - caught) * (1 - trip));
+    const pose = (name, dir, w) => {
+      if (w <= 0) return;
+      const bone = ali.getObjectByName(name),
+        old = bone.quaternion.clone();
+      aimJoint(
+        bone,
+        V(0, 1, 0).applyQuaternion(bone.getWorldQuaternion(new T.Quaternion())),
+        dir.applyQuaternion(ali.quaternion),
+      );
+      bone.quaternion.slerp(old, 1 - w);
+    };
+    pose("Chest", V(0, 1, 0.85), trip);
+    pose("Chest", V(0, 1, 0.42), land * 0.75);
+    pose("Chest", V(0, 0.42, 1), tuck);
+    pose("Head", V(0, -0.08, 1), tuck);
+    pose("Chest", V(0, 1, 0), caught);
+    pose("Head", V(0.22 * sin(8 * game.caught), 1, -0.12), caught);
+    for (const s of [-1, 1]) {
+      const limb = (leg, calf, arm, fore, w) => {
+        pose("Leg" + s, leg, w);
+        pose("Calf" + s, calf, w);
+        pose("Upper" + s, arm, w);
+        pose("Lower" + s, fore, w);
+      };
+      const lead = s === 1;
+      limb(
+        V(0.14 * s, lead ? -0.12 : -0.9, lead ? 1 : 0.27),
+        V(0, -1, lead ? -0.4 : -1.6),
+        V(s * 0.9, -0.55, -s * 0.75),
+        V(0.23 * s, 0.09, 1),
+        air,
+      );
+      limb(
+        V(0.19 * s, -1, 0.74),
+        V(0, -1, -0.64),
+        V(s * 0.85, -1, -0.68),
+        V(s * 0.4, -0.78, 0.5),
+        land * 0.72,
+      );
+      limb(
+        V(0.26 * s, -1, 0.65 + s * 0.6),
+        V(0, -1, -0.85),
+        V(s, -0.18, 0.4),
+        V(0.45 * s, 0.43, 1),
+        trip,
+      );
+      limb(
+        V(0.14 * s, 0.31, 1),
+        V(0, -1, -0.6),
+        V(0.38 * s, -1, 0.38),
+        V(-s * 0.26, -0.5, -1),
+        tuck,
+      );
+      limb(
+        V(0.15 * s, -1, 0.19),
+        V(0, -1, -0.19),
+        V(0.75 * s, -1, 0),
+        V(0.35 * s, 0.85, 0.67),
+        caught,
+      );
+      const foot = ali.getObjectByName("Foot" + s);
+      foot.rotateX(0.21 * air);
+      if (caught || land)
+        foot.quaternion.slerp(
+          foot.parent
+            .getWorldQuaternion(new T.Quaternion())
+            .invert()
+            .multiply(ali.quaternion)
+            .multiply(flatFeet[s < 0 ? 0 : 1]),
+          max(caught, land * 0.8),
+        );
+    }
   }
-  const rootBone = ali.getObjectByName("Root");
-  rootBone.position.y -= land * 0.05;
-  for (let s of [-1, 1]) {
-    ali.getObjectByName("Leg" + s).rotateX(-air * (s === 1 ? 0.59 : 0.16));
-    ali.getObjectByName("Calf" + s).rotateX(air * 0.58);
-    ali.getObjectByName("Upper" + s).rotateZ(s * air * 0.36);
-  }
-  contact.position.set(x, 0.009, z);
+  contact.position.set(ax, 0.009, z);
   contact.scale.setScalar(1 + y * 0.25);
   sun.position.set(7, 15, z - 9);
   sun.target.position.set(0, 0, z - 6);
   const shake = game.flash * sin(95 * t) * 0.055;
   const chase = home ? 0 : T.MathUtils.smoothstep(game.pursuit, 0, 0.7);
-  const ramp = (game.speed - 7.6) / 3.9;
+  const ramp = clamp((game.speed - 7.6) / 5.1);
   camera.position.set(
-    game.cam * (0.64 + 0.12 * chase) + shake,
-    home ? 1.83 : 2.55 + chase * 1.55 + game.camY * 0.18 - land * 0.055,
-    z + (home ? 6.3 : 4.66 + chase * 1.95) + max(0, 0.46 / camera.aspect - 1),
+    game.cam * (0.64 + 0.12 * chase - 0.21 * caught) + shake,
+    home
+      ? 1.83
+      : 2.55 +
+          chase * 1.55 +
+          game.camY * 0.18 -
+          land * 0.082 -
+          caught * 2.21 -
+          trip * 0.08,
+    z +
+      (home ? 6.3 : 4.66 + chase * 1.95 - caught * 0.89) +
+      max(0, 0.46 / camera.aspect - 1),
   );
   camera.rotation.set(
-    home ? -0.045 : -0.142 - 0.123 * chase - game.camY * 0.026,
+    home ? -0.045 : -0.142 - 0.123 * chase - game.camY * 0.026 + 0.13 * caught,
     0,
     shake * 0.6 - lean * 0.051,
   );
-  camera.fov = home ? 48 : 57 + 4 * ramp;
+  camera.fov = home
+    ? 48
+    : 57 + 6 * ramp + abs(game.lean) * 1.25 - trip * 2 - caught * 6;
   camera.updateProjectionMatrix();
   backdrop.position.z = camera.position.z - 110;
   road(d, t, home);
   family(home, t);
+  if (!game.hp) {
+    $("#hint").hidden = true;
+    for (const p of pools) p.root.visible = false;
+  }
   let age = time - burst;
   sparks.forEach((p, i) => {
     p.visible = age >= 0 && age < 0.37;
@@ -587,7 +731,7 @@ function drawChase() {
     hint.textContent =
       carpet < 1.18
         ? carpet < 0.6
-          ? "↓  سُر بخور"
+          ? "↓  غلت بزن"
           : "فرش جلوته!"
         : eta > 1.31
           ? "←  تغییر مسیر  →"
@@ -606,7 +750,7 @@ function drawChase() {
 }
 function advance(dt) {
   if (game.phase === "ready") clock += dt;
-  if (game.phase === "run") {
+  if (["run", "capture"].includes(game.phase)) {
     const n = game.count;
     game.advance(dt);
     if (n !== game.count) {
@@ -614,14 +758,22 @@ function advance(dt) {
       bx = game.x;
       by = 0.83 + game.y;
     }
-    if (game.phase !== "run") panel();
+    if (!game.hp) {
+      $("#score").textContent = fa(game.score);
+      $("#distance").textContent = fa(Math.floor(game.d)) + " متر";
+      $("#gold").textContent = fa(game.count);
+    }
+    if (game.phase === "lost") panel();
+    else if (!game.hp) {
+      $("nav").hidden = $("footer").hidden = true;
+    }
   }
   drawChase();
 }
 function tick(now) {
   const dt = max(0, min(0.1, (now - previous) / 1000));
   previous = now;
-  if (game.phase === "ready" || game.phase === "run") advance(dt);
+  if (["ready", "run", "capture"].includes(game.phase)) advance(dt);
   requestAnimationFrame(tick);
 }
 panel();

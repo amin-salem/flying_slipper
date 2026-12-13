@@ -44,6 +44,9 @@ export class Run {
       d: 0,
       time: 0,
       clean: 0,
+      capture: 0,
+      hop: 0,
+      duck: 0,
       pursuit: 1,
       follow: 0,
       pace: 0,
@@ -89,7 +92,17 @@ export class Run {
     return 1.65 + 5.25 * (1 - this.pursuit);
   }
   get speed() {
-    return Math.min(11.5, 7.6 + this.d * 0.014);
+    return (
+      (Math.min(11.5, 7.6 + this.d * 0.014) +
+        1.2 * clamp((this.d - 300) / 600)) *
+      (1 - 0.26 * this.stumble)
+    );
+  }
+  get stumble() {
+    return Math.sin(Math.PI * clamp((0.88 - this.inv) / 0.53));
+  }
+  get caught() {
+    return clamp(this.capture / 1.35);
   }
   get score() {
     return (
@@ -114,7 +127,7 @@ export class Run {
       this.jump = 0.001;
       this.event("jump");
     }
-    if (key === "down") {
+    if (key === "down" && this.slide <= 0.1) {
       this.buffer = 0;
       this.fall = this.y;
       this.slide = 0.78;
@@ -140,14 +153,30 @@ export class Run {
     this.flash = 0.32;
     this.event("hit");
     if (!this.hp) {
-      this.phase = "lost";
-      this.event("gameover");
+      this.phase = "capture";
+      this.buffer = 0;
     }
   }
   advance(dt) {
-    while (this.phase === "run" && dt > 0) {
+    while ((this.phase === "run" || this.phase === "capture") && dt > 0) {
       const h = Math.min(dt, 1 / 120);
       dt -= h;
+      if (this.phase === "capture") {
+        this.capture += h;
+        this.time += h;
+        this.flash = Math.max(0, this.flash - h);
+        this.inv = Math.max(0, this.inv - h);
+        this.pursuit = Math.min(1, this.pursuit + h * 2.6);
+        this.pace += h * 2 * (1 - this.caught);
+        this.y = Math.max(0, this.y - h * 5);
+        this.cam += (this.x - this.cam) * h * 8;
+        this.camY *= 1 - h * 9;
+        if (this.capture >= 1.35) {
+          this.phase = "lost";
+          this.event("gameover");
+        }
+        continue;
+      }
       const prev = this.d;
       this.d += this.speed * h;
       this.refresh();
@@ -160,7 +189,12 @@ export class Run {
       this.follow += (this.cam - this.follow) * h * 8;
       this.flash = Math.max(0, this.flash - h);
       this.inv = Math.max(0, this.inv - h);
-      this.turn = clamp(this.turn + h / 0.16);
+      this.turn = clamp(
+        this.turn +
+          h /
+            (0.13 +
+              0.02 * Math.max(0, Math.abs(this.lane - this.from / width) - 1)),
+      );
       this.x =
         this.from +
         (width * this.lane - this.from) * this.turn ** 2 * (3 - 2 * this.turn);
@@ -186,6 +220,8 @@ export class Run {
           if (this.buffer > 0) this.input("up");
         }
       }
+      this.hop += (this.y - this.hop) * h * 6;
+      this.duck += ((this.slide > 0.1 ? 1 : 0) - this.duck) * h * 7;
       this.camY += (this.y - this.camY) * h * 9;
       this.stride += h * (1.38 + this.speed * 0.076) * (1 - 0.59 * this.y);
       if (this.eta <= 1.35 && this.warning !== this.next[0]) {

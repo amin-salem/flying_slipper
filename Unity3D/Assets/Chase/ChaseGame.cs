@@ -6,6 +6,7 @@ namespace Tehran {
 public sealed class ChaseGame : MonoBehaviour {
     Run run;
     Cast ali;
+    readonly Quaternion[] flatFeet=new Quaternion[2];
     Transform sky, pot, coin;
     readonly Transform[] road = new Transform[3], items = new Transform[Run.Count*3], stars = new Transform[10];
     readonly Cast[] parents=new Cast[2];
@@ -52,6 +53,7 @@ public sealed class ChaseGame : MonoBehaviour {
         foreach(Transform t in road[0].GetComponentsInChildren<Transform>()){
             if(t.name=="Courtyard wall"||t.name.StartsWith("House ")&&t.name.EndsWith("• 8"))t.gameObject.SetActive(false);
             if(t.name.StartsWith("Plane tree ")&&int.TryParse(t.name.Substring(11),out _))t.localScale=V(1,1.65f,1);
+            if(t.name=="Street lamps and overhead services")t.localScale=V(1,1.28f,1);
             if(t.name=="Overhanging grapevine")t.localPosition+=Vector3.up*2;
             if(t.name=="Paving • limestone"){
                 // Restrict the exported oversized paving to a single 64 m repeat.
@@ -65,6 +67,7 @@ public sealed class ChaseGame : MonoBehaviour {
         }
         for(int i=1;i<3;i++)road[i]=Instantiate(road[0],transform);
         ali=new Cast("Ali",transform);
+        for(int i=0;i<2;i++)flatFeet[i]=Quaternion.Inverse(ali.Root.rotation)*ali[i==0?"Foot-1":"Foot1"].rotation;
         parents[0]=new Cast("Mum",transform);parents[1]=new Cast("Dad",transform);
         props[0]=new Cast("Slipper",transform).Root;
         props[1]=new GameObject("Remote").transform;
@@ -139,6 +142,7 @@ public sealed class ChaseGame : MonoBehaviour {
     void OnApplicationPause(bool paused){if(paused)Pause();}
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
     void Update(){
+        if(run.Capturing){run.Advance(Mathf.Min(.1f,Time.deltaTime));Present();return;}
         if(Input.GetKeyDown(KeyCode.Escape)&&(ready||!run.Alive)){Application.Quit();return;}
         if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.P)){
             if(run.Paused)Begin();else Pause();return;
@@ -169,7 +173,7 @@ public sealed class ChaseGame : MonoBehaviour {
         if(!tracking||finger!=id)return;
         Vector2 delta=point-origin;
         float x=Mathf.Abs(delta.x),y=Mathf.Abs(delta.y);
-        if(Mathf.Max(x,y)>=Mathf.Max(12,Screen.width*.043f))
+        if(Mathf.Max(x,y)>=Mathf.Max(12,Screen.width*.036f))
             run.Input(x>y?(delta.x<0?Move.Left:Move.Right):(delta.y>0?Move.Jump:Move.Slide));
         else if(up)run.Input(Move.Jump);
         else return;
@@ -188,20 +192,22 @@ public sealed class ChaseGame : MonoBehaviour {
         if(!visible&&eta>.62f)return;
         int s=i==0?1:-1;
         float phase=run.Pace*2*Mathf.PI+i*1.35f, step=Mathf.Sin(phase);
-        float x=run.Follow*.74f+s*(.91f+.045f*step);
-        float gap=1.65f+5.25f*(1-run.Pursuit)+i*.22f;
-        actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,.066f*step*step,-gap);
-        actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,180+11*(run.X-x),2*step);
-        float wind=Mathf.Clamp01((1.38f-eta)/.76f)*Mathf.Clamp01((eta+.27f)/.6f);
+        float stop=Ease(run.Caught,.1f,.82f), stride=1-stop;
+        float x=Mathf.Lerp(run.Follow*.74f+s*(.91f+.045f*step),run.X*.55f+s*.79f,stop);
+        float gap=Mathf.Lerp(1.65f+5.25f*(1-run.Pursuit)+i*.22f,-.38f,stop);
+        actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,stride*(.066f*step*step+.21f*run.Hop),-gap);
+        float yaw=Mathf.Lerp(180+11*(run.X-x),(s>0?0:360)+s*39,stop);
+        actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,yaw,2*step);
+        float wind=run.Alive?Mathf.Clamp01((1.38f-eta)/.76f)*Mathf.Clamp01((eta+.27f)/.6f):0;
         foreach(var entry in basePose[i])entry.Key.localRotation=entry.Value;
         actor.Sample(ready?1.13f+.13f*Mathf.Sin(Time.time*2+i):.12f+wind*1.13f);
         void Pitch(string name,float radians){
             Transform bone=actor[name];
             basePose[i][bone]=bone.localRotation;
-            bone.Rotate(actor.Root.right,-radians*Mathf.Rad2Deg,Space.World);
+            bone.Rotate(actor.Root.right,-radians*stride*Mathf.Rad2Deg,Space.World);
         }
         if(!ready){
-            Pitch("Chest",.16f+.04f*Mathf.Cos(phase*2));Pitch("Head",-.08f);
+            Pitch("Chest",.16f+run.Duck*.38f+run.Stumble*.17f+.04f*Mathf.Cos(phase*2));Pitch("Head",-.08f);
             for(int j=-1;j<=1;j+=2){
                 float swing=j*step,recovery=Mathf.Max(0,j*Mathf.Cos(phase)),effort=1-.88f*wind;
                 Pitch("Leg"+j,-.45f*swing-.13f);
@@ -211,8 +217,8 @@ public sealed class ChaseGame : MonoBehaviour {
                 Pitch("Elbow"+j,-.72f*effort);
             }
         }
-        prop.gameObject.SetActive(ready||eta>.62f||eta<-.18f);
-        if(ready||eta>.62f||eta<-.18f)return;
+        prop.gameObject.SetActive(!run.Alive||ready||eta>.62f||eta<-.18f);
+        if(!run.Alive||ready||eta>.62f||eta<-.18f)return;
         float u=1-eta/.62f;
         shot.gameObject.SetActive(true);
         shot.position=Vector3.LerpUnclamped(prop.position,V(run.X,next.Kind==Kind.High?2.03f:.31f,0),u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*.43f);
@@ -243,36 +249,69 @@ public sealed class ChaseGame : MonoBehaviour {
         knee.rotation=Quaternion.FromToRotation(foot.position-knee.position,target-knee.position)*knee.rotation;
         foot.rotation=orientation;
     }
+    static float Ease(float value,float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,value));
+    // Aim the joint in actor space. The glTF reader mirrors the forward axis.
+    void Aim(Transform bone,Vector3 direction,float weight){
+        if(weight<=0)return;
+        direction.z=-direction.z;
+        var target=Quaternion.FromToRotation(bone.up,ali.Root.rotation*direction)*bone.rotation;
+        bone.rotation=Quaternion.Slerp(bone.rotation,target,weight);
+    }
     void Present(){
         float z=(float)(run.Distance%64);
         for(int i=0;i<3;i++){
             road[i].position=V(0,0,64*(i-1)-z);
             road[i].gameObject.SetActive(i!=0||z<8);
         }
-        float air=run.Y/1.5f;
-        float slide=Mathf.Clamp01(Mathf.Min(run.Slide,.78f-run.Slide)/.08f);
+        float air=run.Y/1.5f,caught=Ease(run.Caught,.12f,.8f);
+        float roll=run.Alive?1-run.Slide/.78f:1;
+        float tuck=Ease(roll,0,.19f)*(1-Ease(roll,.76f,1));
+        float spin=360*Ease(roll,.09f,.91f),trip=run.Stumble*(1-caught);
         float land=Mathf.Sin(Mathf.PI*run.Landing/.14f);
         ali.Sample(ready?.122f:Mathf.Repeat(run.Stride+.122f,2f/3));
-        ali.Root.position=V(run.X,run.Y+.32f*slide-.045f*land,0);
-        ali.Root.rotation=Quaternion.Euler(68*slide+5*air,ready?-7:180+6*run.Lean,-10*run.Lean);
+        ali.Root.position=V(run.X*(1-.45f*caught),run.Y,0);
+        ali.Root.rotation=Quaternion.Euler(-spin,ready?-7:(180+6*run.Lean)*(1-caught),10*run.Lean*(1-caught));
+        var hip=ali["Root"];
+        var local=hip.localPosition;
+        local.y=Mathf.Lerp(local.y-land*.055f-trip*.085f,.652f,caught);
+        hip.localPosition=local;
+        ali.Root.position+=tuck*(V(0,.52f,0)-ali.Root.rotation*V(0,local.y+.1f,-.255f));
+        if(!ready)for(int j=0;j<2;j++)Plant(j,(1-tuck)*(1-air)*(1-trip)*(1-caught));
+        Aim(ali["Chest"],V(0,1,.85f),trip);
+        Aim(ali["Chest"],V(0,1,.42f),land*.75f);
+        Aim(ali["Chest"],V(0,.42f,1),tuck);
+        Aim(ali["Head"],V(0,-.08f,1),tuck);
+        Aim(ali["Chest"],Vector3.up,caught);
+        Aim(ali["Head"],V(.22f*Mathf.Sin(8*run.Caught),1,-.12f),caught);
         for(int j=0;j<2;j++){
-            if(!ready)Plant(j,(1-slide)*(1-air));
-            ali[legs[j]].Rotate((j==0?10:33)*air,0,0);
-            ali[calves[j]].Rotate(-30*air,0,0);
-            ali[arms[j]].Rotate(0,0,(j==0?-1:1)*19*air);
+            int side=j==0?-1:1;
+            var lower=ali[j==0?"Lower-1":"Lower1"];
+            var foot=ali[j==0?"Foot-1":"Foot1"];
+            void Limb(Vector3 leg,Vector3 calf,Vector3 upper,Vector3 fore,float weight){
+                if(weight<=0)return;
+                Aim(ali[legs[j]],leg,weight);Aim(ali[calves[j]],calf,weight);
+                Aim(ali[arms[j]],upper,weight);Aim(lower,fore,weight);
+            }
+            Limb(V(.14f*side,j==1?-.12f:-.9f,j==1?1:.27f),V(0,-1,j==1?-.4f:-1.6f),V(side*.9f,-.55f,-side*.75f),V(.23f*side,.09f,1),air);
+            Limb(V(.19f*side,-1,.74f),V(0,-1,-.64f),V(side*.85f,-1,-.68f),V(side*.4f,-.78f,.5f),land*.72f);
+            Limb(V(.26f*side,-1,.65f+side*.6f),V(0,-1,-.85f),V(side,-.18f,.4f),V(.45f*side,.43f,1),trip);
+            Limb(V(.14f*side,.31f,1),V(0,-1,-.6f),V(.38f*side,-1,.38f),V(-side*.26f,-.5f,-1),tuck);
+            Limb(V(.15f*side,-1,.19f),V(0,-1,-.19f),V(.75f*side,-1,0),V(.35f*side,.85f,.67f),caught);
+            foot.Rotate(-12*air,0,0);
+            foot.rotation=Quaternion.Slerp(foot.rotation,ali.Root.rotation*flatFeet[j],Mathf.Max(caught,land*.8f));
         }
-        view.fieldOfView=ready?48:57+4*(run.Speed-7.6f)/3.9f;
+        view.fieldOfView=ready?48:57+6*Mathf.Clamp01((run.Speed-7.6f)/5.1f)+Mathf.Abs(run.Lean)*1.25f-trip*2-caught*6;
         float bump=run.Flash*Mathf.Sin(run.Time*90)*.07f;
         float chase=Mathf.SmoothStep(0,1,run.Pursuit/.7f);
-        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase)+bump,2.55f+1.55f*chase+run.CameraY*.18f-.055f*land,-4.66f-1.95f*chase);
-        view.transform.rotation=Quaternion.Euler(ready?3:8.1f+7.05f*chase+run.CameraY*1.5f,0,-run.Lean*.6f);
+        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught)+bump,2.55f+1.55f*chase+run.CameraY*.18f-.082f*land-2.21f*caught-.08f*trip,-4.66f-1.95f*chase+.89f*caught);
+        view.transform.rotation=Quaternion.Euler(ready?3:8.1f+7.05f*chase+run.CameraY*1.5f-7.45f*caught,0,run.Lean*.6f);
         warning=null;
         for(int i=0;i<items.Length;i++){
             Marker m=run.Items[i];float dz=(float)(m.At-run.Distance),eta=dz/run.Speed;
             if(!m.Done&&m.Kind!=Kind.Coin&&m.Kind!=Kind.Pot&&eta<1.32f)
                 warning=m.Kind==Kind.Rug?Labels.Slide:m.Kind==Kind.High?Labels.Low:eta>.67f?Labels.Ready:Labels.Jump;
             Transform t=items[i];if(!t)continue;
-            t.gameObject.SetActive(!ready&&!m.Done&&dz<36);
+            t.gameObject.SetActive(run.Alive&&!ready&&!m.Done&&dz<36);
             if(!t.gameObject.activeSelf)continue;
             bool goldItem=m.Kind==Kind.Coin;
             t.position=V(m.Lane*Run.Width,goldItem?.79f+m.Lift+.05f*Mathf.Sin(run.Time*5+i):0,dz);
@@ -292,7 +331,7 @@ public sealed class ChaseGame : MonoBehaviour {
         }
     }
     void OnGUI(){
-        if(run==null)return;
+        if(run==null||run.Capturing)return;
         if(text==null){
             Font font=Resources.Load<Font>("Staged/Vazirmatn-Bold");
             text=new GUIStyle(GUI.skin.box){font=font,fontSize=20,alignment=TextAnchor.MiddleCenter};

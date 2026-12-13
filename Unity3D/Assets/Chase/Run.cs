@@ -17,7 +17,11 @@ public sealed class Run {
     public readonly Marker[] Items=new Marker[Count*3];
     public event Action<Cue> Signal;
     public double Distance {get; private set;}
-    public float Speed => (float)Math.Min(11.5,7.6+Distance*.014);
+    public float Hop, Duck, Capture;
+    public float Caught => Math.Min(1,Capture/1.35f);
+    public bool Capturing => !Alive && Capture<1.35f;
+    public float Stumble => immune>.35f?(float)Math.Sin(Math.PI*(.88f-immune)/.53f):0;
+    public float Speed => (float)(Math.Min(11.5,7.6+Distance*.014)+1.2*Math.Clamp((Distance-300)/600,0,1))*(1-.26f*Stumble);
     public float Pursuit=1, Clean, Follow, Pace;
     public float X, Y, CameraX, CameraY, Lean, Slide, Landing, Flash, JumpTime, Stride, Time;
     public int Lane, Coins, Near, Clears, Hearts=3;
@@ -58,6 +62,7 @@ public sealed class Run {
             if(JumpTime==0) Takeoff();
             else if(JumpTime>=Flight-.12f)buffer=.13f;
         }else if(m==Move.Slide){
+            if(Slide>.10f)return;
             buffer=0;Slide=.78f;
             if(JumpTime>0)fall=Y;
             Signal?.Invoke(Cue.Slide);
@@ -67,11 +72,18 @@ public sealed class Run {
         }
     }
     public void Advance(double seconds){
-        while(seconds>1e-8&&!Paused&&Alive){
+        while(seconds>1e-8&&!Paused&&(Alive||Capturing)){
             double dt=Math.Min(seconds,1.0/120);seconds-=dt;Step((float)dt);
         }
     }
     void Step(float dt){
+        if(Capturing){
+            Capture+=dt;Time+=dt;Flash=Math.Max(0,Flash-dt);immune-=dt;
+            Pursuit=Math.Min(1,Pursuit+dt*2.6f);Pace+=dt*2*(1-Caught);
+            Y=Math.Max(0,Y-dt*5);CameraX+=(X-CameraX)*dt*8;CameraY*=1-dt*9;
+            if(!Capturing)Signal?.Invoke(Cue.Lost);
+            return;
+        }
         Time+=dt;Distance+=Speed*dt;
         Clean+=dt;
         float k=Math.Clamp((Clean-2.25f)/2.55f,0f,1f);
@@ -79,7 +91,7 @@ public sealed class Run {
         Pace+=dt*(1.59f+.047f*Speed);
         Follow+=(CameraX-Follow)*dt*8;
         if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
-        turn=Math.Min(1,turn+dt/.16f);
+        turn=Math.Min(1,turn+dt/(.13f+.02f*Math.Max(0,Math.Abs(Lane-startX/Width)-1)));
         X=startX+(Lane*Width-startX)*turn*turn*(3-2*turn);
         Lean+=(Math.Sign(Lane*Width-startX)*(float)Math.Sin(turn*Math.PI)-Lean)*dt*18;
         CameraX+=(X-CameraX)*dt*11;
@@ -91,6 +103,7 @@ public sealed class Run {
             if(Slide>0)Y=fall*Math.Max(0,(Slide-.64f)/.14f);
             if(Y<=0){JumpTime=Y=0;Landing=.14f;Signal?.Invoke(Cue.Land);if(buffer>0)Takeoff();}
         }
+        Hop+=(Y-Hop)*dt*6;Duck+=((Slide>.1f?1:0)-Duck)*dt*7;
         CameraY+=(Y-CameraY)*dt*9;
         Stride+=dt*(1.38f+Speed*.076f)*(1-.59f*Y);
         foreach(var m in Items){
@@ -120,7 +133,7 @@ public sealed class Run {
             if(hit){
                 if(immune>0)continue;
                 Hearts--;Clean=0;immune=.88f;Flash=.32f;Signal?.Invoke(Cue.Hit);
-                if(!Alive){Signal?.Invoke(Cue.Lost);return;}
+                if(!Alive){buffer=0;return;}
             }else{
                 if(m.Kind!=Kind.Pot)Clears++;
                 if(near){Near++;Signal?.Invoke(Cue.Close);}

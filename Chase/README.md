@@ -2,9 +2,9 @@
 
 Download [Flying-Slipper-Chase.html](Flying-Slipper-Chase.html) and open it locally in a WebGL 2 browser. Game assets, Persian font, music and effects are included. Choose کیفیت سبک to reduce pixel count and shadow resolution.
 
-Press شروع or Enter. Swipe horizontally to move one lane. Swipe up, tap the street or press Space to jump. Swipe down to slide under rugs or drop from a jump. Arrow keys work too. Use P or Escape to pause. Sound, graphics and home controls are also available while paused.
+Press شروع or Enter. Swipe horizontally to move one lane. Swipe up, tap the street or press Space to jump. Swipe down to roll under rugs or drop from a jump. Arrow keys work too. Use P or Escape to pause. Sound, graphics and home controls are also available while paused.
 
-Ali starts at 7.6 m/s and builds up to 11.5 m/s. Follow the coin lines, change lanes around the pots and look for the parent's close-up. Jump over a low throw and stay grounded for a high one. Mum throws the blue slipper and Dad throws the remote. Each item stays attached to its hand until release. Three misses end the run. Metres earn 10 points each, coins 25 and clean passes under rugs or past throws 40. Near misses add 15 points. The best score is local when browser storage is available.
+Ali starts at 7.6 m/s and reaches 11.5 m/s near 280 m and builds to 12.7 m/s by 900 m. Follow the coin lines, change lanes around the pots and look for the parent's close-up. Jump over a low throw and stay grounded for a high one. Mum throws the blue slipper and Dad throws the remote. Each item stays attached to its hand until release. A hit briefly slows Ali and brings both parents back into view. On the third miss the score freezes and the family catches up before the results appear. Metres earn 10 points each, coins 25 and clean passes under rugs or past throws 40. Near misses add 15 points. The best score is local when browser storage is available.
 
 ## Building and testing
 
