@@ -1,0 +1,294 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using System.Collections.Generic;
+
+namespace Tehran {
+public sealed class ChaseGame : MonoBehaviour {
+    Run run;
+    Cast ali;
+    Transform sky, pot, coin;
+    readonly Transform[] road = new Transform[3], items = new Transform[Run.Count*3], stars = new Transform[10];
+    readonly Cast[] parents=new Cast[2];
+    readonly Transform[] props=new Transform[2], shots=new Transform[2];
+    readonly string[] legs={"Leg-1","Leg1"}, arms={"Upper-1","Upper1"}, calves={"Calf-1","Calf1"};
+    Camera view;
+    AudioSource sounds, music;
+    readonly Dictionary<Cue,AudioClip> clips=new Dictionary<Cue,AudioClip>();
+    bool ready=true, tracking, buzz=true;
+    Vector2 origin;
+    int finger,best;
+    float sparkle=-1,close=-1;
+    Vector3 burst;
+    string warning;
+    Material gold, scarlet, teal, ink;
+    GUIStyle text,button;
+    static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
+
+    Transform Box(Transform owner,Material material,Vector3 position,Vector3 scale){
+        var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(owner,false);go.transform.localPosition=position;go.transform.localScale=scale;
+        go.GetComponent<Renderer>().sharedMaterial=material;
+        return go.transform;
+    }
+    void Start(){
+        Application.targetFrameRate=60;
+        best=PlayerPrefs.GetInt("best",0);
+        view=new GameObject("Chase camera").AddComponent<Camera>();
+        view.tag="MainCamera";view.gameObject.AddComponent<AudioListener>();
+        view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.36f,.75f,1);
+        view.farClipPlane=95;view.nearClipPlane=.08f;
+        var sun=new GameObject("Afternoon").AddComponent<Light>();
+        sun.type=LightType.Directional;sun.intensity=1.13f;sun.color=new Color(1,.9f,.76f);
+        sun.transform.rotation=Quaternion.Euler(53,-37,0);sun.shadows=LightShadows.Soft;RenderSettings.sun=sun;
+        gold=Cast.Paint(new Color(1,.72f,.13f));scarlet=Cast.Paint(new Color(.79f,.18f,.1f));
+        teal=Cast.Paint(new Color(.04f,.47f,.54f));ink=Cast.Paint(new Color(.1f,.14f,.22f));
+        var mat=Cast.Paint(Color.white,Resources.Load<Texture2D>("Staged/sky"));mat.SetFloat("_Sky",1);
+        sky=GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
+        Destroy(sky.GetComponent<Collider>());
+        sky.GetComponent<Renderer>().sharedMaterial=mat;sky.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
+        sky.localScale=V(108,54,1);sky.position=V(-10,15,73);
+        road[0]=new Cast("Tehran",transform).Root;
+        foreach(Transform t in road[0].GetComponentsInChildren<Transform>()){
+            if(t.name=="Courtyard wall"||t.name.StartsWith("House ")&&t.name.EndsWith("• 8"))t.gameObject.SetActive(false);
+            if(t.name=="Paving • limestone"){
+                // Restrict the exported oversized paving to a single 64 m repeat.
+                foreach(var surface in t.GetComponentsInChildren<MeshFilter>()){
+                    Bounds b=surface.sharedMesh.bounds;
+                    float ratio=64.01f/b.size.z;
+                    surface.transform.localScale=V(1,1,ratio);
+                    surface.transform.localPosition=V(0,0,-b.min.z*ratio);
+                }
+            }
+        }
+        for(int i=1;i<3;i++)road[i]=Instantiate(road[0],transform);
+        ali=new Cast("Ali",transform);
+        parents[0]=new Cast("Mum",transform);parents[1]=new Cast("Dad",transform);
+        props[0]=new Cast("Slipper",transform).Root;
+        props[1]=new GameObject("Remote").transform;
+        Box(props[1],ink,Vector3.zero,V(.105f,.29f,.05f));
+        for(int j=0;j<6;j++)for(int k=-1;k<=1;k++)
+            Box(props[1],j==0?scarlet:gold,V(k*.025f,.112f-j*.031f,-.028f),V(.018f,.016f,.009f));
+        for(int i=0;i<2;i++){
+            int side=i==0?-1:1;
+            var hand=parents[i]["Hand"+side];
+            var prop=props[i];
+            prop.position=hand.position+V(side*.035f,-.086f,-.072f);
+            prop.localScale=Vector3.one*(i==0?1.29f:1.12f);
+            prop.SetParent(hand,true);
+            parents[i].Sample(1.2f);
+            prop.rotation=Quaternion.Euler(i==0?-76:6,side*-8,side*-24);
+            shots[i]=Instantiate(prop,transform);shots[i].gameObject.SetActive(false);
+        }
+        pot=new Cast("pot",transform).Root;coin=new Cast("coin",transform).Root;
+        var rug=new GameObject("Drying rugs").transform;
+        Box(rug,ink,V(0,2.4f,0),V(6,.05f,.04f));
+        for(int i=-1;i<=1;i++){
+            float x=i*1.52f;
+            Box(rug,i==0?scarlet:teal,V(x,1.71f,0),V(1.45f,1.37f,.05f));
+            for(int j=0;j<3;j++){
+                float s=.68f-j*.19f;
+                Box(rug,j==1?ink:gold,V(x,1.71f,-.04f-j*.01f),V(s,s,.01f)).localRotation=Quaternion.Euler(0,0,45);
+            }
+            for(int s=-1;s<=1;s+=2)Box(rug,gold,V(x,1.71f+s*.58f,-.04f),V(1.42f,.055f,.02f));
+        }
+        run=new Run();
+        for(int j=0;j<items.Length;j++){
+            Kind k=run.Items[j].Kind;
+            Transform template=k==Kind.Coin?coin:k==Kind.Pot?pot:k==Kind.Rug?rug:null;
+            if(template)items[j]=Instantiate(template,transform);
+        }
+        foreach(var t in new[]{pot,coin,rug})t.gameObject.SetActive(false);
+        for(int i=0;i<stars.Length;i++)stars[i]=Box(transform,gold,Vector3.zero,Vector3.one*.06f);
+        sounds=gameObject.AddComponent<AudioSource>();music=gameObject.AddComponent<AudioSource>();
+        music.clip=Resources.Load<AudioClip>("Staged/music");music.loop=true;music.volume=.21f;
+        string[] names={"jump","whoosh","land","coin","hit","nearmiss","whoosh","windup","gameover"};
+        for(int i=0;i<names.Length;i++)clips[(Cue)i]=Resources.Load<AudioClip>("Staged/sfx-"+names[i]);
+        Present();
+    }
+    void Feedback(Cue cue){
+        if(clips[cue])sounds.PlayOneShot(clips[cue],cue==Cue.Coin?.4f:.74f);
+        if(cue==Cue.Coin){sparkle=run.Time;burst=V(run.X,.85f+run.Y,.24f);}
+        if(cue==Cue.Close)close=run.Time;
+        if(cue==Cue.Lost){
+            best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();music.Stop();
+        }
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if(buzz&&(cue==Cue.Close||cue==Cue.Hit)){
+            using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity=player.GetStatic<AndroidJavaObject>("currentActivity");
+            using var window=activity.Call<AndroidJavaObject>("getWindow");
+            var decor=window.Call<AndroidJavaObject>("getDecorView");
+            activity.Call("runOnUiThread",new AndroidJavaRunnable(()=>{using(decor)decor.Call<bool>("performHapticFeedback",3);}));
+        }
+#endif
+    }
+    void Begin(){
+        if(ready||!run.Alive){
+            run=new Run();run.Signal+=Feedback;ready=false;
+            sparkle=close=-1;music.Play();
+        }else{run.Pause(false);music.UnPause();}
+        tracking=false;
+    }
+    void Pause(){
+        if(ready||run==null||!run.Alive)return;
+        run.Pause(true);tracking=false;music.Pause();
+    }
+    void OnApplicationPause(bool paused){if(paused)Pause();}
+    void OnApplicationFocus(bool focus){if(!focus)Pause();}
+    void Update(){
+        if(Input.GetKeyDown(KeyCode.Escape)&&(ready||!run.Alive)){Application.Quit();return;}
+        if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.P)){
+            if(run.Paused)Begin();else Pause();return;
+        }
+        if(ready||!run.Alive||run.Paused){
+            if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space))Begin();
+            if(ready)Present();
+            return;
+        }
+        if(Input.GetKeyDown(KeyCode.LeftArrow))run.Input(Move.Left);
+        if(Input.GetKeyDown(KeyCode.RightArrow))run.Input(Move.Right);
+        if(Input.GetKeyDown(KeyCode.UpArrow)||Input.GetKeyDown(KeyCode.Space))run.Input(Move.Jump);
+        if(Input.GetKeyDown(KeyCode.DownArrow))run.Input(Move.Slide);
+        if(Input.touchCount>0){
+            for(int j=0;j<Input.touchCount;j++){
+                Touch touch=Input.GetTouch(j);
+                if(touch.phase==TouchPhase.Canceled){if(finger==touch.fingerId)tracking=false;continue;}
+                Pointer(touch.fingerId,touch.position,touch.phase==TouchPhase.Began,touch.phase==TouchPhase.Ended);
+            }
+        }else if(!Input.touchSupported||Application.isEditor)
+            Pointer(-1,Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0));
+        run.Advance(Mathf.Min(.1f,Time.deltaTime));Present();
+    }
+    void Pointer(int id,Vector2 point,bool down,bool up){
+        if(down&&!tracking&&point.y<Screen.safeArea.yMax-Screen.width*.16f){
+            origin=point;tracking=true;finger=id;
+        }
+        if(!tracking||finger!=id)return;
+        Vector2 delta=point-origin;
+        float x=Mathf.Abs(delta.x),y=Mathf.Abs(delta.y);
+        if(Mathf.Max(x,y)>=Mathf.Max(12,Screen.width*.043f))
+            run.Input(x>y?(delta.x<0?Move.Left:Move.Right):(delta.y>0?Move.Jump:Move.Slide));
+        else if(up)run.Input(Move.Jump);
+        else return;
+        tracking=false;
+    }
+    void Family(int i){
+        var actor=parents[i];var shot=shots[i];var prop=props[i];
+        Marker next=null;
+        foreach(var m in run.Items)
+            if((m.Kind==Kind.Low||m.Kind==Kind.High)&&m.Parent==i&&m.At>run.Distance-7&&(next==null||m.At<next.At))next=m;
+        float dz=next==null?100:(float)(next.At-run.Distance),eta=dz/run.Speed;
+        actor.Root.gameObject.SetActive(ready||eta<2.8f);shot.gameObject.SetActive(false);
+        if(!actor.Root.gameObject.activeSelf)return;
+        int s=i==0?1:-1;
+        actor.Root.position=ready?V(.91f*s,0,1.27f):V(2*s,0,dz+4.9f);
+        actor.Root.rotation=Quaternion.Euler(0,s*(ready?14:29),0);
+        actor.Sample(ready?1.13f+.13f*Mathf.Sin(Time.time*2+i):1.25f*Mathf.Clamp01((1.48f-eta)/.86f));
+        prop.gameObject.SetActive(ready||eta>.62f);
+        if(ready||eta>.62f||eta<-.18f)return;
+        float u=1-eta/.62f;
+        shot.gameObject.SetActive(true);
+        shot.position=Vector3.LerpUnclamped(prop.position,V(run.X,next.Kind==Kind.High?2.03f:.31f,dz),u)+Vector3.up*(Mathf.Sin(Mathf.PI*u)*.43f);
+        shot.rotation=prop.rotation*Quaternion.Euler(-360*u,0,360*u);
+        shot.localScale=prop.lossyScale*(1+u*.85f);
+    }
+    // The source clip covers 1.2 m per stride. Narrow the stance interval at
+    // sprint speeds and solve the knee without scaling the bones.
+    void Plant(int j,float blend){
+        float phase=Mathf.Repeat(run.Stride*1.5f+(j==0?.5f:0),1);
+        float offset=phase-.17f;
+        float weight=blend*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.044f,.15f,Mathf.Abs(offset))));
+        if(weight<=0)return;
+        var hip=ali[legs[j]];var knee=ali[calves[j]];var foot=ali[j==0?"Foot-1":"Foot1"];
+        float frequency=(1.38f+run.Speed*.076f)*1.5f;
+        float correction=Mathf.Clamp((1.2f-run.Speed/frequency)*offset,-.095f,.095f);
+        Vector3 target=foot.position+Vector3.forward*(weight*correction);
+        Vector3 axis=target-hip.position;
+        float a=Vector3.Distance(knee.position,hip.position),b=Vector3.Distance(foot.position,knee.position);
+        float d=Mathf.Clamp(axis.magnitude,Mathf.Abs(a-b)+.0001f,a+b-.0001f);
+        axis.Normalize();
+        Vector3 bend=Vector3.ProjectOnPlane(knee.position-hip.position,axis).normalized;
+        if(bend.sqrMagnitude<.5f)return;
+        float along=(a*a+d*d-b*b)/(2*d);
+        Vector3 goal=axis*along+bend*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
+        var orientation=foot.rotation;
+        hip.rotation=Quaternion.FromToRotation(knee.position-hip.position,goal)*hip.rotation;
+        knee.rotation=Quaternion.FromToRotation(foot.position-knee.position,target-knee.position)*knee.rotation;
+        foot.rotation=orientation;
+    }
+    void Present(){
+        float z=(float)(run.Distance%64);
+        for(int i=0;i<3;i++){
+            road[i].position=V(0,0,64*(i-1)-z);
+            road[i].gameObject.SetActive(i!=0||z<8);
+        }
+        float air=run.Y/1.5f;
+        float slide=Mathf.Clamp01(Mathf.Min(run.Slide,.78f-run.Slide)/.08f);
+        float land=Mathf.Sin(Mathf.PI*run.Landing/.14f);
+        ali.Sample(ready?.122f:Mathf.Repeat(run.Stride+.122f,2f/3));
+        ali.Root.position=V(run.X,run.Y+.32f*slide-.045f*land,0);
+        ali.Root.rotation=Quaternion.Euler(68*slide+5*air,ready?-7:180+6*run.Lean,-10*run.Lean);
+        for(int j=0;j<2;j++){
+            if(!ready)Plant(j,(1-slide)*(1-air));
+            ali[legs[j]].Rotate((j==0?10:33)*air,0,0);
+            ali[calves[j]].Rotate(-30*air,0,0);
+            ali[arms[j]].Rotate(0,0,(j==0?-1:1)*19*air);
+        }
+        view.fieldOfView=ready?48:57+4*(run.Speed-7.6f)/3.9f;
+        float bump=run.Flash*Mathf.Sin(run.Time*90)*.07f;
+        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*.64f+bump,2.55f+run.CameraY*.18f-.055f*land,-4.66f);
+        view.transform.rotation=Quaternion.Euler(ready?3:8.1f+run.CameraY*1.5f,0,-run.Lean*.6f);
+        warning=null;
+        for(int i=0;i<items.Length;i++){
+            Marker m=run.Items[i];float dz=(float)(m.At-run.Distance),eta=dz/run.Speed;
+            if(!m.Done&&m.Kind!=Kind.Coin&&m.Kind!=Kind.Pot&&eta<1.32f)
+                warning=m.Kind==Kind.Rug?Labels.Slide:m.Kind==Kind.High?Labels.Low:eta>.67f?Labels.Ready:Labels.Jump;
+            Transform t=items[i];if(!t)continue;
+            t.gameObject.SetActive(!ready&&!m.Done&&dz<36);
+            if(!t.gameObject.activeSelf)continue;
+            bool goldItem=m.Kind==Kind.Coin;
+            t.position=V(m.Lane*Run.Width,goldItem?.79f+m.Lift+.05f*Mathf.Sin(run.Time*5+i):0,dz);
+            if(goldItem){
+                t.localScale=Vector3.one*.66f;
+                t.rotation=Quaternion.Euler(0,36*Mathf.Sin(5*run.Time+i*.58f),0);
+            }
+        }
+        Family(0);Family(1);
+        float age=run.Time-sparkle;
+        for(int i=0;i<stars.Length;i++){
+            stars[i].gameObject.SetActive(age<.32f);
+            if(age>=.32f)continue;
+            float a=i*2.4f;
+            stars[i].position=burst+V(Mathf.Sin(a)*age*2,age*(1.5f+Mathf.Cos(a)*1.6f),0);
+            stars[i].localScale=Vector3.one*(.076f*(1-age/.32f));
+        }
+    }
+    void OnGUI(){
+        if(run==null)return;
+        if(text==null){
+            Font font=Resources.Load<Font>("Staged/Vazirmatn-Bold");
+            text=new GUIStyle(GUI.skin.box){font=font,fontSize=20,alignment=TextAnchor.MiddleCenter};
+            text.normal.textColor=Color.white;
+            button=new GUIStyle(GUI.skin.button){font=font,fontSize=21};
+        }
+        float w=Screen.width/400f;
+        GUI.matrix=Matrix4x4.Scale(V(w,w,1));
+        float top=(Screen.height-Screen.safeArea.yMax)/w+12,bottom=Screen.height/w-Screen.safeArea.y/w;
+        if(ready||run.Paused||!run.Alive){
+            GUI.Box(new Rect(60,top+55,280,52),ready?Labels.Title:run.Paused?Labels.Pause:Labels.Lost,text);
+            if(!ready)GUI.Box(new Rect(42,top+112,316,44),Labels.Score+" "+run.Score+"   "+Labels.Best+" "+best,text);
+            if(GUI.Button(new Rect(100,bottom-110,200,58),ready?Labels.Play:run.Paused?Labels.Resume:Labels.Retry,button))Begin();
+            if(GUI.Button(new Rect(108,bottom-48,184,39),buzz?Labels.BuzzOn:Labels.BuzzOff,button))buzz=!buzz;
+            return;
+        }
+        if(GUI.Button(new Rect(12,top,54,48),"II",button))Pause();
+        GUI.Box(new Rect(70,top,116,48),Labels.Lives+" "+run.Hearts,text);
+        GUI.Box(new Rect(266,top,122,48),Labels.Coins+" "+run.Coins,text);
+        if(warning!=null||run.Time-close<.5f)
+            GUI.Box(new Rect(92,top+61,216,42),warning??Labels.Close,text);
+        GUI.Box(new Rect(12,bottom-51,126,40),run.Score.ToString(),text);
+        GUI.Box(new Rect(248,bottom-51,140,40),((int)run.Distance)+" m",text);
+    }
+}
+}

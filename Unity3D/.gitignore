@@ -1,0 +1,14 @@
+/Library/
+/Logs/
+/Temp/
+/UserSettings/
+/Builds/
+/obj/
+/Assets/Resources/Staged/
+/Assets/Resources/Staged.meta
+/Assets/Generated/
+/Assets/Generated.meta
+/Checks/bin/
+/Checks/obj/
+*.csproj.user
+*.sln

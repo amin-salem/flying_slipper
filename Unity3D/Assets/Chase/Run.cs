@@ -1,0 +1,126 @@
+using System;
+
+namespace Tehran {
+public enum Move { Left, Right, Jump, Slide }
+public enum Kind { Coin, Pot, Low, High, Rug }
+public enum Cue { Jump, Slide, Land, Coin, Hit, Close, Clear, Windup, Lost }
+public sealed class Marker {
+    public Kind Kind;
+    public double At;
+    public int Lane, Parent;
+    public float Lift;
+    public bool Done, Warned;
+}
+public sealed class Run {
+    public const float Width=1.28f, Flight=.8f;
+    public const int Span=64, Count=39;
+    public readonly Marker[] Items=new Marker[Count*3];
+    public event Action<Cue> Signal;
+    public double Distance {get; private set;}
+    public float Speed => (float)Math.Min(11.5,7.6+Distance*.014);
+    public float X, Y, CameraX, CameraY, Lean, Slide, Landing, Flash, JumpTime, Stride, Time;
+    public int Lane, Coins, Near, Clears, Hearts=3;
+    public int Score => (int)(Distance*10)+Coins*25+Clears*40+Near*15;
+    public bool Paused;
+    public bool Alive => Hearts>0;
+    float startX, turn=1, buffer, immune, fall;
+    int block;
+    static readonly int[] sides={1,-1,-1,1,-1,1,1,-1};
+    public Run(){
+        for(int i=0;i<Items.Length;i++) Items[i]=new Marker();
+        for(int i=0;i<3;i++) Fill(i);
+    }
+    void Fill(int i){
+        int n=(i%3)*Count,s=sides[i%8],gate=i%3==2?0:s;
+        double origin=i*Span;
+        void Add(Kind k,double z,int lane=0,int parent=0,float lift=0){
+            var m=Items[n++];m.At=origin+z;m.Kind=k;m.Lane=lane;
+            m.Parent=parent;m.Lift=lift;m.Done=m.Warned=false;
+        }
+        Add(Kind.Pot,11);Add(Kind.Pot,11,-s);Add(Kind.Pot,32,s);
+        Add(Kind.Pot,32);Add(Kind.Pot,56,-s);Add(Kind.Pot,56,s);
+        Add(Kind.Low,21,0,i%2);Add(i%3==1?Kind.Low:Kind.High,43,0,1-i%2);
+        Add(Kind.Rug,62);
+        void Row(int at,int lane,int apex=0){
+            for(int j=0;j<6;j++){
+                double z=at+1.48*j, u=(z-apex)/3.35;
+                Add(Kind.Coin,z,lane,0,apex==0?0:(float)Math.Max(0,1.34*(1-u*u)));
+            }
+        }
+        Row(4,s);Row(16,s,21);Row(28,-s);Row(38,gate,i%3==1?43:0);Row(50,0);
+    }
+    public void Pause(bool pause){Paused=pause;buffer=0;}
+    void Takeoff(){JumpTime=.001f;fall=Slide=buffer=0;Signal?.Invoke(Cue.Jump);}
+    public void Input(Move m){
+        if(Paused||!Alive)return;
+        if(m==Move.Jump){
+            if(JumpTime==0) Takeoff();
+            else if(JumpTime>=Flight-.12f)buffer=.13f;
+        }else if(m==Move.Slide){
+            buffer=0;Slide=.78f;
+            if(JumpTime>0)fall=Y;
+            Signal?.Invoke(Cue.Slide);
+        }else{
+            int target=Math.Max(-1,Math.Min(1,Lane+(m==Move.Left?-1:1)));
+            if(target!=Lane){startX=X;Lane=target;turn=0;}
+        }
+    }
+    public void Advance(double seconds){
+        while(seconds>1e-8&&!Paused&&Alive){
+            double dt=Math.Min(seconds,1.0/120);seconds-=dt;Step((float)dt);
+        }
+    }
+    void Step(float dt){
+        Time+=dt;Distance+=Speed*dt;
+        if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
+        turn=Math.Min(1,turn+dt/.16f);
+        X=startX+(Lane*Width-startX)*turn*turn*(3-2*turn);
+        Lean+=(Math.Sign(Lane*Width-startX)*(float)Math.Sin(turn*Math.PI)-Lean)*dt*18;
+        CameraX+=(X-CameraX)*dt*11;
+        Slide=Math.Max(0,Slide-dt);Landing=Math.Max(0,Landing-dt);
+        Flash=Math.Max(0,Flash-dt);immune-=dt;buffer-=dt;
+        if(JumpTime>0){
+            JumpTime+=dt;
+            Y=6*JumpTime*(Flight-JumpTime)/(Flight*Flight);
+            if(Slide>0)Y=fall*Math.Max(0,(Slide-.64f)/.14f);
+            if(Y<=0){JumpTime=Y=0;Landing=.14f;Signal?.Invoke(Cue.Land);if(buffer>0)Takeoff();}
+        }
+        CameraY+=(Y-CameraY)*dt*9;
+        Stride+=dt*(1.38f+Speed*.076f)*(1-.59f*Y);
+        foreach(var m in Items){
+            if(m.Done)continue;
+            double dz=m.At-Distance;
+            if(dz>18)continue;
+            float dx=Math.Abs(X-m.Lane*Width);
+            if(m.Kind==Kind.Coin){
+                if(dz<-.5)m.Done=true;
+                else if(dz<.5&&dx<.59f&&Math.Abs(Y-m.Lift)<1.07f){
+                    Coins++;m.Done=true;Signal?.Invoke(Cue.Coin);
+                }
+                continue;
+            }
+            if(!m.Warned&&m.Kind!=Kind.Pot&&dz<Speed*1.35){
+                m.Warned=true;Signal?.Invoke(Cue.Windup);
+            }
+            if(dz>0)continue;
+            m.Done=true;
+            bool hit=false,near=false;
+            switch(m.Kind){
+                case Kind.Pot: hit=dx<.45f&&Y<.82f;near=!hit&&dx<.67f&&Y<1;break;
+                case Kind.Low: hit=Y<.49f;near=!hit&&Y<.78f;break;
+                case Kind.High: hit=Y>.38f;near=!hit&&Y>.14f;break;
+                case Kind.Rug: hit=Slide<.045f||Y>.18f;near=!hit&&Slide<.16f;break;
+            }
+            if(hit){
+                if(immune>0)continue;
+                Hearts--;immune=.88f;Flash=.32f;Signal?.Invoke(Cue.Hit);
+                if(!Alive){Signal?.Invoke(Cue.Lost);return;}
+            }else{
+                if(m.Kind!=Kind.Pot)Clears++;
+                if(near){Near++;Signal?.Invoke(Cue.Close);}
+                else if(m.Kind!=Kind.Pot)Signal?.Invoke(Cue.Clear);
+            }
+        }
+    }
+}
+}

@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Tehran {
+public sealed class Cast {
+    public readonly Transform Root;
+    readonly Transform[] nodes;
+    readonly List<Curve> curves=new List<Curve>();
+    readonly Dictionary<string,Transform> joints=new Dictionary<string,Transform>();
+    public Transform this[string key]=>joints[key];
+    struct Curve {public bool step; public Transform bone; public string path; public float[] times,values;}
+    static Vector3 Position(float[] v,int n)=>new Vector3(v[n],v[n+1],-v[n+2]);
+    static Quaternion Rotation(float[] v,int n)=>new Quaternion(-v[n],-v[n+1],v[n+2],v[n+3]);
+    static Matrix4x4 Matrix(float[] a,int n){
+        var m=new Matrix4x4();
+        for(int i=0;i<16;i++)m[i]=a[n+i]*((i/4==2)^(i%4==2)?-1:1);
+        return m;
+    }
+    public static Material Paint(Color color,Texture map=null){
+        var m=new Material(Resources.Load<Shader>("Street"));
+        m.SetColor("_Tint",color);if(map)m.mainTexture=map;
+        return m;
+    }
+    public Cast(string key,Transform parent){
+        Root=new GameObject(key).transform;Root.SetParent(parent,false);
+        var data=new Glb(Resources.Load<TextAsset>("Staged/"+key).bytes);
+        var d=data.Doc;
+        Texture2D texture=null;
+        if(key=="Ali")texture=Resources.Load<Texture2D>("AliPaint");
+        else if(d["images"]!=null){
+            texture=new Texture2D(2,2,TextureFormat.RGBA32,true);
+            if(!texture.LoadImage(data.Picture(),true))throw new FormatException(key+" image");
+        }
+        var materials=new List<Material>();
+        foreach(var m in d["materials"]){
+            var p=m["pbrMetallicRoughness"];
+            var c=p["baseColorFactor"]?.ToObject<float[]>();
+            materials.Add(Paint(c==null?Color.white:new Color(c[0],c[1],c[2],c[3]).gamma,
+                p["baseColorTexture"]==null?null:texture));
+        }
+        nodes=new Transform[((JArray)d["nodes"]).Count];
+        for(int i=0;i<nodes.Length;i++){
+            var n=d["nodes"][i];
+            var t=nodes[i]=new GameObject((string)n["name"]??"Piece").transform;
+            t.SetParent(Root,false);joints[t.name]=t;
+            if(n["matrix"]!=null){
+                var matrix=Matrix(n["matrix"].ToObject<float[]>(),0);
+                t.localPosition=matrix.GetColumn(3);t.localRotation=matrix.rotation;t.localScale=matrix.lossyScale;
+            }else{
+                if(n["translation"]!=null)t.localPosition=Position(n["translation"].ToObject<float[]>(),0);
+                if(n["rotation"]!=null)t.localRotation=Rotation(n["rotation"].ToObject<float[]>(),0);
+                if(n["scale"]!=null)t.localScale=Vector3.Scale(Position(n["scale"].ToObject<float[]>(),0),new Vector3(1,1,-1));
+            }
+        }
+        for(int i=0;i<nodes.Length;i++){
+            var n=d["nodes"][i];
+            if(n["children"]!=null)foreach(var j in n["children"])nodes[(int)j].SetParent(nodes[i],false);
+        }
+        var meshes=new Dictionary<int,List<Mesh>>();
+        for(int i=0;i<nodes.Length;i++){
+            var n=d["nodes"][i];
+            if(n["mesh"]==null)continue;
+            int id=(int)n["mesh"];
+            var parts=d["meshes"][id]["primitives"];
+            bool fresh=!meshes.ContainsKey(id);
+            if(fresh)meshes[id]=new List<Mesh>();
+            int part=0;
+            foreach(var p in parts){
+                var go=new GameObject("Surface");go.transform.SetParent(nodes[i],false);
+                if(fresh)meshes[id].Add(Build(data,p));
+                Mesh mesh=meshes[id][part++];
+                Renderer renderer;
+                if(n["skin"]!=null){
+                    var skin=d["skins"][(int)n["skin"]];
+                    var bones=Array.ConvertAll(skin["joints"].ToObject<int[]>(),j=>nodes[j]);
+                    var binds=data.Read(skin["inverseBindMatrices"]);
+                    var poses=new Matrix4x4[bones.Length];
+                    for(int j=0;j<bones.Length;j++)poses[j]=Matrix(binds,j*16);
+                    mesh.bindposes=poses;
+                    var r=go.AddComponent<SkinnedMeshRenderer>();
+                    r.bones=bones;r.sharedMesh=mesh;r.rootBone=bones[0];r.localBounds=new Bounds(Vector3.zero,Vector3.one*5);
+                    renderer=r;
+                }else{
+                    go.AddComponent<MeshFilter>().sharedMesh=mesh;
+                    renderer=go.AddComponent<MeshRenderer>();
+                }
+                renderer.sharedMaterial=materials[(int)p["material"]];
+            }
+        }
+        if(d["animations"]==null)return;
+        var anim=d["animations"][0];
+        foreach(var channel in anim["channels"]){
+            var sampler=anim["samplers"][(int)channel["sampler"]];
+            var target=channel["target"];
+            curves.Add(new Curve{step=(string)sampler["interpolation"]=="STEP",bone=nodes[(int)target["node"]],path=(string)target["path"],
+                times=data.Read(sampler["input"]),values=data.Read(sampler["output"])});
+        }
+    }
+    static Mesh Build(Glb data,JToken part){
+        var a=part["attributes"];
+        float[] Attr(string k)=>a[k]==null?null:data.Read(a[k]);
+        var points=Attr("POSITION");var normal=Attr("NORMAL");var uv=Attr("TEXCOORD_0");
+        var rgb=Attr("COLOR_0");var indices=Attr("JOINTS_0");var weights=Attr("WEIGHTS_0");
+        int count=points.Length/3;
+        var v=new Vector3[count];var ns=new Vector3[count];var colors=new Color[count];var uvs=new Vector2[count];
+        var bones=weights==null?null:new BoneWeight[count];
+        for(int i=0;i<count;i++){
+            int k=4*i,j=i*3;
+            v[i]=Position(points,j);ns[i]=Position(normal,j);
+            colors[i]=rgb==null?Color.white:new Color(rgb[j],rgb[j+1],rgb[j+2]);
+            if(uv!=null)uvs[i]=new Vector2(uv[i*2],1-uv[i*2+1]);
+            if(bones!=null)bones[i]=new BoneWeight{
+                boneIndex0=(int)indices[k],boneIndex1=(int)indices[k+1],boneIndex2=(int)indices[k+2],boneIndex3=(int)indices[k+3],
+                weight0=weights[k],weight1=weights[k+1],weight2=weights[k+2],weight3=weights[k+3]};
+        }
+        var tris=Array.ConvertAll(data.Read(part["indices"]),f=>(int)f);
+        for(int i=0;i<tris.Length;i+=3){int x=tris[i];tris[i]=tris[i+1];tris[i+1]=x;}
+        var mesh=new Mesh{indexFormat=count>65534?IndexFormat.UInt32:IndexFormat.UInt16,
+            vertices=v,normals=ns,colors=colors,uv=uvs,triangles=tris};
+        if(bones!=null)mesh.boneWeights=bones;
+        mesh.RecalculateBounds();return mesh;
+    }
+    public void Sample(float t){
+        foreach(var c in curves){
+            int b=Array.BinarySearch(c.times,t);
+            b=Mathf.Clamp(b<0?~b:b,1,c.times.Length-1);
+            int a=b-1;
+            float f=c.step&&t<c.times[b]?0:Mathf.InverseLerp(c.times[a],c.times[b],t);
+            if(c.path=="rotation")c.bone.localRotation=Quaternion.Slerp(Rotation(c.values,a*4),Rotation(c.values,b*4),f);
+            else if(c.path=="scale")c.bone.localScale=Vector3.Scale(Vector3.Lerp(Position(c.values,a*3),Position(c.values,b*3),f),new Vector3(1,1,-1));
+            else if(c.path=="translation")c.bone.localPosition=Vector3.Lerp(Position(c.values,a*3),Position(c.values,b*3),f);
+        }
+    }
+}
+}
