@@ -11,19 +11,20 @@ with sync_playwright() as pw:
  p.wait_for_function('!!window.trial',timeout=30000)
  def snap(n):p.screenshot(path='/tmp/g%d.png'%n)
  def step(t):return p.evaluate('t=>{trial.advance(t);let r=trial.state;return [r.phase,r.d,r.count,r.hp,r.lane]}',t)
- snap(0)
- p.click('#start');step(.25);snap(1)
+ snap(0); p.click('#start');step(.14);snap(1)
  p.mouse.move(160,400);p.mouse.down();p.mouse.move(245,400);p.mouse.up()
- assert step(.3)[4]==1
+ assert step(.25)[4]==1
  p.click('#pause');assert step(1)==step(1)
- p.click('#start');step(3.65);snap(2)
- p.keyboard.press('ArrowUp');step(.43);snap(3)
- assert step(30)[0]=='lost'
- snap(4)
  p.click('#start')
- for d,key in [(0,'Right'),(10.8,'Up'),(13,'Left'),(13.8,'Left'),(23,'Right'),(30,'Right'),(32.7,'Up'),(43,'Left'),(50.6,'Up'),(53,'Left')]:
-  p.evaluate('d=>trial.advance(Math.max(0,100*Math.log((245+d)/(245+trial.state.d))))',d)
-  p.keyboard.press('Arrow'+key)
- result=step(4);print(result)
- assert result[:4]==['won',60,40,3] and not errors
- snap(5);b.close()
+ def to(d):
+  p.evaluate('d=>{const r=trial.state;while(r.d<d&&r.phase==="run")r.advance(1/120);trial.advance(0)}',d)
+ to(14);snap(2)
+ to(18);p.keyboard.press('ArrowUp');to(20.3);snap(3)
+ to(25);p.keyboard.press('ArrowLeft');p.keyboard.press('ArrowLeft')
+ to(36);snap(4);p.keyboard.press('ArrowRight');p.keyboard.press('ArrowRight')
+ to(47);p.keyboard.press('ArrowLeft');to(59);p.keyboard.press('ArrowDown');to(61);snap(5)
+ to(66);snap(6);assert step(0)[3]==3
+ assert step(100)[0]=='lost'
+ p.click('#start');assert step(.1)[3]==3
+ assert not errors
+ print('passed')

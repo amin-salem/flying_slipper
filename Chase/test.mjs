@@ -1,45 +1,45 @@
+import { Run, block, section } from "./course.mjs";
 import assert from "node:assert/strict";
-import { Run, throws, pots, coins } from "./course.mjs";
-function play(fps, steps) {
+for (const fps of [12, 30, 60, 120]) {
   const r = new Run();
   r.phase = "run";
-  while (r.phase === "run") {
-    while (steps.length && r.d >= steps[0][0]) r.input(steps.shift()[1]);
-    r.advance(1 / fps);
+  for (let i = 0; i < 30; i++) {
+    const c = section(i),
+      s = c.coins[0][1];
+    function to(z) {
+      while (r.d < z) {
+        assert.equal(r.phase, "run");
+        r.advance(1 / fps);
+      }
+    }
+    function lane(l) {
+      while (r.lane !== l) r.input(r.lane < l ? "right" : "left");
+    }
+    const d = i * block;
+    lane(s);
+    to(d + 21 - 0.4 * r.speed);
+    r.input("up");
+    to(d + 24.5);
+    lane(-s);
+    to(d + 36);
+    lane(c.coins[18][1]);
+    if (c.throws[1][1] === "low") {
+      to(d + 43 - 0.4 * r.speed);
+      r.input("up");
+    }
+    to(d + 47);
+    lane(0);
+    to(d + 59);
+    r.input("down");
+    to(d + 64);
+    assert.equal(r.hp, 3);
+    assert.equal(r.dodges, (i + 1) * 3);
+    assert(r.picked.size <= 90);
+    assert.equal(r.count, (i + 1) * 30);
   }
-  return r;
+  console.log(fps, r.count, r.d);
 }
-for (const fps of [12, 30, 60, 120]) {
-  const r = play(fps, [
-    [0, "right"],
-    [10.8, "up"],
-    [13, "left"],
-    [13.8, "left"],
-    [23, "right"],
-    [30, "right"],
-    [32.7, "up"],
-    [43, "left"],
-    [50.6, "up"],
-    [53, "left"],
-  ]);
-  assert.equal(r.phase, "won");
-  assert.equal(r.hp, 3);
-  assert.equal(r.resolved.size, throws.length);
-  assert.equal(r.count, coins.length);
-  assert.equal(play(fps, []).phase, "lost");
-}
-const r = new Run();
+let r = new Run();
 r.phase = "run";
-r.advance(1);
-r.phase = "pause";
-let d = r.d;
-r.advance(3);
-assert.equal(r.d, d);
-r.phase = "run";
-r.d = 23;
-r.input("up");
-r.advance(0.45);
-assert.equal(r.hp, 2);
-console.log(
-  "Clean runs, collisions, high throw, coin routes and pause verified",
-);
+r.advance(100);
+assert.equal(r.phase, "lost");

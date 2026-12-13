@@ -1,14 +1,14 @@
-# Flying Slipper · Tehran chase
+# Flying Slipper · Endless Tehran
 
-Download [Flying-Slipper-Chase.html](Flying-Slipper-Chase.html) and open it locally with WebGL 2 enabled. The browser build runs offline. It uses the detailed 60 m alley, Ali’s finger and leg rig, the family slipper mesh and the game's own audio and Persian font.
+Download [Flying-Slipper-Chase.html](Flying-Slipper-Chase.html) and open it locally in a WebGL 2 browser. Game assets, Persian font, music and effects are included. Choose کیفیت سبک to reduce pixel count and shadow resolution.
 
-Tap شروع or press Enter. Swipe left or right to move one lane. Swipe up, tap the street or press Space to jump. Swipe down to land early. Arrow keys also work. P or Escape pauses. The pause panel has sound, graphics and home controls.
+Press شروع or Enter. Swipe horizontally to move one lane. Swipe up, tap the street or press Space to jump. Swipe down to slide under rugs or drop from a jump. Arrow keys work too. Use P or Escape to pause. Sound, graphics and home controls are also available while paused.
 
-Collect 40 coins, steer around the red geraniums, jump over low passes and stay on the ground for high passes. The warning changes colour for the jump window. Reach the turquoise gate before losing all three hearts. Every metre scores 10, each coin 25 and each avoided throw 40. The maximum is 1,800. The best score and settings are local to the browser when storage is available.
+Ali starts at 7.6 m/s and builds up to 11.5 m/s. Follow the coin lines, change lanes around the pots and look for the parent's close-up. Jump over a low throw and stay grounded for a high one. Mum throws the blue slipper and Dad throws the remote. Each item stays attached to its hand until release. Three misses end the run. Metres earn 10 points each, coins 25 and clean passes under rugs or past throws 40. The best score is local when browser storage is available.
 
-## Build and verification
+## Building and testing
 
-Run inside Chase with Node, npm and Python 3 installed.
+Run inside Chase with Node, npm, ImageMagick (convert), Python 3 and the sibling Art and assets directories.
 
 ```sh
 npm install --no-save three@0.160.0 esbuild@0.28.2
@@ -18,6 +18,6 @@ node test.mjs
 CHROMIUM=/usr/bin/chromium python3 verify.py
 ```
 
-The build pulls the scene generator up to the preview markers from Art/Alley and embeds its textures and the GLBs. The simulation tests check the course at four different tick rates. Browser tests use a controlled clock and a 390 by 844 viewport. They do not measure performance on physical devices.
+The build reuses the alley generator and approved character meshes. JPEG texture compression applies to the browser build only. Ali uses the existing stride with added jump and slide poses and a speed-dependent cadence. Three recycled street sections use the same architecture with varying coin lines and attack patterns. The previous 60 m trial is available at Git commit ef16ec1. The Android app, Unity trial and live rankings are separate.
 
-This is a short, finite browser course. The jump uses the running rig with added lift and tilt. The earlier longer gameplay prototype and Unity trial remain separate. The Android game and live rankings are unchanged.
+The simulation follows a 1,920 m route at four tick rates, checks all 900 coins and verifies a loss without inputs. The browser test uses a controlled clock, a 390 by 844 viewport and synthetic inputs. It does not measure phone frame rates.
