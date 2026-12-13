@@ -11,7 +11,7 @@ with sync_playwright() as pw:
  p.wait_for_function('!!window.trial',timeout=30000)
  def snap(n):p.screenshot(path='/tmp/g%d.png'%n)
  def step(t):return p.evaluate('t=>{trial.advance(t);let r=trial.state;return [r.phase,r.d,r.count,r.hp,r.lane]}',t)
- snap(0); p.click('#start');step(.14);snap(1)
+ snap(0); p.click('#start');step(.14);snap(1); assert p.evaluate('trial.visible().every(Boolean)')
  p.mouse.move(160,400);p.mouse.down();p.mouse.move(245,400);p.mouse.up()
  assert step(.25)[4]==1
  p.click('#pause');assert step(1)==step(1)
@@ -23,7 +23,8 @@ with sync_playwright() as pw:
  to(25);p.keyboard.press('ArrowLeft');p.keyboard.press('ArrowLeft')
  to(36);snap(4);p.keyboard.press('ArrowRight');p.keyboard.press('ArrowRight')
  to(47);p.keyboard.press('ArrowLeft');to(59);p.keyboard.press('ArrowDown');to(61);snap(5)
- to(66);snap(6);assert step(0)[3]==3
+ to(66);snap(6);assert not p.evaluate('trial.visible().some(Boolean)');assert step(0)[3]==3
+ step(2);snap(7);assert p.evaluate('trial.visible().every(Boolean)')
  assert step(100)[0]=='lost'
  p.click('#start');assert step(.1)[3]==3
  assert not errors

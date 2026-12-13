@@ -19,7 +19,7 @@ new MutationObserver(()=>{
  feedback.textContent='کپی برای بازخورد';
 }).observe(el('panel'),{attributes:true,attributeFilter:['hidden']});
 feedback.onclick=async()=>{
- const report=['دمپایی پرنده ۰.۷.۰',el('distance').textContent,el('gold').textContent+' سکه',el('score').textContent+' امتیاز',el('quality').textContent,'سرعت علی، کنترل و روان بودن بازی — '].join(' · ');
+ const report=['دمپایی پرنده ۰.۷.۱',el('distance').textContent,el('gold').textContent+' سکه',el('score').textContent+' امتیاز',el('quality').textContent,'سرعت علی، کنترل و روان بودن بازی — '].join(' · ');
  try{
   await navigator.clipboard.writeText(report);
   feedback.textContent='کپی شد ✓';

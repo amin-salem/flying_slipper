@@ -2,7 +2,7 @@
 import os
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
-with ZipFile('Flying-Slipper-0.7.0.apk') as apk:
+with ZipFile('Flying-Slipper-0.7.1.apk') as apk:
     assert apk.testzip() is None
     page = apk.read('assets/game.html')
 with sync_playwright() as pw:
@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     p.evaluate('trial.advance(60)')
     assert p.evaluate('trial.state.phase')=='lost'
     p.tap('#feedback')
-    assert '۰.۷.۰' in p.evaluate('navigator.clipboard.readText()')
+    assert '۰.۷.۱' in p.evaluate('navigator.clipboard.readText()')
     p.tap('#start')
     assert p.evaluate('trial.state.hp')==3
     assert not errors,errors

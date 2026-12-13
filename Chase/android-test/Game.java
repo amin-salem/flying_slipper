@@ -1,4 +1,4 @@
-package ir.flyingslipper.chase.phase7;
+package ir.flyingslipper.chase.pursuit;
 
 import android.app.Activity;
 import android.content.res.AssetManager;

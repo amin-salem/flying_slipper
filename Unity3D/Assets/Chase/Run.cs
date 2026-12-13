@@ -18,6 +18,7 @@ public sealed class Run {
     public event Action<Cue> Signal;
     public double Distance {get; private set;}
     public float Speed => (float)Math.Min(11.5,7.6+Distance*.014);
+    public float Pursuit=1, Clean, Follow, Pace;
     public float X, Y, CameraX, CameraY, Lean, Slide, Landing, Flash, JumpTime, Stride, Time;
     public int Lane, Coins, Near, Clears, Hearts=3;
     public int Score => (int)(Distance*10)+Coins*25+Clears*40+Near*15;
@@ -72,6 +73,11 @@ public sealed class Run {
     }
     void Step(float dt){
         Time+=dt;Distance+=Speed*dt;
+        Clean+=dt;
+        float k=Math.Clamp((Clean-2.25f)/2.55f,0f,1f);
+        Pursuit=Math.Min(1-k*k*(3-2*k),Pursuit+dt*1.7f);
+        Pace+=dt*(1.59f+.047f*Speed);
+        Follow+=(CameraX-Follow)*dt*8;
         if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
         turn=Math.Min(1,turn+dt/.16f);
         X=startX+(Lane*Width-startX)*turn*turn*(3-2*turn);
@@ -113,7 +119,7 @@ public sealed class Run {
             }
             if(hit){
                 if(immune>0)continue;
-                Hearts--;immune=.88f;Flash=.32f;Signal?.Invoke(Cue.Hit);
+                Hearts--;Clean=0;immune=.88f;Flash=.32f;Signal?.Invoke(Cue.Hit);
                 if(!Alive){Signal?.Invoke(Cue.Lost);return;}
             }else{
                 if(m.Kind!=Kind.Pot)Clears++;

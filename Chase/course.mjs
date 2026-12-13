@@ -43,6 +43,10 @@ export class Run {
       event,
       d: 0,
       time: 0,
+      clean: 0,
+      pursuit: 1,
+      follow: 0,
+      pace: 0,
       x: 0,
       cam: 0,
       camY: 0,
@@ -80,6 +84,9 @@ export class Run {
     for (let k of ["throws", "pots", "coins", "rugs"])
       this[k] = sections.flatMap((s) => s[k]);
     for (let p of this.picked) if (p < this.d - block) this.picked.delete(p);
+  }
+  get gap() {
+    return 1.65 + 5.25 * (1 - this.pursuit);
   }
   get speed() {
     return Math.min(11.5, 7.6 + this.d * 0.014);
@@ -128,6 +135,7 @@ export class Run {
   hit() {
     if (this.inv > 0) return;
     this.hp--;
+    this.clean = 0;
     this.inv = 0.88;
     this.flash = 0.32;
     this.event("hit");
@@ -144,6 +152,12 @@ export class Run {
       this.d += this.speed * h;
       this.refresh();
       this.time += h;
+      this.clean += h;
+      // Two seconds close behind, then let the runners fall below the frame.
+      const k = clamp((this.clean - 2.25) / 2.55);
+      this.pursuit = Math.min(1 - k * k * (3 - 2 * k), this.pursuit + h * 1.7);
+      this.pace += h * (1.59 + 0.047 * this.speed);
+      this.follow += (this.cam - this.follow) * h * 8;
       this.flash = Math.max(0, this.flash - h);
       this.inv = Math.max(0, this.inv - h);
       this.turn = clamp(this.turn + h / 0.16);

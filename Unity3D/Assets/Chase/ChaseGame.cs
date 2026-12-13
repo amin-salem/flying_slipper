@@ -51,6 +51,8 @@ public sealed class ChaseGame : MonoBehaviour {
         road[0]=new Cast("Tehran",transform).Root;
         foreach(Transform t in road[0].GetComponentsInChildren<Transform>()){
             if(t.name=="Courtyard wall"||t.name.StartsWith("House ")&&t.name.EndsWith("• 8"))t.gameObject.SetActive(false);
+            if(t.name.StartsWith("Plane tree ")&&int.TryParse(t.name.Substring(11),out _))t.localScale=V(1,1.65f,1);
+            if(t.name=="Overhanging grapevine")t.localPosition+=Vector3.up*2;
             if(t.name=="Paving • limestone"){
                 // Restrict the exported oversized paving to a single 64 m repeat.
                 foreach(var surface in t.GetComponentsInChildren<MeshFilter>()){
@@ -173,23 +175,47 @@ public sealed class ChaseGame : MonoBehaviour {
         else return;
         tracking=false;
     }
+    readonly Dictionary<Transform,Quaternion>[] basePose={
+        new Dictionary<Transform,Quaternion>(),new Dictionary<Transform,Quaternion>()};
     void Family(int i){
         var actor=parents[i];var shot=shots[i];var prop=props[i];
         Marker next=null;
         foreach(var m in run.Items)
             if((m.Kind==Kind.Low||m.Kind==Kind.High)&&m.Parent==i&&m.At>run.Distance-7&&(next==null||m.At<next.At))next=m;
         float dz=next==null?100:(float)(next.At-run.Distance),eta=dz/run.Speed;
-        actor.Root.gameObject.SetActive(ready||eta<2.8f);shot.gameObject.SetActive(false);
-        if(!actor.Root.gameObject.activeSelf)return;
+        bool visible=ready||run.Pursuit>0;
+        actor.Root.gameObject.SetActive(visible);shot.gameObject.SetActive(false);
+        if(!visible&&eta>.62f)return;
         int s=i==0?1:-1;
-        actor.Root.position=ready?V(.91f*s,0,1.27f):V(2*s,0,dz+4.9f);
-        actor.Root.rotation=Quaternion.Euler(0,s*(ready?14:29),0);
-        actor.Sample(ready?1.13f+.13f*Mathf.Sin(Time.time*2+i):1.25f*Mathf.Clamp01((1.48f-eta)/.86f));
-        prop.gameObject.SetActive(ready||eta>.62f);
+        float phase=run.Pace*2*Mathf.PI+i*1.35f, step=Mathf.Sin(phase);
+        float x=run.Follow*.74f+s*(.91f+.045f*step);
+        float gap=1.65f+5.25f*(1-run.Pursuit)+i*.22f;
+        actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,.066f*step*step,-gap);
+        actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,180+11*(run.X-x),2*step);
+        float wind=Mathf.Clamp01((1.38f-eta)/.76f)*Mathf.Clamp01((eta+.27f)/.6f);
+        foreach(var entry in basePose[i])entry.Key.localRotation=entry.Value;
+        actor.Sample(ready?1.13f+.13f*Mathf.Sin(Time.time*2+i):.12f+wind*1.13f);
+        void Pitch(string name,float radians){
+            Transform bone=actor[name];
+            basePose[i][bone]=bone.localRotation;
+            bone.Rotate(actor.Root.right,-radians*Mathf.Rad2Deg,Space.World);
+        }
+        if(!ready){
+            Pitch("Chest",.16f+.04f*Mathf.Cos(phase*2));Pitch("Head",-.08f);
+            for(int j=-1;j<=1;j+=2){
+                float swing=j*step,recovery=Mathf.Max(0,j*Mathf.Cos(phase)),effort=1-.88f*wind;
+                Pitch("Leg"+j,-.45f*swing-.13f);
+                Pitch("Shin"+j,.15f+.72f*recovery);
+                Pitch("Foot"+j,-.09f-.25f*recovery);
+                Pitch("Arm"+j,(.46f*swing+.09f)*effort);
+                Pitch("Elbow"+j,-.72f*effort);
+            }
+        }
+        prop.gameObject.SetActive(ready||eta>.62f||eta<-.18f);
         if(ready||eta>.62f||eta<-.18f)return;
         float u=1-eta/.62f;
         shot.gameObject.SetActive(true);
-        shot.position=Vector3.LerpUnclamped(prop.position,V(run.X,next.Kind==Kind.High?2.03f:.31f,dz),u)+Vector3.up*(Mathf.Sin(Mathf.PI*u)*.43f);
+        shot.position=Vector3.LerpUnclamped(prop.position,V(run.X,next.Kind==Kind.High?2.03f:.31f,0),u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*.43f);
         shot.rotation=prop.rotation*Quaternion.Euler(-360*u,0,360*u);
         shot.localScale=prop.lossyScale*(1+u*.85f);
     }
@@ -237,8 +263,9 @@ public sealed class ChaseGame : MonoBehaviour {
         }
         view.fieldOfView=ready?48:57+4*(run.Speed-7.6f)/3.9f;
         float bump=run.Flash*Mathf.Sin(run.Time*90)*.07f;
-        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*.64f+bump,2.55f+run.CameraY*.18f-.055f*land,-4.66f);
-        view.transform.rotation=Quaternion.Euler(ready?3:8.1f+run.CameraY*1.5f,0,-run.Lean*.6f);
+        float chase=Mathf.SmoothStep(0,1,run.Pursuit/.7f);
+        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase)+bump,2.55f+1.55f*chase+run.CameraY*.18f-.055f*land,-4.66f-1.95f*chase);
+        view.transform.rotation=Quaternion.Euler(ready?3:8.1f+7.05f*chase+run.CameraY*1.5f,0,-run.Lean*.6f);
         warning=null;
         for(int i=0;i<items.Length;i++){
             Marker m=run.Items[i];float dz=(float)(m.At-run.Distance),eta=dz/run.Speed;

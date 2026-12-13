@@ -97,38 +97,88 @@ const parents = [mum, dad].map(({ scene: root, animations }, i) => {
     shade: shadow(scene, 0, 0.008, 0, 1.8, 0.98),
   };
 });
+// Reset procedural offsets before sampling the original gesture. Constant
+// channels in Three's mixer can otherwise keep the previous frame's offset.
+for (const p of parents) {
+  p.bones = {};
+  p.root.traverse((b) => {
+    if (b.isBone) p.bones[b.name] = { b, q: b.quaternion.clone() };
+  });
+}
+function animateParent(p, timing, phase, effort) {
+  const list = Object.values(p.bones);
+  for (const { b, q } of list) b.quaternion.copy(q);
+  p.mixer.setTime(timing);
+  for (const { b, q } of list) q.copy(b.quaternion);
+  if (!effort) return;
+  // Flex in actor space because the rest axes differ for each limb.
+  const inv = new T.Quaternion(),
+    turn = new T.Quaternion();
+  function pitch(name, angle) {
+    const b = p.bones[name].b;
+    b.parent.getWorldQuaternion(inv).invert().multiply(p.root.quaternion);
+    turn.setFromAxisAngle(V(1, 0, 0).applyQuaternion(inv), angle);
+    b.quaternion.premultiply(turn);
+  }
+  pitch("Chest", 0.16 + 0.04 * cos(phase * 2));
+  pitch("Head", -0.08);
+  for (const s of [-1, 1]) {
+    const swing = s * sin(phase),
+      recovery = max(0, s * cos(phase));
+    pitch("Leg" + s, -0.45 * swing - 0.13);
+    pitch("Shin" + s, 0.15 + 0.72 * recovery);
+    pitch("Foot" + s, -0.09 - 0.25 * recovery);
+    pitch("Arm" + s, (0.46 * swing + 0.09) * effort);
+    pitch("Elbow" + s, -0.72 * effort);
+  }
+}
 function family(home, t) {
-  parents.forEach(({ root, hand, mixer, prop, shot, shade }, i) => {
-    const evt = game.throws.find(([z, k, id]) => id === i && z >= game.d - 7);
+  parents.forEach((p, i) => {
+    const { root, shade, prop, shot } = p;
     const side = i ? -1 : 1;
-    let eta = evt ? (evt[0] - game.d) / game.speed : 100;
-    root.visible = shade.visible = home || eta < 2.6;
+    const evt = game.throws.find(([z, k, id]) => id === i && z >= game.d - 3);
+    const eta = evt ? (evt[0] - game.d) / game.speed : 100;
+    const pace = game.pace * 2 * PI + i * 1.35;
+    const gap = game.gap + i * 0.22;
+    const visible = game.pursuit > 0;
+    root.visible = shade.visible = home || visible;
     shot.visible = false;
-    if (!root.visible) return;
+    if (!home && !visible && eta > 0.62) return;
+    const x = game.follow * 0.74 + side * (0.91 + 0.045 * sin(pace));
     root.position.set(
-      home ? side * 0.89 : side * 1.98,
-      0,
-      home ? -1.28 : -evt[0] - 4.9,
+      home ? side * 0.89 : x,
+      home ? 0 : 0.066 * sin(pace) ** 2,
+      home ? -1.28 : -game.d + gap,
     );
-    root.rotation.y = -side * (home ? 0.24 : 0.51);
-    shade.position.set(root.position.x, 0.008, root.position.z);
-    const timing = home
-      ? 1.13 + 0.14 * sin(t * 2 + i)
-      : clamp((1.48 - eta) / 0.86) * 1.25;
-    mixer.setTime(timing);
-    prop.visible = home || eta > 0.62;
+    root.rotation.set(
+      0,
+      home ? -side * 0.24 : PI - 0.19 * (game.x - x),
+      home ? 0 : 0.034 * sin(pace),
+      "YXZ",
+    );
+    shade.position.set(x, 0.008, root.position.z);
+    if (home) shade.position.x = root.position.x;
+    const windup = clamp((1.38 - eta) / 0.76) * clamp((eta + 0.27) / 0.6);
+    const timing = home ? 1.13 + 0.14 * sin(t * 2 + i) : 0.12 + windup * 1.13;
+    animateParent(p, timing, pace, home ? 0 : 1 - 0.88 * windup);
+    prop.visible = home || eta > 0.62 || eta < -0.18;
     if (home || eta > 0.62 || eta < -0.18) return;
-    // Freeze the release pose and project the object out of the palm.
     const u = (0.62 - eta) / 0.62;
     prop.getWorldPosition(shot.position);
     shot.visible = true;
-    shot.position.lerp(V(game.x, evt[1] === "high" ? 2.03 : 0.31, -evt[0]), u);
-    shot.position.y += sin(PI * u) * 0.43;
-    shot.scale.setScalar((i ? 1.12 : 1.29) * (1 + u * 0.85));
+    // Behind-camera throws enter along the lower edge after the escape.
+    shot.position.lerp(V(game.x, evt[1] === "high" ? 2.03 : 0.31, -game.d), u);
+    shot.position.y += sin(PI * u) * 0.38;
+    shot.position.z -= max(0, u - 1) * 6;
+    shot.scale.setScalar((i ? 1.12 : 1.29) * (1 + u * 0.58));
     prop.getWorldQuaternion(shot.quaternion);
     shot.rotateZ(PI * 2 * u);
     shot.rotateX(PI * 2 * u);
   });
+}
+for (const obj of street.children) {
+  if (obj.name.startsWith("Plane tree")) obj.scale.y = 1.65;
+  if (obj.name === "Overhanging grapevine") obj.position.y += 2;
 }
 const streets = [street, street.clone(), street.clone()];
 scene.add(streets[1], streets[2]);
@@ -272,7 +322,7 @@ function panel() {
         ? "رسیدی!"
         : "گرفتت!";
   $("#subtitle").textContent = home
-    ? "تهران  •  تست حرکت ۰.۷"
+    ? "تهران  •  تعقیب خانوادگی"
     : "امتیاز " +
       fa(game.score) +
       "  •  " +
@@ -363,7 +413,11 @@ scene.children
   });
 parents.forEach(({ root }, i) => root.traverse((o) => o.layers.enable(1 + i)));
 function cue() {
-  const show = game.phase === "run" && game.eta < 1.38 && game.eta > 0.48;
+  const show =
+    game.phase === "run" &&
+    game.pursuit > 0.64 &&
+    game.eta < 1.38 &&
+    game.eta > 0.48;
   const frame = $("#portrait");
   frame.hidden = !show;
   if (!show) return;
@@ -491,14 +545,15 @@ function drawChase() {
   sun.position.set(7, 15, z - 9);
   sun.target.position.set(0, 0, z - 6);
   const shake = game.flash * sin(95 * t) * 0.055;
+  const chase = home ? 0 : T.MathUtils.smoothstep(game.pursuit, 0, 0.7);
   const ramp = (game.speed - 7.6) / 3.9;
   camera.position.set(
-    game.cam * 0.64 + shake,
-    home ? 1.83 : 2.55 + game.camY * 0.18 - land * 0.055,
-    z + (home ? 6.3 : 4.66) + max(0, 0.46 / camera.aspect - 1),
+    game.cam * (0.64 + 0.12 * chase) + shake,
+    home ? 1.83 : 2.55 + chase * 1.55 + game.camY * 0.18 - land * 0.055,
+    z + (home ? 6.3 : 4.66 + chase * 1.95) + max(0, 0.46 / camera.aspect - 1),
   );
   camera.rotation.set(
-    home ? -0.045 : -0.142 - game.camY * 0.026,
+    home ? -0.045 : -0.142 - 0.123 * chase - game.camY * 0.026,
     0,
     shake * 0.6 - lean * 0.051,
   );
@@ -575,6 +630,7 @@ $("#loading").remove();
 if (location.hash === "#test")
   window.trial = {
     advance,
+    visible: () => parents.map((p) => p.root.visible),
     get state() {
       return game;
     },
