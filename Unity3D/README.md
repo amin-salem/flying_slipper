@@ -37,6 +37,14 @@ CharacterMotion uses the original face UVs to build eyelid, brow, smile and seco
 
 For device acceptance, check the family in the menu and capture close-up, check grip through throws, change presets during pause and restart the app. Profile frame times during the opening pursuit, a clear stretch, and capture on each preset. Keep the Phase 8 playtest available for comparison.
 
+## Phases 9C, 9D and 9E
+
+Prepare Phase 9 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
+
+The three pooled 64 m sections rearrange the original eight house fronts per side. The first stretch keeps its approved order. Different arrangements reuse the same brickwork, turquoise doors, window boxes, coolers, cables and skyline. Trees and hanging fabric move on separate pivots. Low quality shortens the drawing distance, shows one laundry line per block and skips the HDR volume. Medium and High add bloom, grading and a soft vignette. The shader adds ground contact shading, sprint edge shading, tile highlights and rippling water.
+
+For visual QA, compare the football contact, animated goldfish, title and buttons on 9:16 and 9:20 screens. Test settings, best score, start, pause, home and replay. Check the first block boundary at 64 m, the two side lanes and changes between presets.
+
 ## Motion and balance
 
 The runner uses a 130 ms single-lane transition, steerable jumps with an 800 ms flight, a 120 ms landing input window, a fast downward drop and a 780 ms roll. A bounded two-bone correction shortens foot drift during stance. The camera smooths lateral movement and follows part of the jump height. Speed grows from 7.6 to 12.7 m/s. Each near miss adds 15 points. Vibration uses Android system touch feedback and respects device settings.
@@ -45,4 +53,4 @@ The runner uses a 130 ms single-lane transition, steerable jumps with an 800 ms 
 
 Run `dotnet run --project Checks` from Unity3D with the .NET 8 SDK. These checks cover gameplay and asset decoding independently of the editor. They verify 30 sections at four update rates, landing input, drop, midair steering, pause, loss, near misses, mesh indices, animation data and rig inputs.
 
-The editor import, URP shader, Android build, on-device performance, haptics and visual quality still require a Unity pass. Compare running contact in the side lanes, shoulder and knee poses, parent grip and throw timing, rug clearance, skyline alignment and camera comfort on a phone. The scene uses a first-pass HUD, one repeated alley and parents who chase Ali, fall behind after a clean start and return after a stumble. The earlier picture-in-picture warning is currently a text cue. Review the initial loading time and memory use of the runtime mesh reader before production.
+The editor import, URP shader, Android build, on-device performance, haptics and visual quality still require a Unity pass. Compare running contact in the side lanes, shoulder and knee poses, parent grip and throw timing, rug clearance, skyline alignment and camera comfort on a phone. The scene uses a first-pass HUD, reordered alley sections and parents who chase Ali, fall behind after a clean start and return after a stumble. The earlier picture-in-picture warning is currently a text cue. Review the initial loading time and memory use of the runtime mesh reader before production.

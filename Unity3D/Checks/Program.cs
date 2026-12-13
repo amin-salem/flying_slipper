@@ -25,7 +25,7 @@ Require(game.Y>0&&game.JumpTime<.1,"landing buffer");
 game.Pause(true);double at=game.Distance;game.Advance(20);Require(at==game.Distance,"pause");
 game.Pause(false);game.Input(Move.Slide);game.Advance(.18);Require(game.Y==0&&game.Slide>0,"drop");
 game.Advance(90);Require(!game.Alive,"unattended run should end");
-foreach(string path in new[]{"Art/Ali/Ali","Art/Family/Mum","Art/Family/Dad","Art/Family/Slipper","Art/Alley/Tehran","Unity3D/Assets/Resources/pot","Unity3D/Assets/Resources/coin"}){
+foreach(string path in new[]{"Art/Ali/Ali","Art/Family/Mum","Art/Family/Dad","Art/Family/Slipper","Art/Alley/Tehran","Unity3D/Assets/Resources/pot","Unity3D/Assets/Resources/coin","Unity3D/Assets/Resources/ball"}){
     string file="../"+path+".glb";
     byte[] bytes;
     if(File.Exists(file+".gz")){
@@ -33,6 +33,13 @@ foreach(string path in new[]{"Art/Ali/Ali","Art/Family/Mum","Art/Family/Dad","Ar
         using var m=new MemoryStream();s.CopyTo(m);bytes=m.ToArray();
     }else bytes=File.ReadAllBytes(file);
     var glb=new Glb(bytes);var doc=glb.Doc;int count=0;
+    if(path=="Art/Alley/Tehran"){
+        var names=doc["nodes"].Select(n=>(string)n["name"]).ToList();
+        foreach(var side in new[]{-1,1})for(int h=0;h<8;h++)
+            Require(names.Count(n=>n==$"House {side} • {h}")==1,"missing facade");
+        Require(names.Contains("Plane tree 1")&&names.Contains("Plane tree 1 canopy"),"menu tree");
+        Require(names.Count(n=>n.EndsWith(" canopy"))>=8,"wind nodes");
+    }
     foreach(var mesh in doc["meshes"])foreach(var p in mesh["primitives"]){
         var a=p["attributes"];int n=glb.Read(a["POSITION"]).Length/3;
         Require(glb.Read(a["NORMAL"]).Length==3*n&&glb.Read(p["indices"]).All(x=>x>=0&&x<n),file);
@@ -108,3 +115,16 @@ for(int j=0;j<3;j++){
     Require(samples.Max()>.9f&&samples.Min()==0&&samples.Count(f=>f>.1f)<50,"blink duration");
 }
 Console.WriteLine("Graphics defaults, overrides and blink timing passed");
+var layouts=new HashSet<string>();
+for(int section=-1;section<1000;section++){
+    for(int side=0;side<2;side++){
+        var row=Enumerable.Range(0,8).Select(h=>StreetPlan.Slot(section,side,h)).ToList();
+        Require(row.Distinct().Count()==8&&row.Min()==0&&row.Max()==7,"frontage overlap");
+        if(section==0)Require(row.SequenceEqual(Enumerable.Range(0,8)),"opening block changed");
+        layouts.Add(string.Join(",",row));
+    }
+    Require(StreetPlan.Line(section,0)>=10&&StreetPlan.Line(section,1)<54,"line at seam");
+}
+Require(layouts.Count>=16,"street variety");
+Require(StreetPlan.Fade(0)==0&&StreetPlan.Fade(.5f)==1&&StreetPlan.Fade(1)==0,"scene transition");
+Console.WriteLine($"{layouts.Count} street orders, canopy bindings, football mesh and transition timing passed");

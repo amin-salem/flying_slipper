@@ -13,7 +13,7 @@ public static class ChaseSetup {
     [InitializeOnLoadMethod]
     static void Boot(){
         EditorApplication.delayCall+=()=>{
-            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&!File.Exists(Scene)
+            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Scene)||!File.Exists(Stage+"ball.bytes"))
                 &&!UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) Prepare();
         };
     }
@@ -32,7 +32,7 @@ public static class ChaseSetup {
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
         foreach(string name in new[]{"Ali/Ali","Family/Mum","Family/Dad","Family/Slipper","Alley/Tehran"})
             Copy("Art/"+name+".glb",Path.GetFileName(name)+".bytes");
-        foreach(string name in new[]{"coin","pot"})Copy("Unity3D/Assets/Resources/"+name+".glb",name+".bytes");
+        foreach(string name in new[]{"coin","pot","ball"})Copy("Unity3D/Assets/Resources/"+name+".glb",name+".bytes");
         Copy("Art/Alley/sky.png","sky.png");
         foreach(string name in new[]{"coin","jump","land","whoosh","hit","nearmiss","windup","gameover"})
             Copy("assets/sfx/"+name+".ogg","sfx-"+name+".ogg");
@@ -58,7 +58,7 @@ public static class ChaseSetup {
             asset.shadowDistance=profile.Range;
             asset.mainLightShadowmapResolution=profile.Map;
             asset.renderScale=profile.Scale;
-            asset.supportsHDR=false;
+            asset.supportsHDR=i>0;
             asset.shadowCascadeCount=1;
             var settings=new SerializedObject(asset);
             settings.FindProperty("m_SoftShadowsSupported").boolValue=i>0;
@@ -84,7 +84,31 @@ public static class ChaseSetup {
         PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-        new GameObject("Tehran chase").AddComponent<ChaseGame>();
+        var game=new GameObject("Tehran chase").AddComponent<ChaseGame>();
+        game.view=new GameObject("Chase camera").AddComponent<Camera>();
+        game.view.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing=true;
+        const string look=Generated+"Afternoon.asset";
+        var profileAsset=AssetDatabase.LoadAssetAtPath<VolumeProfile>(look);
+        if(!profileAsset){
+            profileAsset=ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profileAsset,look);
+        }
+        T Effect<T>() where T:VolumeComponent {
+            if(profileAsset.TryGet<T>(out var existing))return existing;
+            var effect=profileAsset.Add<T>(false);
+            AssetDatabase.AddObjectToAsset(effect,profileAsset);
+            return effect;
+        }
+        var bloom=Effect<Bloom>();
+        bloom.threshold.Override(1.05f);bloom.intensity.Override(.16f);bloom.scatter.Override(.52f);
+        var color=Effect<ColorAdjustments>();
+        color.saturation.Override(9f);color.contrast.Override(6f);color.postExposure.Override(-.13f);
+        var vignette=Effect<Vignette>();vignette.intensity.Override(.13f);vignette.smoothness.Override(.51f);
+        foreach(var effect in profileAsset.components)EditorUtility.SetDirty(effect);
+        EditorUtility.SetDirty(profileAsset);
+        game.grading=new GameObject("Warm afternoon");
+        var volume=game.grading.AddComponent<Volume>();
+        volume.isGlobal=true;volume.sharedProfile=profileAsset;
         if(!EditorSceneManager.SaveScene(scene,Scene))throw new IOException(Scene);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Scene,true)};
         AssetDatabase.SaveAssets();

@@ -5,6 +5,8 @@ Shader "Tehran/Street"
         _Tint("Tint", Color) = (1,1,1,1)
         _Lid("Closed eyelid", Float) = 0
         _Character("Character", Float) = 0
+        _Water("Pool water", Float) = 0
+        _Metal("Glazed", Float) = 0
         _Sky("Unlit", Float) = 0
     }
     SubShader {
@@ -22,9 +24,16 @@ Shader "Tehran/Street"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
-                half _Sky, _Character, _Lid;
+                half _Sky, _Character, _Lid, _Water, _Metal;
             CBUFFER_END
-            half _ChaseDetail;
+            half _ChaseDetail, _Sprint;
+            float _AlleyTime;
+            float4 _AliContact, _MumContact, _DadContact;
+            half contactShade(float2 p,float4 foot){
+                float2 d=(p-foot.xy)*float2(1,1.42);
+                half falloff=saturate(1-dot(d,d)*foot.z);
+                return foot.w*falloff*falloff;
+            }
             struct Vertex {float3 pos:POSITION; float3 normal:NORMAL; float2 uv:TEXCOORD0; half4 col:COLOR; float3 surface:TEXCOORD1;};
             struct Data {float4 clip:SV_POSITION; float3 world:TEXCOORD0; half3 normal:TEXCOORD1; float2 uv:TEXCOORD2; half3 color:COLOR; half3 surface:TEXCOORD3;};
             Data vert(Vertex v) {
@@ -55,8 +64,27 @@ Shader "Tehran/Street"
                     half weave=sin(weaveUV.x)*sin(weaveUV.y)*saturate(1-length(fwidth(weaveUV)));
                     rgb*=1+.065*weave*i.surface.y*_ChaseDetail;
                 }
+                if(_Water>.5){
+                    float2 p=i.world.xz;
+                    float a=sin(p.x*19+_AlleyTime*1.6+sin(p.y*11));
+                    float b=cos(p.y*27-_AlleyTime*1.25+a*1.8);
+                    half sparkle=smoothstep(.87,1,a*b);
+                    rgb=lerp(half3(.008,.23,.27),half3(.018,.68,.71),.58+.18*a+.19*b);
+                    rgb+=half3(.85,1,1)*sparkle*(.6+.7*_ChaseDetail);
+                }
+                if(_Metal>.5){
+                    half3 h=SafeNormalize(GetWorldSpaceNormalizeViewDir(i.world)+sun.direction);
+                    rgb+=half3(1,.83,.5)*pow(saturate(dot(h,n)),20)*sun.shadowAttenuation;
+                }
+                if(i.world.y<.03&&n.y>.65){
+                    half ao=contactShade(i.world.xz,_AliContact)+contactShade(i.world.xz,_DadContact)+contactShade(i.world.xz,_MumContact);
+                    rgb*=1-saturate(ao+.17*smoothstep(2.15,3.04,abs(i.world.x)));
+                }
                 float dist=distance(i.world,_WorldSpaceCameraPos);
-                return half4(lerp(rgb,half3(1,.84,.68),.85*smoothstep(14,66,dist)),1);
+                float2 screen=GetNormalizedScreenSpaceUV(i.clip);
+                half rim=smoothstep(.36,.5,abs(screen.x-.5));
+                rgb*=1-.09*rim*_Sprint;
+                return half4(lerp(rgb,half3(1,.84,.68),.78*smoothstep(18,65,dist)),1);
             }
             ENDHLSL
         }

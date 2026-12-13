@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 using System.Collections.Generic;
 
 namespace Tehran {
-public sealed class ChaseGame : MonoBehaviour {
+public sealed partial class ChaseGame : MonoBehaviour {
     Run run;
     Cast ali;
     readonly Quaternion[] flatFeet=new Quaternion[2];
@@ -12,7 +12,7 @@ public sealed class ChaseGame : MonoBehaviour {
     readonly Cast[] parents=new Cast[2];
     readonly Transform[] props=new Transform[2], shots=new Transform[2];
     readonly string[] legs={"Leg-1","Leg1"}, arms={"Upper-1","Upper1"}, calves={"Calf-1","Calf1"};
-    Camera view;
+    public Camera view;
     AudioSource sounds, music;
     readonly Dictionary<Cue,AudioClip> clips=new Dictionary<Cue,AudioClip>();
     bool ready=true, tracking, buzz=true;
@@ -39,6 +39,8 @@ public sealed class ChaseGame : MonoBehaviour {
         var pipeline=Resources.Load<RenderPipelineAsset>("Staged/"+profile.Name);
         if(!pipeline)throw new System.InvalidOperationException("Run Prepare Phase 9 to generate "+profile.Name);
         preset=index;
+        if(grading)grading.SetActive(index>0);
+        view.allowHDR=index>0;
         QualitySettings.renderPipeline=pipeline;
         sun.shadows=index==0?LightShadows.Hard:LightShadows.Soft;
         QualitySettings.skinWeights=SkinWeights.FourBones;
@@ -46,14 +48,14 @@ public sealed class ChaseGame : MonoBehaviour {
     }
     void Start(){
         QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
-        best=PlayerPrefs.GetInt("best",0);
-        view=new GameObject("Chase camera").AddComponent<Camera>();
+        best=PlayerPrefs.GetInt("best",0);buzz=PlayerPrefs.GetInt("buzz",1)==1;
+        if(!view)view=new GameObject("Chase camera").AddComponent<Camera>();
         view.tag="MainCamera";view.gameObject.AddComponent<AudioListener>();
         view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.36f,.75f,1);
         view.farClipPlane=95;view.nearClipPlane=.08f;
         sun=new GameObject("Afternoon").AddComponent<Light>();
-        sun.type=LightType.Directional;sun.intensity=1.13f;sun.color=new Color(1,.9f,.76f);
-        sun.transform.rotation=Quaternion.Euler(53,-37,0);sun.shadows=LightShadows.Soft;RenderSettings.sun=sun;
+        sun.type=LightType.Directional;sun.intensity=1.28f;sun.color=new Color(1,.875f,.71f);sun.shadowStrength=.82f;sun.shadowNormalBias=.29f;
+        sun.transform.rotation=Quaternion.Euler(46,-26,0);sun.shadows=LightShadows.Soft;RenderSettings.sun=sun;
         ApplyProfile(MobileProfile.Select(PlayerPrefs.GetInt("graphics",-1),SystemInfo.systemMemorySize,SystemInfo.graphicsMemorySize));
         gold=Cast.Paint(new Color(1,.72f,.13f));scarlet=Cast.Paint(new Color(.79f,.18f,.1f));
         teal=Cast.Paint(new Color(.04f,.47f,.54f));ink=Cast.Paint(new Color(.1f,.14f,.22f));
@@ -79,6 +81,7 @@ public sealed class ChaseGame : MonoBehaviour {
             }
         }
         for(int i=1;i<3;i++)road[i]=Instantiate(road[0],transform);
+        PrepareStreets();
         ali=new Cast("Ali",transform);
         for(int i=0;i<2;i++)flatFeet[i]=Quaternion.Inverse(ali.Root.rotation)*ali[i==0?"Foot-1":"Foot1"].rotation;
         parents[0]=new Cast("Mum",transform);parents[1]=new Cast("Dad",transform);
@@ -99,6 +102,8 @@ public sealed class ChaseGame : MonoBehaviour {
             shots[i]=Instantiate(prop,transform);shots[i].gameObject.SetActive(false);
         }
         pot=new Cast("pot",transform).Root;coin=new Cast("coin",transform).Root;
+        gold.SetFloat("_Metal",1);teal.SetFloat("_Metal",1);
+        BuildYard();
         var rug=new GameObject("Drying rugs").transform;
         Box(rug,ink,V(0,2.4f,0),V(6,.05f,.04f));
         for(int i=-1;i<=1;i++){
@@ -142,6 +147,12 @@ public sealed class ChaseGame : MonoBehaviour {
 #endif
     }
     void Begin(){
+        if(launch>=0)return;
+        if(ready){options=records=false;launch=0;tracking=false;return;}
+        StartRun();
+    }
+    void StartRun(){
+        yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
             run=new Run();run.Signal+=Feedback;ready=false;
             sparkle=close=-1;music.Play();
@@ -155,6 +166,13 @@ public sealed class ChaseGame : MonoBehaviour {
     void OnApplicationPause(bool paused){if(paused)Pause();}
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
     void Update(){
+        if(launch>=0){
+            launch+=Time.unscaledDeltaTime/LaunchTime;
+            if(ready&&launch>=.5f)StartRun();
+            if(launch>=1)launch=-1;
+            Present();return;
+        }
+        if(ready&&(options||records)&&Input.GetKeyDown(KeyCode.Escape)){options=records=false;return;}
         if(run.Capturing){run.Advance(Mathf.Min(.1f,Time.deltaTime));Present();return;}
         if(Input.GetKeyDown(KeyCode.Escape)&&(ready||!run.Alive)){Application.Quit();return;}
         if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.P)){
@@ -275,10 +293,7 @@ public sealed class ChaseGame : MonoBehaviour {
     }
     void Present(){
         float z=(float)(run.Distance%64);
-        for(int i=0;i<3;i++){
-            road[i].position=V(0,0,64*(i-1)-z);
-            road[i].gameObject.SetActive(i!=0||z<8);
-        }
+        Streets(z,ready?Time.time:run.Time);
         float air=run.Y/1.5f,caught=Ease(run.Caught,.12f,.8f);
         float roll=run.Alive?1-run.Slide/.78f:1;
         float tuck=Ease(roll,0,.19f)*(1-Ease(roll,.76f,1));
@@ -348,6 +363,8 @@ public sealed class ChaseGame : MonoBehaviour {
             }
         }
         Family(0);Family(1);
+        if(ready)MenuPose(animTime);
+        Atmosphere(animTime);
         float age=run.Time-sparkle;
         for(int i=0;i<stars.Length;i++){
             stars[i].gameObject.SetActive(age<.32f);
@@ -368,15 +385,25 @@ public sealed class ChaseGame : MonoBehaviour {
         float w=Screen.width/400f;
         GUI.matrix=Matrix4x4.Scale(V(w,w,1));
         float top=(Screen.height-Screen.safeArea.yMax)/w+12,bottom=Screen.height/w-Screen.safeArea.y/w;
-        if(ready||run.Paused||!run.Alive){
-            GUI.Box(new Rect(60,top+55,280,52),ready?Labels.Title:run.Paused?Labels.Pause:Labels.Lost,text);
-            if(!ready)GUI.Box(new Rect(42,top+112,316,44),Labels.Score+" "+run.Score+"   "+Labels.Best+" "+best,text);
+        if(launch>=0){
+            GUI.color=new Color(1,.89f,.65f,StreetPlan.Fade(launch));
+            GUI.DrawTexture(new Rect(0,0,400,Screen.height/w),Texture2D.whiteTexture);
+            GUI.color=Color.white;return;
+        }
+        if(ready){DrawMenu(top,bottom);return;}
+        if(run.Paused||!run.Alive){
+            GUI.Box(new Rect(60,top+55,280,52),run.Paused?Labels.Pause:Labels.Lost,text);
+            GUI.Box(new Rect(42,top+112,316,44),Labels.Score+" "+run.Score+"   "+Labels.Best+" "+best,text);
             if(GUI.Button(new Rect(100,bottom-160,200,42),MobileProfile.All[preset].Label+"  •  ﺖﯿﻔﯿﮐ",button)){
                 ApplyProfile((preset+1)%MobileProfile.All.Length);
                 PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
             }
-            if(GUI.Button(new Rect(100,bottom-110,200,58),ready?Labels.Play:run.Paused?Labels.Resume:Labels.Retry,button))Begin();
-            if(GUI.Button(new Rect(108,bottom-48,184,39),buzz?Labels.BuzzOn:Labels.BuzzOff,button))buzz=!buzz;
+            if(GUI.Button(new Rect(100,bottom-110,200,58),run.Paused?Labels.Resume:Labels.Retry,button))Begin();
+            if(GUI.Button(new Rect(108,bottom-48,184,39),buzz?Labels.BuzzOn:Labels.BuzzOff,button))ToggleBuzz();
+            if(GUI.Button(new Rect(12,top,87,44),"ﻪﻧﺎﺧ",button)){
+                music.Stop();run=new Run();ready=true;tracking=false;close=sparkle=-1;
+                yard.gameObject.SetActive(true);Present();
+            }
             return;
         }
         if(GUI.Button(new Rect(12,top,54,48),"II",button))Pause();
