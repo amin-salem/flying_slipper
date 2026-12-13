@@ -16,7 +16,7 @@ fi
 "$TOOLS/d8" --min-api 26 --lib "$PLATFORM" --output out/dex $(find out/classes -name '*.class')
 (cd out/dex; zip -q ../base.apk classes.dex)
 "$TOOLS/zipalign" -f 4 out/base.apk out/aligned.apk
-apk=Flying-Slipper-0.6.1.apk
+apk=Flying-Slipper-0.7.0.apk
 "$TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-pass env:PASS --key-pass env:PASS --out "$apk" out/aligned.apk
 "$TOOLS/apksigner" verify --verbose --print-certs "$apk"
 "$TOOLS/zipalign" -c 4 "$apk"

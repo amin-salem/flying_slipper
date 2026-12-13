@@ -1,4 +1,4 @@
-package ir.flyingslipper.chase.preview;
+package ir.flyingslipper.chase.phase7;
 
 import android.app.Activity;
 import android.content.res.AssetManager;
@@ -40,7 +40,18 @@ public final class Game extends Activity {
                 return super.shouldInterceptRequest(w, r);
             }
         });
+        game.addJavascriptInterface(new TouchFeedback(), "Playtest");
         game.loadUrl(PAGE);
+    }
+
+    public final class TouchFeedback {
+        @JavascriptInterface public void pulse() {
+            runOnUiThread(() -> {
+                if (game != null && game.hasWindowFocus()) {
+                    game.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                }
+            });
+        }
     }
 
     private void showError() {

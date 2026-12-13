@@ -4,7 +4,7 @@ Download [Flying-Slipper-Chase.html](Flying-Slipper-Chase.html) and open it loca
 
 Press شروع or Enter. Swipe horizontally to move one lane. Swipe up, tap the street or press Space to jump. Swipe down to slide under rugs or drop from a jump. Arrow keys work too. Use P or Escape to pause. Sound, graphics and home controls are also available while paused.
 
-Ali starts at 7.6 m/s and builds up to 11.5 m/s. Follow the coin lines, change lanes around the pots and look for the parent's close-up. Jump over a low throw and stay grounded for a high one. Mum throws the blue slipper and Dad throws the remote. Each item stays attached to its hand until release. Three misses end the run. Metres earn 10 points each, coins 25 and clean passes under rugs or past throws 40. The best score is local when browser storage is available.
+Ali starts at 7.6 m/s and builds up to 11.5 m/s. Follow the coin lines, change lanes around the pots and look for the parent's close-up. Jump over a low throw and stay grounded for a high one. Mum throws the blue slipper and Dad throws the remote. Each item stays attached to its hand until release. Three misses end the run. Metres earn 10 points each, coins 25 and clean passes under rugs or past throws 40. Near misses add 15 points. The best score is local when browser storage is available.
 
 ## Building and testing
 
@@ -18,6 +18,6 @@ node test.mjs
 CHROMIUM=/usr/bin/chromium python3 verify.py
 ```
 
-The build reuses the alley generator and approved character meshes. JPEG texture compression applies to the browser build only. Ali uses the existing stride with added jump and slide poses and a speed-dependent cadence. Three recycled street sections use the same architecture with varying coin lines and attack patterns. The previous 60 m trial is available at Git commit ef16ec1. The Android app, Unity trial and live rankings are separate.
+The build reuses the alley generator and approved character meshes. JPEG texture compression applies to the browser build only. Ali uses the existing stride with stance correction, buffered jumps, fast drops, slide poses and a speed-dependent cadence. Three recycled street sections use the same architecture with varying coin lines and attack patterns. The previous 60 m trial is available at Git commit ef16ec1. The Android app, Unity trial and live rankings are separate.
 
 The simulation follows a 1,920 m route at four tick rates, checks all 900 coins and verifies a loss without inputs. The browser test uses a controlled clock, a 390 by 844 viewport and synthetic inputs. It does not measure phone frame rates.

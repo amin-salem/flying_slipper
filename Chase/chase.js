@@ -18,6 +18,8 @@ const music = new Audio(clips.chase);
 music.loop = true;
 music.volume = 0.23;
 function effect(name) {
+  if ((name === "hit" || name === "nearmiss") && read("haptics") !== "off")
+    window.Playtest?.pulse();
   if (silent || !clips[name]) return;
   const sound = new Audio(clips[name]);
   sound.volume = 0.55;
@@ -270,8 +272,14 @@ function panel() {
         ? "رسیدی!"
         : "گرفتت!";
   $("#subtitle").textContent = home
-    ? "تهران  •  فرار بی‌پایان"
-    : "امتیاز " + fa(game.score) + "  •  " + fa(game.count) + " سکه";
+    ? "تهران  •  تست حرکت ۰.۷"
+    : "امتیاز " +
+      fa(game.score) +
+      "  •  " +
+      fa(game.count) +
+      " سکه  •  " +
+      fa(game.near) +
+      " جاخالی نزدیک";
   $("#guide").textContent = home
     ? "جا‌خالی بده، بپر و از زیر فرش‌ها رد شو"
     : paused
@@ -296,6 +304,7 @@ function begin() {
 function pause() {
   if (game.phase === "run") {
     game.phase = "pause";
+    game.buffer = 0;
     $("#portrait").hidden = true;
     panel();
   }
@@ -332,7 +341,7 @@ function swipe(e, release) {
   if (!drag || !e.isPrimary) return;
   let dx = e.clientX - drag[0],
     dy = e.clientY - drag[1];
-  if (max(abs(dx), abs(dy)) >= 20)
+  if (max(abs(dx), abs(dy)) >= max(12, screen.clientWidth * 0.043))
     game.input(
       abs(dx) > abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down",
     );
@@ -395,16 +404,69 @@ function cue() {
   scene.background = bg;
 }
 
+function aimJoint(bone, from, to) {
+  const world = bone.getWorldQuaternion(new T.Quaternion());
+  const parent = bone.parent.getWorldQuaternion(new T.Quaternion());
+  const delta = new T.Quaternion().setFromUnitVectors(
+    from.normalize(),
+    to.normalize(),
+  );
+  bone.quaternion.copy(parent.invert().multiply(delta).multiply(world));
+}
+function plant(sign, blend) {
+  const offset = ((game.stride * 1.5 + (sign < 0 ? 0.5 : 0)) % 1) - 0.17;
+  const weight = blend * (1 - T.MathUtils.smoothstep(abs(offset), 0.044, 0.15));
+  if (weight <= 0) return;
+  const hip = ali.getObjectByName("Leg" + sign),
+    knee = ali.getObjectByName("Calf" + sign),
+    foot = ali.getObjectByName("Foot" + sign);
+  const pos = (b) => b.getWorldPosition(new T.Vector3());
+  const top = pos(hip),
+    mid = pos(knee),
+    target = pos(foot);
+  const a = mid.distanceTo(top),
+    b = target.distanceTo(mid);
+  target.z -=
+    weight *
+    T.MathUtils.clamp(
+      (1.2 - game.speed / ((1.38 + game.speed * 0.076) * 1.5)) * offset,
+      -0.095,
+      0.095,
+    );
+  const axis = target.clone().sub(top);
+  const d = T.MathUtils.clamp(
+    axis.length(),
+    abs(a - b) + 0.0001,
+    a + b - 0.0001,
+  );
+  axis.normalize();
+  const bend = mid.clone().sub(top).projectOnPlane(axis);
+  if (bend.lengthSq() < 1e-8) return;
+  const along = (a * a + d * d - b * b) / (2 * d);
+  const goal = axis
+    .multiplyScalar(along)
+    .addScaledVector(
+      bend.normalize(),
+      Math.sqrt(max(0, a * a - along * along)),
+    );
+  const orientation = foot.getWorldQuaternion(new T.Quaternion());
+  aimJoint(hip, mid.sub(top), goal);
+  const joint = pos(knee);
+  aimJoint(knee, pos(foot).sub(joint), target.sub(joint));
+  foot.quaternion.copy(
+    knee.getWorldQuaternion(new T.Quaternion()).invert().multiply(orientation),
+  );
+}
 function drawChase() {
   let { x, y, d, time, phase, eta, next } = game,
     z = -d,
     home = phase === "ready",
     t = home ? clock : time;
-  const lean = (game.lane * width - x) * 0.14;
+  const lean = game.lean * 0.1745;
   wind.value = t;
-  const crouch = min(1, game.slide / 0.08, (0.76 - game.slide) / 0.08);
+  const crouch = min(1, game.slide / 0.08, (0.78 - game.slide) / 0.08);
   const air = y / 1.5;
-  const land = sin((PI * game.land) / 0.13);
+  const land = sin((PI * game.land) / 0.14);
   ali.position.set(x, y + 0.28 * crouch, z);
   ali.rotation.set(
     -1.19 * crouch - 0.07 * air,
@@ -413,6 +475,10 @@ function drawChase() {
     "YXZ",
   );
   mix.setTime(home ? 0.122 + 0.022 * sin(t * 3) : game.stride + 0.122);
+  if (!home) {
+    ali.updateMatrixWorld(true);
+    for (const sign of [-1, 1]) plant(sign, (1 - air) * (1 - crouch));
+  }
   const rootBone = ali.getObjectByName("Root");
   rootBone.position.y -= land * 0.05;
   for (let s of [-1, 1]) {
@@ -428,11 +494,11 @@ function drawChase() {
   const ramp = (game.speed - 7.6) / 3.9;
   camera.position.set(
     game.cam * 0.64 + shake,
-    home ? 1.83 : 2.55 + y * 0.16 - land * 0.04,
+    home ? 1.83 : 2.55 + game.camY * 0.18 - land * 0.055,
     z + (home ? 6.3 : 4.66) + max(0, 0.46 / camera.aspect - 1),
   );
   camera.rotation.set(
-    home ? -0.045 : -0.142 - y * 0.026,
+    home ? -0.045 : -0.142 - game.camY * 0.026,
     0,
     shake * 0.6 - lean * 0.051,
   );
@@ -475,6 +541,10 @@ function drawChase() {
             : eta > 0.67
               ? "آمادهٔ پرش"
               : "↑  بپر";
+  }
+  if (phase === "run" && game.time - game.lastClose < 0.55 && eta > 1.3) {
+    $("#hint").hidden = false;
+    $("#hint").textContent = "چه نزدیک!   ۱۵+";
   }
   render.render(scene, camera);
   cue();

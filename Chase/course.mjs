@@ -45,6 +45,12 @@ export class Run {
       time: 0,
       x: 0,
       cam: 0,
+      camY: 0,
+      lean: 0,
+      buffer: 0,
+      fall: 0,
+      near: 0,
+      lastClose: -2,
       from: 0,
       lane: 0,
       turn: 1,
@@ -79,7 +85,12 @@ export class Run {
     return Math.min(11.5, 7.6 + this.d * 0.014);
   }
   get score() {
-    return Math.floor(this.d * 10) + 25 * this.count + this.dodges * 40;
+    return (
+      Math.floor(this.d * 10) +
+      25 * this.count +
+      this.dodges * 40 +
+      this.near * 15
+    );
   }
   get next() {
     return this.throws.find(([d]) => d > this.d);
@@ -89,14 +100,17 @@ export class Run {
   }
   input(key) {
     if (this.phase !== "run") return;
+    if (key === "up" && this.jump >= 0.68) this.buffer = 0.13;
     if (key === "up" && !this.jump) {
+      this.buffer = this.fall = 0;
       this.slide = 0;
       this.jump = 0.001;
       this.event("jump");
     }
     if (key === "down") {
-      if (this.jump) this.jump = Math.max(0.65, this.jump);
-      this.slide = 0.76;
+      this.buffer = 0;
+      this.fall = this.y;
+      this.slide = 0.78;
       this.event("whoosh");
     }
     if (key === "left" || key === "right") {
@@ -114,8 +128,8 @@ export class Run {
   hit() {
     if (this.inv > 0) return;
     this.hp--;
-    this.inv = 0.86;
-    this.flash = 0.38;
+    this.inv = 0.88;
+    this.flash = 0.32;
     this.event("hit");
     if (!this.hp) {
       this.phase = "lost";
@@ -136,59 +150,72 @@ export class Run {
       this.x =
         this.from +
         (width * this.lane - this.from) * this.turn ** 2 * (3 - 2 * this.turn);
-      this.cam += (this.x - this.cam) * (1 - Math.exp(-h * 12));
+      this.lean +=
+        (Math.sign(width * this.lane - this.from) *
+          Math.sin(Math.PI * this.turn) -
+          this.lean) *
+        h *
+        18;
+      this.cam += (this.x - this.cam) * h * 11;
       this.slide = Math.max(0, this.slide - h);
       this.land = Math.max(0, this.land - h);
+      this.buffer -= h;
       if (this.jump) {
         this.jump += h;
-        if (this.jump >= 0.8) {
-          this.jump = 0;
-          this.land = 0.13;
+        this.y = (6 * this.jump * (0.8 - this.jump)) / 0.64;
+        if (this.slide > 0)
+          this.y = this.fall * Math.max(0, (this.slide - 0.64) / 0.14);
+        if (this.y <= 0) {
+          this.y = this.jump = 0;
+          this.land = 0.14;
           this.event("land");
+          if (this.buffer > 0) this.input("up");
         }
       }
-      this.y = (1.5 * 4 * this.jump * (0.8 - this.jump)) / 0.64;
-      this.stride +=
-        h * (1.38 + this.speed * 0.076) * (1 - (0.9 * this.y) / 1.5);
-      if (this.eta <= 1.38 && this.warning !== this.next[0]) {
+      this.camY += (this.y - this.camY) * h * 9;
+      this.stride += h * (1.38 + this.speed * 0.076) * (1 - 0.59 * this.y);
+      if (this.eta <= 1.35 && this.warning !== this.next[0]) {
         this.warning = this.next[0];
         this.event("windup");
       }
       for (const [z, lane, height] of this.coins)
         if (
           !this.picked.has(z) &&
-          Math.abs(this.d - z) < 0.44 &&
-          Math.abs(this.x - lane * width) < 0.56 &&
-          Math.abs(this.y - height) < 1.02
+          Math.abs(this.d - z) < 0.5 &&
+          Math.abs(this.x - lane * width) < 0.59 &&
+          Math.abs(this.y - height) < 1.07
         ) {
           this.picked.add(z);
           this.count++;
           this.event("coin");
         }
       for (const [z, lane] of this.pots)
-        if (
-          Math.abs(z - this.d) < 0.36 &&
-          Math.abs(this.x - lane * width) < 0.5 &&
-          this.y < 0.92
-        )
-          this.hit();
+        if (prev < z && this.d >= z) {
+          const dx = Math.abs(this.x - lane * width);
+          if (dx < 0.45 && this.y < 0.82) this.hit();
+          else if (dx < 0.67 && this.y < 1) this.close();
+        }
       for (const [z, kind] of this.throws)
         if (prev < z && this.d >= z) {
-          if (kind === "low" ? this.y < 0.58 : this.y > 0.28) this.hit();
-          else {
-            this.dodges++;
-            this.event("whoosh");
-          }
+          const low = kind === "low";
+          if (low ? this.y < 0.49 : this.y > 0.38) this.hit();
+          else this.clear(low ? this.y < 0.78 : this.y > 0.14);
         }
       for (const z of this.rugs)
         if (prev < z && this.d >= z) {
-          if (this.slide < 0.08 || this.slide > 0.71 || this.y > 0.14)
-            this.hit();
-          else {
-            this.dodges++;
-            this.event("nearmiss");
-          }
+          if (this.slide < 0.045 || this.y > 0.18) this.hit();
+          else this.clear(this.slide < 0.16);
         }
     }
+  }
+  clear(near) {
+    this.dodges++;
+    if (near) this.close();
+    else this.event("whoosh");
+  }
+  close() {
+    this.near++;
+    this.lastClose = this.time;
+    this.event("nearmiss");
   }
 }
