@@ -1,0 +1,9 @@
+# Ali • Hand and stride study
+
+Open Ali-Run.html locally in a modern WebGL browser. Select Run to switch between the neutral pose and the loop. Hand follows one wrist. Choose 0.35× to slow playback or drag to rotate. Ali-Stride.mp4 shows a three-quarter view, side and rear simultaneously at normal speed for four seconds, then half speed for four seconds.
+
+The GLB contains a 33-joint skeleton, a 40-frame in-place stride sampled at 60 Hz with a matching endpoint, and the original turnaround embedded as WebP. This clip is authored for 1.2 m of travel per cycle at character scale. Match ground motion to the stride when integrating it. Verify the importer supports WebP. Ali.blend contains the editable mesh and run action. Select Material Preview and press Space. Use Rest Position in the armature properties to review the open hands.
+
+The prior character had a single hand bone on each side. Each new hand has four pairs of digit bones and a thumb joint in addition to the hand joint. The fingers curl into a relaxed grip. Ankle paths drive a two-link knee solve. The pelvis shifts over the support leg, shoulders turn against the hips, and the head is stabilized. Ground clearance is tuned for these specific shoes. If proportions change, repeat the contact test. The face remains fixed, the thumbs have one joint each, and intersections or texture seams may be visible in close-ups.
+
+This package is a standalone model review. The previous game build is unchanged. To regenerate from this folder, run Blender 4.3.2 with blender -b --python-exit-code 1 -P model.py. Existing model files will be overwritten. Use blender -b -P validate.py to check the exported mesh. For the offline viewer install three@0.160.0 and esbuild with npm and run PATH="$PWD/node_modules/.bin:$PATH" sh make.sh. The bundled Three.js license is included.
