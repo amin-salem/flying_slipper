@@ -41,6 +41,23 @@ foreach(string path in new[]{"Art/Ali/Ali","Art/Family/Mum","Art/Family/Dad","Ar
             int joints=doc["skins"][0]["joints"].Count();
             Require(glb.Read(a["JOINTS_0"]).All(x=>x<joints)&&glb.Read(a["WEIGHTS_0"]).Length==4*n,file);
         }
+        int actor=Array.IndexOf(new[]{"Art/Ali/Ali","Art/Family/Mum","Art/Family/Dad"},path);
+        if(actor>=0&&(string)doc["materials"][(int)p["material"]]["name"]=="Paint"){
+            var uv=glb.Read(a["TEXCOORD_0"]);var xyz=glb.Read(a["POSITION"]);
+            int lids=0,hair=0,cloth=0,brow=0,smile=0;
+            for(int j=0;j<n;j++){
+                var d=CharacterMotion.At(actor,uv[2*j],uv[2*j+1],xyz[3*j],xyz[3*j+1],-xyz[3*j+2]);
+                Require(Math.Abs(d.Lid)<.08&&Math.Abs(d.Fold)<.004,"deformation range");
+                if(Math.Abs(d.Lid)>.002)lids++;
+                if(d.Hair>.25)hair++;
+                if(d.Cloth>.25)cloth++;
+                if(d.Brow>.002)brow++;
+                if(d.Smile>.002)smile++;
+            }
+            Console.WriteLine($"{path}: eyelids {lids}, brows {brow}, smile {smile}, hair {hair}, cloth {cloth}");
+            Require(lids>20&&brow>8&&smile>5&&cloth>100&&(actor==1||hair>50),"missing character region");
+            if(actor==0)Require(doc["nodes"].Count(t=>((string)t["name"]).StartsWith("Digit"))==8,"finger rig");
+        }
         count+=n;
     }
     if(doc["animations"]!=null)foreach(var a in doc["animations"][0]["samplers"]){
@@ -84,3 +101,10 @@ double stop=motion.Distance;motion.Advance(.65);
 Require(motion.Capturing&&motion.Distance==stop&&ends==0,"capture");
 motion.Advance(5);Require(!motion.Capturing&&ends==1&&motion.Distance==stop,"one finish");
 Console.WriteLine("Phase 8 movement and capture passed");
+Require(MobileProfile.Select(-1,2048,1024)==0&&MobileProfile.Select(-1,4096,1024)==1&&MobileProfile.Select(-1,8192,2048)==2,"hardware defaults");
+for(int j=0;j<3;j++){
+    Require(MobileProfile.Select(j,8192,4096)==j,"remember choice");
+    var samples=Enumerable.Range(0,600).Select(k=>CharacterMotion.Blink(k/100f,j)).ToArray();
+    Require(samples.Max()>.9f&&samples.Min()==0&&samples.Count(f=>f>.1f)<50,"blink duration");
+}
+Console.WriteLine("Graphics defaults, overrides and blink timing passed");

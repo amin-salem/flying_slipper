@@ -32,16 +32,29 @@ public sealed class ChaseGame : MonoBehaviour {
         go.GetComponent<Renderer>().sharedMaterial=material;
         return go.transform;
     }
+    int preset;
+    Light sun;
+    void ApplyProfile(int index){
+        var profile=MobileProfile.All[index];
+        var pipeline=Resources.Load<RenderPipelineAsset>("Staged/"+profile.Name);
+        if(!pipeline)throw new System.InvalidOperationException("Run Prepare Phase 9 to generate "+profile.Name);
+        preset=index;
+        QualitySettings.renderPipeline=pipeline;
+        sun.shadows=index==0?LightShadows.Hard:LightShadows.Soft;
+        QualitySettings.skinWeights=SkinWeights.FourBones;
+        Shader.SetGlobalFloat("_ChaseDetail",index*.5f);
+    }
     void Start(){
-        Application.targetFrameRate=60;
+        QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
         best=PlayerPrefs.GetInt("best",0);
         view=new GameObject("Chase camera").AddComponent<Camera>();
         view.tag="MainCamera";view.gameObject.AddComponent<AudioListener>();
         view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.36f,.75f,1);
         view.farClipPlane=95;view.nearClipPlane=.08f;
-        var sun=new GameObject("Afternoon").AddComponent<Light>();
+        sun=new GameObject("Afternoon").AddComponent<Light>();
         sun.type=LightType.Directional;sun.intensity=1.13f;sun.color=new Color(1,.9f,.76f);
         sun.transform.rotation=Quaternion.Euler(53,-37,0);sun.shadows=LightShadows.Soft;RenderSettings.sun=sun;
+        ApplyProfile(MobileProfile.Select(PlayerPrefs.GetInt("graphics",-1),SystemInfo.systemMemorySize,SystemInfo.graphicsMemorySize));
         gold=Cast.Paint(new Color(1,.72f,.13f));scarlet=Cast.Paint(new Color(.79f,.18f,.1f));
         teal=Cast.Paint(new Color(.04f,.47f,.54f));ink=Cast.Paint(new Color(.1f,.14f,.22f));
         var mat=Cast.Paint(Color.white,Resources.Load<Texture2D>("Staged/sky"));mat.SetFloat("_Sky",1);
@@ -217,6 +230,9 @@ public sealed class ChaseGame : MonoBehaviour {
                 Pitch("Elbow"+j,-.72f*effort);
             }
         }
+        float clock=ready?Time.time:run.Time;
+        actor.Express(clock,wind*.72f+stop*.5f,ready?clock*1.7f:phase,0);
+        actor["Head"].Rotate(0,ready?5*Mathf.Sin(clock*1.7f+i):Mathf.Clamp((run.X-x)*7,-11,11)*stride,0,Space.Self);
         prop.gameObject.SetActive(!run.Alive||ready||eta>.62f||eta<-.18f);
         if(!run.Alive||ready||eta>.62f||eta<-.18f)return;
         float u=1-eta/.62f;
@@ -300,6 +316,17 @@ public sealed class ChaseGame : MonoBehaviour {
             foot.Rotate(-12*air,0,0);
             foot.rotation=Quaternion.Slerp(foot.rotation,ali.Root.rotation*flatFeet[j],Mathf.Max(caught,land*.8f));
         }
+        float animTime=ready?Time.time:run.Time;
+        float open=ready?.52f+.12f*Mathf.Sin(animTime*2):Mathf.Clamp01(.12f+air*.52f+trip*.65f+caught*.88f);
+        ali.Express(animTime,ready?.24f:trip+caught*.62f+air*.32f,ready?animTime*1.6f:run.Stride*3*Mathf.PI,open);
+        float breath=ready?Mathf.Sin(animTime*2.6f):0;
+        ali["Chest"].Rotate(-1.6f*breath,run.Lean*5.5f*(1-caught),0);
+        ali["Head"].Rotate(.9f*breath,ready?Mathf.Sin(animTime*1.38f)*6:run.Lean*7*(1-caught),0);
+        for(int j=0;j<2;j++){
+            float side=j==0?-1:1;
+            var hand=ali[j==0?"Hand-1":"Hand1"];
+            hand.Rotate((ready?breath*3:Mathf.Sin(run.Stride*3*Mathf.PI-.42f)*side*5)*(1-tuck),0,side*(air*8+trip*11));
+        }
         view.fieldOfView=ready?48:57+6*Mathf.Clamp01((run.Speed-7.6f)/5.1f)+Mathf.Abs(run.Lean)*1.25f-trip*2-caught*6;
         float bump=run.Flash*Mathf.Sin(run.Time*90)*.07f;
         float chase=Mathf.SmoothStep(0,1,run.Pursuit/.7f);
@@ -344,6 +371,10 @@ public sealed class ChaseGame : MonoBehaviour {
         if(ready||run.Paused||!run.Alive){
             GUI.Box(new Rect(60,top+55,280,52),ready?Labels.Title:run.Paused?Labels.Pause:Labels.Lost,text);
             if(!ready)GUI.Box(new Rect(42,top+112,316,44),Labels.Score+" "+run.Score+"   "+Labels.Best+" "+best,text);
+            if(GUI.Button(new Rect(100,bottom-160,200,42),MobileProfile.All[preset].Label+"  •  ﺖﯿﻔﯿﮐ",button)){
+                ApplyProfile((preset+1)%MobileProfile.All.Length);
+                PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
+            }
             if(GUI.Button(new Rect(100,bottom-110,200,58),ready?Labels.Play:run.Paused?Labels.Resume:Labels.Retry,button))Begin();
             if(GUI.Button(new Rect(108,bottom-48,184,39),buzz?Labels.BuzzOn:Labels.BuzzOff,button))buzz=!buzz;
             return;

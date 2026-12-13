@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 7")]
+    [MenuItem("Flying Slipper/Prepare Phase 9")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -40,22 +40,44 @@ public static class ChaseSetup {
         Copy("assets/fonts/OFL.txt","OFL.txt");
         Copy("assets/music/chase.ogg","music.ogg");
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        var asset=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(Generated+"Mobile.asset");
-        if(!asset){
-            var renderer=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(Generated+"Forward.asset");
-            if(!renderer){renderer=ScriptableObject.CreateInstance<UniversalRendererData>();
-            AssetDatabase.CreateAsset(renderer,Generated+"Forward.asset");}
-            asset=UniversalRenderPipelineAsset.Create(renderer);
-            asset.msaaSampleCount=2;asset.shadowDistance=24;asset.renderScale=.92f;
-            AssetDatabase.CreateAsset(asset,Generated+"Mobile.asset");
+        var renderer=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(Generated+"Forward.asset");
+        if(!renderer){
+            renderer=ScriptableObject.CreateInstance<UniversalRendererData>();
+            AssetDatabase.CreateAsset(renderer,Generated+"Forward.asset");
         }
-        GraphicsSettings.defaultRenderPipeline=asset;
+        var profiles=new UniversalRenderPipelineAsset[MobileProfile.All.Length];
+        for(int i=0;i<profiles.Length;i++){
+            var profile=MobileProfile.All[i];
+            string path=Stage+profile.Name+".asset";
+            var asset=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
+            if(!asset){
+                asset=UniversalRenderPipelineAsset.Create(renderer);
+                AssetDatabase.CreateAsset(asset,path);
+            }
+            asset.msaaSampleCount=profile.Samples;
+            asset.shadowDistance=profile.Range;
+            asset.mainLightShadowmapResolution=profile.Map;
+            asset.renderScale=profile.Scale;
+            asset.supportsHDR=false;
+            asset.shadowCascadeCount=1;
+            var settings=new SerializedObject(asset);
+            settings.FindProperty("m_SoftShadowsSupported").boolValue=i>0;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(asset);
+            profiles[i]=asset;
+        }
+        GraphicsSettings.defaultRenderPipeline=profiles[1];
         int original=QualitySettings.GetQualityLevel();
         for(int i=0;i<QualitySettings.names.Length;i++){
-            QualitySettings.SetQualityLevel(i,false);QualitySettings.renderPipeline=asset;
+            QualitySettings.SetQualityLevel(i,false);
+            QualitySettings.renderPipeline=profiles[Mathf.Min(i,2)];
         }
         QualitySettings.SetQualityLevel(original,false);
-        PlayerSettings.productName="Flying Slipper Phase 7";
+        PlayerSettings.productName="Flying Slipper";
+        PlayerSettings.bundleVersion="0.9.0";
+        PlayerSettings.Android.bundleVersionCode=900;
+        PlayerSettings.Android.optimizedFramePacing=true;
+        PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android,"ir.flyingslipper.urp.playtest");
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
@@ -74,7 +96,7 @@ public static class ChaseSetup {
         Prepare();
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Slipper-Phase7.apk",BuildTarget.Android,BuildOptions.Development);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.9.0.apk",BuildTarget.Android,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
     }
 }
