@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1,viewport-fit=cover"
+  />
+  <title>دمپایی پرنده • کوچه تهران</title>
+  <style>
+    @font-face {
+      font-family: vaz;
+      src: url(FONTDATA);
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 35%, #326c78, #071e30 70%);
+      font:
+        18px vaz,
+        sans-serif;
+      color: #fff4d6;
+      height: 100dvh;
+    }
+    main {
+      width: min(100vw, 57dvh);
+      height: 100dvh;
+      position: relative;
+      overflow: hidden;
+      container-type: inline-size;
+      box-shadow: 0 10px 80px #00131d90;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      display: block;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    button,
+    .pill,
+    #hint {
+      color: inherit;
+      font: inherit;
+      border: 2px solid #ffdc7f;
+      background: linear-gradient(#16647a, #07334a);
+      border-radius: 18px;
+      box-shadow:
+        inset 0 2px #ffffff57,
+        0 3px #062538,
+        0 6px 9px #23132246;
+      text-shadow: 0 2px #122335;
+    }
+    button {
+      min-width: 48px;
+      min-height: 48px;
+      cursor: pointer;
+      padding: 4px 12px;
+    }
+    button:active {
+      transform: translateY(3px);
+    }
+    nav,
+    footer {
+      position: absolute;
+      inset: max(2%, env(safe-area-inset-top)) 4% auto;
+      display: flex;
+      align-items: start;
+      gap: 8px;
+      direction: ltr;
+    }
+    #pause {
+      font: bold 20px system-ui;
+    }
+    .pill {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      padding: 2px 12px 2px 4px;
+      gap: 8px;
+      font-size: 5.4cqw;
+      border-radius: 32px;
+    }
+    .pill i {
+      font: 24px/31px system-ui;
+      text-align: center;
+      width: 34px;
+      height: 34px;
+      background: linear-gradient(#fff384, #ffac00);
+      border-radius: 50%;
+      border: 2px solid #ffcc32;
+      color: #fff7a4;
+      text-shadow: 0 2px #ed8100;
+      box-shadow: inset 0 0 0 2px #e39000;
+    }
+    #hp {
+      color: #ff4534;
+      letter-spacing: 2px;
+      font: bold 6.7cqw/1.6 system-ui;
+      -webkit-text-stroke: 1px #fff3ad;
+      text-shadow: 0 3px 4px #511815;
+    }
+    footer {
+      top: auto;
+      bottom: max(2%, env(safe-area-inset-bottom));
+      align-items: center;
+      color: #fff;
+      text-shadow: 0 2px 4px #123;
+      pointer-events: none;
+    }
+    #rail {
+      flex: 1;
+      background: #0d3449;
+      border: 2px solid #fff3cb;
+      border-radius: 10px;
+      height: 11px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px #37150688;
+    }
+    #fill {
+      height: 100%;
+      background: #ffcf37;
+    }
+    #hint {
+      position: absolute;
+      top: 15%;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      padding: 6px 18px;
+      font-size: 5cqw;
+      pointer-events: none;
+    }
+    #hint.hot {
+      background: linear-gradient(#fd6636, #ba291b);
+    }
+    #panel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      padding: 12dvh 4% max(5dvh, env(safe-area-inset-bottom));
+      background: linear-gradient(
+        #08232e33,
+        transparent 40%,
+        transparent 60%,
+        #07203497
+      );
+    }
+    h1 {
+      font-size: 13cqw;
+      line-height: 1.28;
+      margin: 0;
+      color: #ffdf46;
+      paint-order: stroke fill;
+      -webkit-text-stroke: 1.9cqw #102e4c;
+      text-shadow:
+        0 1.4cqw #ab3518,
+        0 2.6cqw #102e4c,
+        0 3cqw 18px #301c13;
+    }
+    #subtitle {
+      margin: 20px auto 0;
+      background: #0c394de8;
+      border: 1px solid #fbd48b;
+      border-radius: 24px;
+      padding: 4px 16px;
+      width: fit-content;
+      font-size: 4.7cqw;
+    }
+    #start {
+      font-size: 8cqw;
+      line-height: 1.5;
+      padding: 5px 13cqw;
+      background: linear-gradient(#ff7846, #ec3520 60%, #c62417);
+      border: 3px solid #ffda7c;
+      border-radius: 24px;
+      box-shadow:
+        inset 0 3px #ffae83,
+        0 5px #862410,
+        0 9px 16px #38180772;
+      text-shadow: 0 3px #912219;
+    }
+    #guide {
+      font-size: 4.2cqw;
+      text-shadow: 0 2px 3px #092735;
+      margin: 0 0 10px;
+      background: #082a3edb;
+      border-radius: 22px;
+      padding: 6px 15px;
+    }
+    #settings {
+      position: absolute;
+      top: max(2%, env(safe-area-inset-top));
+      left: 4%;
+      display: flex;
+      gap: 6px;
+      font-size: 4cqw;
+    }
+    #flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 75px #ff3114;
+      opacity: 0;
+    }
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #0e4053;
+    }
+  </style>
+  <main>
+    <canvas></canvas>
+    <div id="flash"></div>
+    <nav hidden>
+      <button id="pause" aria-label="توقف">Ⅱ</button><span id="hp"></span
+      ><span class="pill"><i>★</i><b id="gold">۰</b></span>
+    </nav>
+    <footer hidden>
+      <div id="rail"><div id="fill"></div></div>
+      <b id="distance" dir="rtl"></b>
+    </footer>
+    <div id="hint" hidden></div>
+    <section id="panel">
+      <div id="settings">
+        <button id="sound">صدا روشن</button
+        ><button id="quality">کیفیت بالا</button
+        ><button id="home" hidden>خانه</button>
+      </div>
+      <div>
+        <h1>دمپایی پرنده</h1>
+        <div id="subtitle">کوچهٔ تهران • ۶۰ متر</div>
+      </div>
+      <div>
+        <p id="guide">برای تغییر مسیر به چپ و راست بکش، برای پرش به بالا</p>
+        <button id="start">شروع</button>
+      </div>
+    </section>
+    <div id="loading">در حال آماده‌سازی کوچه…</div>
+  </main>
+  <script>
+    const clips = CLIPS;
+  </script>
+  <script type="module">
+    BUNDLE;
+  </script>
+</html>
