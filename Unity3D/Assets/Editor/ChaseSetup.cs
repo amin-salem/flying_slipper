@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 20")]
+    [MenuItem("Flying Slipper/Prepare Phase 21")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -49,6 +49,15 @@ public static class ChaseSetup {
         TehranScore.Bake(Stage);
         if(File.Exists(Stage+"music.ogg"))AssetDatabase.DeleteAsset(Stage+"music.ogg");
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        foreach(string track in new[]{"Koocheh","Pursuit"}){
+            var importer=(AudioImporter)AssetImporter.GetAtPath(Stage+"sound-"+track+".wav");
+            var audio=importer.defaultSampleSettings;
+            audio.loadType=AudioClipLoadType.CompressedInMemory;
+            audio.compressionFormat=AudioCompressionFormat.Vorbis;
+            audio.quality=.55f;
+            importer.defaultSampleSettings=audio;
+            importer.SaveAndReimport();
+        }
         var renderer=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(Generated+"Forward.asset");
         if(!renderer){
             renderer=ScriptableObject.CreateInstance<UniversalRendererData>();
@@ -83,8 +92,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.20.0";
-        PlayerSettings.Android.bundleVersionCode=2000;
+        PlayerSettings.bundleVersion="0.21.0";
+        PlayerSettings.Android.bundleVersionCode=2100;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -219,7 +228,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.20.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.21.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

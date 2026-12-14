@@ -9,6 +9,8 @@ def check(path):
     with zipfile.ZipFile(path) as apk:
         if apk.testzip():
             raise ValueError("APK checksum failure")
+        if any(n.startswith("lib/") and n.endswith(".so") and not n.startswith("lib/arm64-v8a/") for n in apk.namelist()):
+            raise ValueError("Unexpected additional ABI")
         if "assets/game.html" in apk.namelist():
             raise ValueError("WebView preview detected")
         if not any(n.startswith("assets/bin/Data/") for n in apk.namelist()):

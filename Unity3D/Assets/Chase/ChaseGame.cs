@@ -60,16 +60,29 @@ public sealed partial class ChaseGame : MonoBehaviour {
         go.GetComponent<Renderer>().sharedMaterial=material;
         return go.transform;
     }
+    readonly FrameBudget budget=new FrameBudget();
+    UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset activePipeline;
+    void Pace(){
+        bool running=launch>=0||(!ready&&!run.Paused&&(run.Alive||run.Capturing));
+        int target=running?60:30;
+        if(Application.targetFrameRate!=target)Application.targetFrameRate=target;
+        if(budget.Sample(Time.unscaledDeltaTime,running))
+            activePipeline.renderScale=MobileProfile.All[preset].Scale-.08f*budget.Steps;
+    }
     int preset;
     Light sun;
     void ApplyProfile(int index){
         var profile=MobileProfile.All[index];
-        var pipeline=Resources.Load<RenderPipelineAsset>("Staged/"+profile.Name);
+        var pipeline=Resources.Load<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>("Staged/"+profile.Name);
         if(!pipeline)throw new System.InvalidOperationException("Run Prepare Phase 14 to generate "+profile.Name);
         preset=index;
         if(grading)grading.SetActive(index>0);
         view.allowHDR=index>0;
-        QualitySettings.renderPipeline=pipeline;
+        var previous=activePipeline;
+        activePipeline=Instantiate(pipeline);
+        QualitySettings.renderPipeline=activePipeline;
+        budget.Reset();
+        if(previous)Destroy(previous);
         sun.shadows=index==0?LightShadows.Hard:LightShadows.Soft;
         QualitySettings.skinWeights=SkinWeights.FourBones;
         Shader.SetGlobalFloat("_ChaseDetail",index*.5f);
@@ -202,6 +215,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void OnApplicationPause(bool paused){if(paused)Pause();}
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
     void Update(){
+        Pace();
         MixStreet();
         if(launch>=0){
             launch+=Time.unscaledDeltaTime/LaunchTime;

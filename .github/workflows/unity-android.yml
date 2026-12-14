@@ -71,11 +71,17 @@ jobs:
           androidExportType: androidPackage
           runAsHostUser: true
       - name: Verify native libraries, Unity assets, signature and package
+        env:
+          TEST_KEYSTORE: ${{ secrets.TEST_KEYSTORE }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+          TEST_ALIAS: ${{ secrets.TEST_ALIAS }}
+          TEST_SHA256: ${{ secrets.TEST_SHA256 }}
         run: bash Unity3D/verify-android.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: native-${{ github.run_id }}
           path: |
+            Unity3D/Builds/signing.txt
             Unity3D/Builds/Flying-Slipper-*.apk
             Unity3D/Builds/Flying-Slipper-*.apk.sha256
           retention-days: 1
@@ -105,7 +111,7 @@ jobs:
           tag="unity-android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" "$apk" "$apk.sha256" --target "$GITHUB_SHA" --prerelease \
             --title "Flying Slipper • Unity Android #$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
-            --notes "Native Unity 6 URP playtest for Android 8+ ARM64. Debug signed. A different signing key may require uninstalling an older test build and losing its local progress. Source $GITHUB_SHA."
+            --notes "Native Unity 6 URP playtest for Android 8+ ARM64. $(cat signing.txt). A different signing key may require uninstalling an older test build and losing its local progress. Source $GITHUB_SHA."
           gh release download "$tag" -p "$apk" -D verify
           cmp "$apk" "verify/$apk"
           echo "[Download $apk]($GITHUB_SERVER_URL/$GH_REPO/releases/download/$tag/$apk)" >> "$GITHUB_STEP_SUMMARY"

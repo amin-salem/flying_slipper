@@ -550,3 +550,14 @@ foreach(int hz in new[]{12,30,60,120}){
     }
 }
 Console.WriteLine("Phase 19 and 20 daily rollover, rewards, collection, race trace and pause passed");
+
+var governor=new FrameBudget();
+void Frames(int count,float hz,bool active=true){
+    for(int i=0;i<count;i++)governor.Sample(1f/hz,active);
+}
+Frames(300,30,false);Frames(40,40);
+Require(governor.Steps==0,"ignore idle and brief stutter");
+Frames(240,40);Require(governor.Steps==2,"adaptive floor");
+Frames(600,60);Require(governor.Steps==2,"recovery hysteresis");
+Frames(960,60);Require(governor.Steps==0,"restore preset");
+Console.WriteLine("Phase 21 frame governor passed");

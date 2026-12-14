@@ -20,3 +20,26 @@ public readonly struct MobileProfile {
     }
 }
 }
+
+namespace Tehran {
+// A window of frame times prevents one expensive spawn from lowering resolution.
+public sealed class FrameBudget {
+    int frames,good,bad;
+    float elapsed;
+    public int Steps {get;private set;}
+    public void Reset(){Steps=0;Clear();}
+    void Clear(){frames=good=bad=0;elapsed=0;}
+    public bool Sample(float dt,bool running){
+        if(!running||dt<=0||dt>.25f){Clear();return false;}
+        frames++;elapsed+=dt;
+        if(elapsed<1)return false;
+        float rate=frames/elapsed;
+        frames=0;elapsed=0;
+        good=rate>=57?good+1:0;
+        bad=rate<49?bad+1:0;
+        if(bad>=2&&Steps<2){Steps++;Clear();return true;}
+        if(good>=12&&Steps>0){Steps--;Clear();return true;}
+        return false;
+    }
+}
+}

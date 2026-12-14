@@ -96,6 +96,7 @@ public sealed class Cast {
         var map=new Texture2D(2,2,TextureFormat.RGBA32,true,false);
         if(!map.LoadImage(png.bytes,true)||map.width!=1774||map.height!=887)
             throw new FormatException("Ali atlas decode failed");
+        if(Application.isPlaying)Resources.UnloadAsset(png);
         map.name="Ali portrait and clothing";
         map.wrapMode=TextureWrapMode.Clamp;
         map.filterMode=FilterMode.Trilinear;
@@ -104,7 +105,10 @@ public sealed class Cast {
     public Cast(string key,Transform parent){
         actor=key=="Ali"?0:key=="Mum"?1:key=="Dad"?2:-1;
         Root=new GameObject(key).transform;Root.SetParent(parent,false);
-        var data=new Glb(Resources.Load<TextAsset>("Staged/"+key).bytes);
+        var source=Resources.Load<TextAsset>("Staged/"+key);
+        var bytes=source.bytes;
+        if(Application.isPlaying)Resources.UnloadAsset(source);
+        var data=new Glb(bytes);
         var d=data.Doc;
         Texture2D texture=null;
         if(key=="Ali")texture=LoadAliPaint();

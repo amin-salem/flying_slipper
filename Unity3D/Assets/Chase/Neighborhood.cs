@@ -24,7 +24,7 @@ public sealed partial class ChaseGame {
         }
         foreach(var pair in batches){
             var output=Group("Trim",owner,Vector3.zero);
-            var mesh=new Mesh();mesh.CombineMeshes(pair.Value.ToArray());
+            var mesh=new Mesh();mesh.CombineMeshes(pair.Value.ToArray());mesh.UploadMeshData(true);
             output.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
             output.gameObject.AddComponent<MeshRenderer>().sharedMaterial=pair.Key;
         }
