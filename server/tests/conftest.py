@@ -7,6 +7,7 @@ os.environ.update({
     "ENV": "dev",
     "DATABASE_URL": f"sqlite+aiosqlite:///{_tmp}/test.db",
     "BAZAAR_MODE": "fake",
+    "CHASE_STORE_SANDBOX": "true",
     "RATE_LIMIT": "false",
     "ADMIN_API_KEY": "test-admin-key",
     "JWT_SECRET": "test-secret-that-is-long-enough-123456",

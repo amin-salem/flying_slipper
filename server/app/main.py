@@ -44,6 +44,9 @@ def create_app() -> FastAPI:
     for r in (chase.router, meta.router, auth.router, account.router, profile.router, runs.router, purchases.router,
               inbox.router, admin.router):
         app.include_router(r)
+    if s.env == "dev" and s.chase_store_sandbox and s.bazaar_mode == "fake":
+        from .routers.chase_sandbox import router as sandbox
+        app.include_router(sandbox)
     return app
 
 

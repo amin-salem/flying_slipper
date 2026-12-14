@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     admin_api_key: str = _DEV_ADMIN
 
     # Cafe Bazaar
+    chase_store_sandbox: bool = False
     bazaar_mode: str = "fake"  # fake | api_secret | oauth
     bazaar_package_name: str = "com.example.flying_slipper"
     bazaar_base_url: str = "https://pardakht.cafebazaar.ir/devapi/v2"
