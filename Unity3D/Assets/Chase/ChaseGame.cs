@@ -134,7 +134,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         pot.gameObject.SetActive(false);
         LoadMarket();
         DressMarket();
-        BuildMarket();BuildPowers();
+        BuildMarket();BuildDistricts();BuildPowers();
         run=new Run();
         for(int j=0;j<items.Length;j++)
             if(run.Items[j].Kind==Kind.Coin)items[j]=Instantiate(coin,transform);

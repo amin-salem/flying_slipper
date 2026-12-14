@@ -27,6 +27,7 @@ Shader "Tehran/Street"
             TEXTURE2D(_Mountains); SAMPLER(sampler_Mountains);
             TEXTURE2D(_ShadeMap); SAMPLER(sampler_ShadeMap);
             float _WorldOffset;
+            float4 _TehranLight;
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
                 half _Sky, _Character, _Lid, _Water, _Metal, _Street, _Jewel;
@@ -53,7 +54,14 @@ Shader "Tehran/Street"
             }
             half4 frag(Data i):SV_Target {
                 half3 albedo=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb*i.color;
-                if(_Sky>.5) return half4(albedo,1);
+                half dusk=_TehranLight.x, night=_TehranLight.y;
+                half3 haze=lerp(lerp(half3(1,.84,.68),half3(.98,.42,.23),dusk),half3(.065,.092,.21),night);
+                if(_Sky>.5){
+                    half horizon=1-smoothstep(.35,.91,i.uv.y);
+                    half3 evening=albedo*half3(1,.52,.45)+horizon*half3(.37,.105,.038);
+                    half3 moonlit=albedo*half3(.055,.105,.28)+half3(.006,.011,.036);
+                    return half4(lerp(lerp(albedo,evening,dusk),moonlit,night),1);
+                }
                 Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
                 half3 n=normalize(i.normal);
                 half3 ambient=lerp(half3(.37,.243,.178),half3(.59,.72,.93),n.y*.5+.5);
@@ -77,6 +85,8 @@ Shader "Tehran/Street"
                     }
                 }
                 ambient*=aoWall;
+                half preserve=max(_Character,_Jewel);
+                ambient*=lerp(half3(1,1,1),half3(.24,.34,.62),night*(1-.64*preserve));
                 ambient+=half3(.115,.058,.022)*saturate(1-i.world.y*.48)*(1-saturate(n.y));
                 half3 rgb=albedo*(ambient+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation);
                 if(_Character>.5){
@@ -127,7 +137,10 @@ Shader "Tehran/Street"
                 float2 screen=GetNormalizedScreenSpaceUV(i.clip);
                 half rim=smoothstep(.36,.5,abs(screen.x-.5));
                 rgb*=1-.09*rim*_Sprint;
-                return half4(lerp(rgb,half3(1,.84,.68),.78*smoothstep(18,65,dist)),1);
+                // Warm lantern cores and lit windows stay visible past dusk.
+                half lamp=saturate((albedo.r-1.08)*4)*_Street;
+                rgb+=lamp*half3(1,.49,.11)*(.25+.85*night);
+                return half4(lerp(rgb,haze,.91*smoothstep(18,62,dist)),1);
             }
             ENDHLSL
         }

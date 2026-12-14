@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 15")]
+    [MenuItem("Flying Slipper/Prepare Phase 16")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -77,8 +77,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.15.0";
-        PlayerSettings.Android.bundleVersionCode=1500;
+        PlayerSettings.bundleVersion="0.16.0";
+        PlayerSettings.Android.bundleVersionCode=1600;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -155,6 +155,19 @@ public static class ChaseSetup {
         if(!staged||!System.Linq.Enumerable.SequenceEqual(source,staged.bytes))
             throw new IOException("Ali atlas staging mismatch");
         if(!Resources.Load<Shader>("ChaseFX"))throw new IOException("Missing effects shader");
+        foreach(District district in System.Enum.GetValues(typeof(District))){
+            if(district==District.Alley)continue;
+            for(int v=0;v<2;v++){
+                var mesh=ChaseGame.DistrictBay(district,v);
+                if(mesh.vertexCount<100||mesh.vertexCount>=65535||mesh.bounds.size.z<7.9f)
+                    throw new IOException("Invalid bay "+mesh.name);
+                foreach(var point in mesh.vertices)
+                    if(!(point.sqrMagnitude<float.PositiveInfinity)||(Mathf.Abs(point.x)<1.86f&&point.y<4.8f))
+                        throw new IOException("Unsafe bay "+mesh.name+" at "+point);
+                Debug.Log($"Phase 16 validated {mesh.name}, {mesh.vertexCount} vertices");
+                UnityEngine.Object.DestroyImmediate(mesh);
+            }
+        }
         // Exercise the runtime GLB reader, skinning, material and expression path before IL2CPP.
         var fixture=new GameObject("Character validation");
         try{
@@ -177,7 +190,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.15.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.16.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

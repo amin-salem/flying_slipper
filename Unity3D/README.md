@@ -1,6 +1,21 @@
-# Flying Slipper · Phase 15
+# Flying Slipper · Phase 16
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## Phase 16 playtest
+
+The six sections form a continuous 384 m loop. Check the first crossing of each boundary with and without skates. The skyline, sunlight, shadows and haze change with distance, reaching night at 192 m and daylight again at 384 m.
+
+| Distance | Look for |
+|---|---|
+| 0–64 m | The original Tehran alley and tilework |
+| 64–128 m | Grand Bazaar inspired vaults, spice stalls, woven patterns and lanterns |
+| 128–192 m | Connected terraces and windcatchers at dusk |
+| 192–256 m | Garden path between cypresses, roses, lamps and water channels |
+| 256–320 m | Avenue with five approaching cars on separated side roads |
+| 320–384 m | Footbridges on the return to the alley |
+
+Only vehicles in the three running lanes are hazards. The side roads use separate copies of the Paykan and Pride meshes. The section pool reuses scenery without loading a new scene. Test the view from the balloon, especially approaching bazaar arches, and check performance on a phone.
 
 ## Phase 15 playtest
 
@@ -35,7 +50,7 @@ The build validates the three skinned characters and original texture. On a devi
 
 1. Clone the full feature/flying-slipper-3d branch. Keep Art, assets and Unity3D together.
 2. Open Unity3D in Unity Hub with 6000.0.62f1 and allow package resolution. The manifest selects URP 17.0.4. Use the classic Input Manager or Both for Active Input Handling.
-3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 15. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
+3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 16. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
 4. Choose portrait 9:19.5 in Game view, press Play and select شروع. Use arrows, Space, taps or swipes. P pauses. Change the vibration toggle at the menu or during pause.
 
 The startup script loads the existing GLBs, including the compressed model exports, from this checkout. The editor stages the original Art/Ali/AliPaint.png as AliAtlas.bytes. The native loader decodes the original 1774 × 887 PNG directly and binds it to the character material. The Android build checks both material binding and packed asset inclusion. The editor stages meshes, sound effects, music, font and skyline as local Resources. The static Persian labels use pre-shaped presentation forms for IMGUI. The original AlleyTrial component is retained separately and is not placed in the generated chase scene.
@@ -48,13 +63,13 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.15.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.16.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 
 ## Phase 9A and 9B
 
-The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 15.
+The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 16.
 
 | Preset | Render scale | MSAA | Main shadow map | Distance |
 |---|---|---|---|---|
@@ -68,7 +83,7 @@ For device acceptance, check the family in the menu and capture close-up, check 
 
 ## Phases 9C, 9D and 9E
 
-Prepare Phase 15 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
+Prepare Phase 16 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
 
 The three pooled 64 m sections rearrange the original eight house fronts per side. The first stretch keeps its approved order. Different arrangements reuse the same brickwork, turquoise doors, window boxes, coolers, cables and skyline. Trees and hanging fabric move on separate pivots. Low quality shortens the drawing distance, shows one laundry line per block and skips the HDR volume. Medium and High add bloom, grading and a soft vignette. The shader adds ground contact shading, sprint edge shading, tile highlights and rippling water.
 
@@ -106,7 +121,7 @@ Mum follows lane changes quickly and sprints with the slipper. Dad carries the r
 
 An unprotected close call briefly slows simulation to 45% over a 380 ms effect with a three-second cooldown. Pause freezes this clock. On capture, look for the misplaced slipper, Dad freezing Ali with the remote or the family's dinner celebration.
 
-The eight Iranian Persian reactions in `assets/sfx/family` are offline neural speech. Piper fa_IR-amir-medium and fa_IR-ganji-medium were used with custom phonemes, prosody, Praat pitch and formant changes and loudness normalization. The voices remain synthetic. Source model cards are at https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR. Replace the mono Ogg files with voiced takes under the same names and rerun Flying Slipper → Prepare Phase 15. Check the mix with music, captions, arm poses, slipper placement and chase camera on Android. The رکورد screen and upgrade progress remain available.
+The eight Iranian Persian reactions in `assets/sfx/family` are offline neural speech. Piper fa_IR-amir-medium and fa_IR-ganji-medium were used with custom phonemes, prosody, Praat pitch and formant changes and loudness normalization. The voices remain synthetic. Source model cards are at https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR. Replace the mono Ogg files with voiced takes under the same names and rerun Flying Slipper → Prepare Phase 16. Check the mix with music, captions, arm poses, slipper placement and chase camera on Android. The رکورد screen and upgrade progress remain available.
 
 ## Checks and limitations
 

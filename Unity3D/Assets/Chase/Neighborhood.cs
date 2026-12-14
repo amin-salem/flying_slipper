@@ -7,6 +7,7 @@ public sealed partial class ChaseGame {
         public readonly Transform[,] houses=new Transform[2,8];
         public readonly Transform[] lines=new Transform[2];
         public readonly List<Transform> leaves=new List<Transform>();
+        public readonly List<Transform> fixtures=new List<Transform>();
         public int number=int.MinValue;
     }
     readonly Block[] blocks={new Block(),new Block(),new Block()};
@@ -96,9 +97,15 @@ public sealed partial class ChaseGame {
             root.position=V(0,0,64*relative-distance);
             root.gameObject.SetActive(relative>=0||distance<10);
             if(!root.gameObject.activeSelf)continue;
+            var district=number<0?District.Alley:Journey.At(number);
+            bool alley=district==District.Alley;
+            if(district==District.Avenue)MoveTraffic(distance-64*relative);
             if(index==2)Roof.gameObject.SetActive(number>=0);
             if(block.number!=number){
                 block.number=number;
+                foreach(var fixture in block.fixtures)fixture.gameObject.SetActive(alley);
+                for(int d=1;d<districts.Length;d++)
+                    if(districts[d].parent==root)districts[d].gameObject.SetActive(d==(int)district);
                 for(int side=0;side<2;side++)for(int h=0;h<8;h++){
                     var t=block.houses[side,h];var pos=t.localPosition;
                     pos.z=StreetPlan.Slot(number,side,h)*8;t.localPosition=pos;
@@ -108,16 +115,16 @@ public sealed partial class ChaseGame {
             float far=preset==0?34:52;
             foreach(var house in block.houses){
                 float ahead=house.position.z;
-                house.gameObject.SetActive(ahead>=-12&&ahead<far);
+                house.gameObject.SetActive(alley&&ahead>=-12&&ahead<far);
             }
             foreach(var leaf in block.leaves){
-                float z=leaf.position.z;bool near=index!=2&&z>=-10&&z<far;
+                float z=leaf.position.z;bool near=alley&&z>=-10&&z<far;
                 leaf.gameObject.SetActive(near);
                 if(near)leaf.localPosition=V(.055f*Mathf.Sin(time*1.7f+leaf.parent.localPosition.z),.018f*Mathf.Cos(time*2),0);
             }
             for(int j=0;j<2;j++){
                 var line=block.lines[j];
-                float z=line.position.z;line.gameObject.SetActive(index!=2&&z>=-8&&z<far&&(preset>0||j==0));
+                float z=line.position.z;line.gameObject.SetActive(alley&&z>=-8&&z<far&&(preset>0||j==0));
                 if(line.gameObject.activeSelf)Wind(line,time+number+j);
             }
         }
@@ -127,6 +134,7 @@ public sealed partial class ChaseGame {
         return new Vector4(pos.x,pos.z,1/(radius*radius),t.gameObject.activeInHierarchy?weight:0);
     }
     void Atmosphere(float time){
+        Daylight();
         Shader.SetGlobalFloat("_AlleyTime",time);
         Shader.SetGlobalFloat("_WorldOffset",(float)(run.Distance%64));
         Shader.SetGlobalFloat("_ChaseFloor",ready?0:run.Ground);

@@ -15,3 +15,22 @@ public static class StreetPlan {
     }
 }
 }
+
+namespace Tehran {
+public enum District { Alley, Bazaar, Roofs, Garden, Avenue }
+public static class Journey {
+    public static District At(int section)=>((section%6+6)%6) switch{
+        0=>District.Alley,1=>District.Bazaar,3=>District.Garden,4=>District.Avenue,_=>District.Roofs
+    };
+    public static float LightCycle(double meters){
+        // Ease the lighting at noon and midnight, including the loop boundary.
+        double phase=meters/(Run.Span*6);
+        float t=(float)(1-System.Math.Abs(2*(phase-System.Math.Floor(phase))-1));
+        return t*t*(3-2*t);
+    }
+    public static float Car(int slot,float progress){
+        // Each car approaches within its own stretch of road, without wrapping in view.
+        return 15+slot*11.5f-12*System.Math.Clamp((progress+24)/100,0,1);
+    }
+}
+}

@@ -444,3 +444,27 @@ foreach(Kind kind in seen.Where(Course.LaneHazard)){
     Require(Course.Impact(kind,edge-.005f,0)&&!Course.Impact(kind,edge+.005f,0),"edge "+kind);
 }
 Console.WriteLine("Phase 15 pace, chained swipes, buffering, contacts, combos and double score passed");
+
+var visited=new HashSet<District>();
+for(int section=0;section<600;section++){
+    var district=Journey.At(section);
+    visited.Add(district);
+    Require(Course.Elevated(section)==(district==District.Roofs),"district ramp alignment");
+    Require(district==Journey.At(section+6),"district repeat");
+    Require(section%3==(district switch{District.Alley or District.Garden=>0,District.Roofs=>2,_=>1}),"district pool ownership");
+}
+Require(visited.Count==5,"district coverage");
+float prior=Journey.LightCycle(0);
+for(int i=1;i<=7680;i++){
+    float value=Journey.LightCycle(i*.1);
+    Require(value>=0&&value<=1&&Math.Abs(value-prior)<.001,"light seam");
+    prior=value;
+}
+Require(prior==0&&Journey.LightCycle(192)==1,"full daylight cycle");
+for(int frame=-640;frame<=740;frame++){
+    for(int car=0;car<5;car++){
+        float z=Journey.Car(car,frame*.1f);
+        Require(z>=2&&z<=62&&z<=Journey.Car(car,(frame-1)*.1f),"avenue bounds");
+    }
+}
+Console.WriteLine("Phase 16 district pools, lighting, roof alignment and avenue traffic passed");
