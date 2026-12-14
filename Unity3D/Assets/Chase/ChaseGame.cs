@@ -113,18 +113,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
         pot=new Cast("pot",transform).Root;coin=new Cast("coin",transform).Root;
         gold.SetFloat("_Metal",1);teal.SetFloat("_Metal",1);
         BuildYard();
-        var rug=new GameObject("Drying rugs").transform;
-        Box(rug,ink,V(0,2.4f,0),V(6,.05f,.04f));
-        for(int i=-1;i<=1;i++){
-            float x=i*1.52f;
-            Box(rug,i==0?scarlet:teal,V(x,1.71f,0),V(1.45f,1.37f,.05f));
-            for(int j=0;j<3;j++){
-                float s=.68f-j*.19f;
-                Box(rug,j==1?ink:gold,V(x,1.71f,-.04f-j*.01f),V(s,s,.01f)).localRotation=Quaternion.Euler(0,0,45);
-            }
-            for(int s=-1;s<=1;s+=2)Box(rug,gold,V(x,1.71f+s*.58f,-.04f),V(1.42f,.055f,.02f));
-        }
-        BuildMarket(rug);BuildPowers();
+        pot.gameObject.SetActive(false);
+        LoadMarket();
+        BuildMarket();BuildPowers();
         run=new Run();
         for(int j=0;j<items.Length;j++)
             if(run.Items[j].Kind==Kind.Coin)items[j]=Instantiate(coin,transform);

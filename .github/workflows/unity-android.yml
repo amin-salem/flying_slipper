@@ -30,7 +30,9 @@ jobs:
           dotnet-version: 8.0.x
       - name: Test gameplay
         working-directory: Unity3D
-        run: dotnet run --project Checks -c Release
+        run: |
+          dotnet run --project Checks -c Release
+          python3 Checks/check_market.py
       - name: Check Unity activation
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}

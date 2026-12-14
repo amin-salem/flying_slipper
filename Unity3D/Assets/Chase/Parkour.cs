@@ -7,35 +7,25 @@ public sealed partial class ChaseGame {
     // At most two 64 m sections can touch the visible obstacle window.
     readonly Dictionary<Kind,List<Transform>> models=new Dictionary<Kind,List<Transform>>();
     readonly int[] used=new int[(int)Kind.Barrier+1];
-    Material marketPaint;
+
     Transform Roof;
-    Transform ShowMesh(Transform parent,Mesh mesh,Vector3 position){
+    Transform ShowMesh(Transform parent,Mesh mesh,Vector3 position,Material finish){
         var node=Group(mesh.name,parent,position);
         node.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
-        node.gameObject.AddComponent<MeshRenderer>().sharedMaterial=marketPaint;
+        node.gameObject.AddComponent<MeshRenderer>().sharedMaterial=finish;
         return node;
     }
     void Register(Kind kind,Transform first){
         first.gameObject.SetActive(false);
         models.Add(kind,new List<Transform>{first});
     }
-    void BuildMarket(Transform rug){
-        marketPaint=Cast.Paint(Color.white);
-        Register(Kind.Pot,pot);Register(Kind.Rug,rug);
-        Register(Kind.Laundry,Instantiate(blocks[0].lines[0],transform));
-        for(Kind k=Kind.Paykan;k<=Kind.Barrier;k++){
-            var model=ShowMesh(transform,Model(k),Vector3.zero);
-            if(k==Kind.Motorcycle||k==Kind.Bike){
-                var wheel=new StreetMesh();
-                wheel.Wheel(Vector3.zero,.265f,k==Kind.Bike?.055f:.112f,k==Kind.Bike);
-                wheel.Box(amber,V(0,.177f,0),V(.125f,.033f,.035f));
-                var mesh=wheel.Bake("Wheel");
-                ShowMesh(model,mesh,V(0,.265f,-.525f));ShowMesh(model,mesh,V(0,.265f,.525f));
-            }
-            Register(k,model);
-        }
+    void BuildMarket(){
+        Register(Kind.Pot,details["Pot"]);
+        Register(Kind.Rug,details["Rugs"]);
+        Register(Kind.Laundry,details["Wash"]);
+        for(Kind k=Kind.Paykan;k<=Kind.Barrier;k++)Register(k,details[k.ToString()]);
         // Every third block occupies the same pool index, even after recycling.
-        Roof=ShowMesh(road[2],Roofscape(),Vector3.zero);
+        Roof=ShowMesh(road[2],Roofscape(),Vector3.zero,Cast.Paint(Color.white));
         foreach(var node in road[2].GetComponentsInChildren<Transform>())
             if(node.name.StartsWith("Plane tree ")||node.name.StartsWith("Overhanging grapevine")||
                node.name=="Street lamps and overhead services")node.gameObject.SetActive(false);
@@ -101,15 +91,12 @@ public sealed partial class ChaseGame {
         var t=pool[slot];
         t.gameObject.SetActive(true);
         float y=Course.Floor(marker.At);
-        if(kind==Kind.Laundry){
-            y+=2.32f;
-            t.localScale=V(.87f,1.32f,1);
-            Wind(t,run.Time);
-        }
+        if(kind==Kind.Laundry||kind==Kind.Rug)
+            t.localRotation=Quaternion.Euler(3.25f*Mathf.Sin(3*run.Time),0,0);
         t.position=V(marker.Lane*Run.Width,y,z);
         if(kind==Kind.Motorcycle||kind==Kind.Bike){
             float angle=(float)(marker.At-run.Distance-z)*Mathf.Rad2Deg/.265f;
-            for(int j=0;j<2;j++)t.GetChild(j).localRotation=Quaternion.Euler(-angle,0,0);
+            foreach(Transform child in t)if(child.name=="rolling")child.localRotation=Quaternion.Euler(-angle,0,0);
         }
     }
     void RecycleHazards(){

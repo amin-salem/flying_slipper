@@ -1,6 +1,6 @@
 # Flying Slipper · Phase 12
 
-This Unity 6 URP prototype ports the endless chase to native C#. The earlier offline APK remains under Chase/android-test at the repository root. It runs the WebView version.
+Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
 
 ## First run
 
@@ -19,7 +19,7 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.12.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.12.2.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 
@@ -84,3 +84,13 @@ The eight Persian reactions under `assets/sfx/family` are **synthetic eSpeak NG 
 Run `dotnet run --project Checks` from Unity3D with the .NET 8 SDK. These checks cover gameplay and asset decoding independently of the editor. They verify 30 sections at four update rates, landing input, drop, midair steering, pause, loss, near misses, mesh indices, animation data and rig inputs.
 
 The editor import, URP shader, Android build, on-device performance, haptics and visual quality still require a Unity pass. Compare running contact in the side lanes, shoulder and knee poses, parent grip and throw timing, rug clearance, skyline alignment and camera comfort on a phone. The scene uses a first-pass HUD, reordered alley sections and parents who chase Ali, fall behind after a clean start and return after a stumble. The earlier picture-in-picture warning is currently a text cue. Review the initial loading time and memory use of the runtime mesh reader before production.
+
+## GitHub playtests
+
+Push changes under Unity3D, Art, assets or the Android workflow to the feature/flying-slipper-3d branch. The workflow runs gameplay and model checks, then invokes ChaseSetup.Android. Configure UNITY_EMAIL, UNITY_PASSWORD and either UNITY_LICENSE (the activated Personal .ulf contents) or UNITY_SERIAL (Pro) under repository Actions secrets. Never commit credentials. After fixing secrets, re-run the failed jobs on the latest commit.
+
+The build job checks ARM64 Unity and IL2CPP libraries, APK signature, alignment, package and version. A separate release job publishes the APK and SHA-256 as a GitHub prerelease tagged with the run ID and attempt. These builds use the editor debug key. A change of signing key can require uninstalling the previous test build, which erases local saves.
+
+## Native set dressing
+
+Market0 through Market2 contain gzip-compressed batches of six models each. Each batch starts with a byte count. Each model starts with a BinaryReader string and byte part count. Each part stores a rolling flag, XYZ float pivot, byte material index, int32 vertex count, packed vertices, int32 index count and uint16 triangle indices, all little endian. Each vertex stores XYZ and UV as signed fixed point with 4096 units per metre or UV unit, signed normal bytes scaled by 127 and linear RGB bytes, in position, normal, UV, RGB order. Materials 0 and 1 are matte and glossy. Materials 2 through 6 use the Weave PNGs. Run python3 Checks/check_market.py after asset changes.
