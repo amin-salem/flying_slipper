@@ -165,6 +165,18 @@ public sealed partial class ChaseGame {
                 Stamp(V(j%2==0?-1.98f:1.98f,run.Ground+.25f+j*.17f,6-9*f),
                     Vector3.up*.014f,Vector3.forward*(.45f+boost),sand,.28f*boost*Mathf.Sin(f*Mathf.PI));
             }
+            // Keep overlapping pickups alive without allocating particle objects.
+            for(int j=0;j<coinTimes.Length;j++){
+                float f=(t-coinTimes[j])/.35f;
+                if(f<0||f>=1)continue;
+                int count=preset==0?5:8+run.Multiplier;
+                for(int k=0;k<count;k++){
+                    float a=6.283185f*k/count+j+.8f*f;
+                    float radius=(.52f+.08f*run.Multiplier)*f*(2-f);
+                    var point=coinOrigins[j]+V(Mathf.Sin(a)*radius,f*(1-.5f*f)+Mathf.Cos(a)*radius,-.26f*f);
+                    Shine(point,k%3==0?Color.white:sparkGold,.126f*(1-f),1-f,1);
+                }
+            }
             float age=(t-sparkle)/.36f;
             if(age>=0&&age<1)for(int i=0;i<12;i++){
                 float a=i*2.4f;

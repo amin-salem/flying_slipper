@@ -11,8 +11,8 @@ public static class Cinematics {
     public static float Deck(double distance)=>
         (Course.Floor(distance-1.6)+2*Course.Floor(distance)+Course.Floor(distance+1.6))*.25f;
     public static float Lens(float speed,float boost,float lean,float focus,float trip,float caught){
-        float sprint=Math.Clamp((speed-7.6f)/5.1f,0,1);
-        return Math.Clamp(56+6*sprint+12*(boost-1)+Math.Abs(lean)*1.1f-3*focus-2*trip-6*caught,47,69);
+        float sprint=Math.Clamp((speed-7.6f)/8.6f,0,1);
+        return Math.Clamp(56+9*sprint+6*(boost-1)+Math.Abs(lean)*1.1f-3*focus-2*trip-6*caught,47,69);
     }
     public static int WindowSign(int side,int house){
         int kind=(house*3+side+1)%5;

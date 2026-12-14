@@ -38,6 +38,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
     readonly Dictionary<Cue,AudioClip> clips=new Dictionary<Cue,AudioClip>();
     bool ready=true, tracking, buzz=true;
     Vector2 origin;
+    Move? gesture;
+    readonly float[] coinTimes=new float[5];
+    readonly Vector3[] coinOrigins=new Vector3[5];
     int finger,best;
     float sparkle=-1,close=-1;
     Vector3 burst;
@@ -148,7 +151,11 @@ public sealed partial class ChaseGame : MonoBehaviour {
     }
     void Feedback(Cue cue){
         if(clips[cue])sounds.PlayOneShot(clips[cue],cue==Cue.Coin?.4f:.74f);
-        if(cue==Cue.Coin){sparkle=run.Time;burst=V(run.X,run.Ground+.85f+run.Height,.24f);}
+        if(cue==Cue.Coin){
+            int slot=run.Coins%coinTimes.Length;
+            coinTimes[slot]=run.Time;
+            coinOrigins[slot]=V(run.X,run.Ground+.85f+run.Height,.24f);
+        }
         if(cue==Cue.Land){dustAt=run.Time;landingSpot=V(run.X,run.Ground,0);}
         if(cue==Cue.Close)close=run.Time;
         if(cue==Cue.Lost){
@@ -173,6 +180,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
             run=new Run(Random.Range(1,int.MaxValue),progress);run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
+            for(int i=0;i<coinTimes.Length;i++)coinTimes[i]=-1;
             dustAt=sparkle=close=-1;music.Play();
         }else{run.Pause(false);music.UnPause();voice.UnPause();}
         tracking=false;
@@ -220,16 +228,16 @@ public sealed partial class ChaseGame : MonoBehaviour {
     }
     void Pointer(int id,Vector2 point,bool down,bool up){
         if(down&&!tracking&&point.y<Screen.safeArea.yMax-Screen.width*.16f){
-            origin=point;tracking=true;finger=id;
+            origin=point;gesture=null;tracking=true;finger=id;
         }
         if(!tracking||finger!=id)return;
         Vector2 delta=point-origin;
-        float x=Mathf.Abs(delta.x),y=Mathf.Abs(delta.y);
-        if(Mathf.Max(x,y)>=Mathf.Max(12,Screen.width*.036f))
-            run.Input(x>y?(delta.x<0?Move.Left:Move.Right):(delta.y>0?Move.Jump:Move.Slide));
-        else if(up)run.Input(Move.Jump);
-        else return;
-        tracking=false;
+        var move=Run.Swipe(delta.x,delta.y,Screen.width,gesture);
+        if(move.HasValue){
+            run.Input(move.Value);
+            origin=point;gesture=move;
+        }else if(up&&!gesture.HasValue)run.Input(Move.Jump);
+        if(up)tracking=false;
     }
     readonly Dictionary<Transform,Quaternion>[] basePose={
         new Dictionary<Transform,Quaternion>(),new Dictionary<Transform,Quaternion>()};
@@ -441,13 +449,14 @@ public sealed partial class ChaseGame : MonoBehaviour {
             ali["Head"].Rotate(Vector3.up,side*63*glance,Space.World);
             ali["Chest"].Rotate(Vector3.up,side*24*glance,Space.World);
         }
-        view.fieldOfView=ready?48:Cinematics.Lens(run.Speed,run.Boost,run.Lean,run.Focus,trip,caught)-glance;
-        float bump=run.Flash*Mathf.Sin(run.Time*41)*.034f;
+        view.fieldOfView=ready?48:Cinematics.Lens(run.CameraSpeed,run.SkateSpeed,run.Lean,run.Focus,trip,caught)-glance;
+        float rebound=Cinematics.Pulse(run.Time-dustAt-.07f,.23f);
+        float bump=run.Flash*Mathf.Sin(run.Time*41)*.066f+.009f*land*Mathf.Sin(run.Time*57);
         float cameraBob=.016f*Mathf.Cos(run.Stride*6*Mathf.PI)*(1-air)*(1-caught)*(1-tuck);
         float deck=Mathf.Lerp(Cinematics.Deck(run.Distance),run.Ground,caught);
         float chase=Mathf.SmoothStep(0,1,run.Pursuit/.7f);
-        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught)+bump,deck+cameraBob+run.Altitude+2.55f+1.55f*chase+run.CameraY*.18f-.082f*land-2.21f*caught-.08f*trip,-4.66f-1.95f*chase+.89f*caught);
-        view.transform.rotation=Quaternion.Euler(ready?3:8.1f+7.05f*chase+run.CameraY*1.5f-7.45f*caught+.6f*land,-run.Lean*.65f,run.Lean*1.55f);
+        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught)+bump,deck+cameraBob+run.Altitude+2.55f+1.55f*chase+run.CameraY*.18f-.105f*land+.041f*rebound-2.21f*caught-.08f*trip,-4.66f-1.95f*chase+.89f*caught);
+        view.transform.rotation=Quaternion.Euler(ready?3:8.1f+7.05f*chase+run.CameraY*1.5f-7.45f*caught+.82f*land-.33f*rebound,-run.Lean*.65f,run.Lean*1.55f);
         warning=null;
         float soonest=1.32f;
         for(int i=0;i<items.Length;i++){
@@ -529,6 +538,13 @@ public sealed partial class ChaseGame : MonoBehaviour {
             GUI.Box(new Rect(153,top+61,234,42),warning??Labels.Close,text);
         Timers(top);
         GUI.Box(new Rect(12,bottom-51,126,40),run.Score.ToString(),text);
+        if(run.Chain>0){
+            Color previous=GUI.color;
+            GUI.color=Color.Lerp(new Color(1,.79f,.26f),Color.white,Cinematics.Pulse(run.Time-coinTimes[run.Coins%5],.18f));
+            GUI.Box(new Rect(148,bottom-51,90,40),"×"+run.Multiplier,text);
+            GUI.DrawTexture(new Rect(150,bottom-15,86*run.ChainTime/Run.ChainWindow,3),Texture2D.whiteTexture);
+            GUI.color=previous;
+        }
         GUI.Box(new Rect(248,bottom-51,140,40),((int)run.Distance)+" m",text);
     }
 }

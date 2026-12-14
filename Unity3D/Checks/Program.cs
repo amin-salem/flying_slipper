@@ -154,7 +154,7 @@ for(int seed=1;seed<=64;seed++){
             if(sim.Lane!=lane)sim.Advance(.15);
         }
     }
-    for(int block=0;block<18;block++){
+    for(int block=0;block<48;block++){
         int origin=block*64;
         var markers=sim.Items.Where(m=>m.At>=origin&&m.At<origin+64).ToArray();
         Require(markers.Length==Run.Count,"pooled block count");
@@ -178,8 +178,8 @@ for(int seed=1;seed<=64;seed++){
     }
 }
 Require(orders.Count>200&&seen.Count==Enum.GetValues<Kind>().Length,"pattern variety and coverage");
-Require(picked==(enabled?1152:0),"pickup count "+picked);
-Console.WriteLine($"{picked} pickups, 64 seeds, 1152 sections, {orders.Count} traffic permutations, all obstacle types, no damage");
+Require(picked==(enabled?3072:0),"pickup count "+picked);
+Console.WriteLine($"{picked} pickups, 64 seeds, 3072 sections, {orders.Count} traffic permutations, all obstacle types, no damage");
 }
 // Isolate each collision using the real input, fixed substeps and invulnerability logic.
 static Run Probe(Kind kind,double at=3){
@@ -415,3 +415,32 @@ foreach(int fps in new[]{12,30,60,120}){
     AdvanceFor(.42);Require(r.Body.Recover==0,"regained stride");
 }
 Console.WriteLine("Phase 14 passed 18,000 stride samples, three rigs, five speeds and transitions at 12/30/60/120 Hz");
+
+Require(Run.Pace(0)==7.6f&&Run.Pace(3000)>14&&Run.Pace(20000)<=14.21,"pace limits");
+for(int d=1;d<3000;d++)
+    Require(Run.Pace(d)>=Run.Pace(d-1)&&Run.Pace(d)-Run.Pace(d-1)<.015,"pace continuity");
+Require(Run.Swipe(26,0,1000,null)==null&&Run.Swipe(29,0,1000,null)==Move.Right,"swipe threshold");
+Require(Run.Swipe(100,0,1000,Move.Right)==null&&Run.Swipe(0,-60,1000,Move.Right)==Move.Slide,"held and chained gestures");
+foreach(int hz in new[]{12,30,60,120}){
+    var test=Probe(Kind.Low,30);
+    test.Input(Move.Jump);test.Advance(.65);test.Input(Move.Jump);test.Input(Move.Left);
+    for(double t=0;t<.17;t+=1d/hz)test.Advance(1d/hz);
+    Require(test.JumpTime>0&&test.JumpTime<.14&&test.X==-Run.Width,"early jump buffer "+hz);
+    var combo=Powered(Power.Star);var normal=Powered(Power.Cushion);
+    foreach(var r in new[]{combo,normal}){
+        for(int i=0;i<20;i++)Put(r,i,Kind.Coin,1+i*.36).Lift=0;
+        for(int i=0;i<hz;i++)r.Advance(1d/hz);
+        Require(r.Coins==20&&r.Multiplier==4,"combo cap");
+        float left=r.ChainTime;r.Pause(true);r.Advance(2);r.Pause(false);
+        Require(left==r.ChainTime,"paused combo");
+    }
+    Require(combo.Score==2*normal.Score&&normal.Score==(int)(10*normal.Distance)+25*(5+12+18+12),"star combo");
+    normal.Advance(1.5);Require(normal.Multiplier==1&&normal.Chain==0,"combo timeout");
+    Put(combo,22,Kind.Low,combo.Distance+.2);combo.Advance(.15);
+    Require(combo.Hearts==2&&combo.Chain==0,"combo broken on hit");
+}
+foreach(Kind kind in seen.Where(Course.LaneHazard)){
+    float edge=Course.HalfWidth(kind);
+    Require(Course.Impact(kind,edge-.005f,0)&&!Course.Impact(kind,edge+.005f,0),"edge "+kind);
+}
+Console.WriteLine("Phase 15 pace, chained swipes, buffering, contacts, combos and double score passed");

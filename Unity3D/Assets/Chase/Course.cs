@@ -16,9 +16,10 @@ public readonly struct Course {
         }
         Roof=Elevated(section);
         Entry=section==0||(bits&1)==0?1:-1;
-        Middle=section!=0&&(bits&2)!=0?0:-Entry;
+        // Introduce one-lane changes before mixing in full street crossings.
+        Middle=section==0?-Entry:section<4||(bits&2)!=0?0:-Entry;
         Exit=section==0?1:(int)((bits>>2)%3)-1;
-        JumpAgain=section>0&&(bits&16)!=0;
+        JumpAgain=section>0&&((bits&16)!=0||(section>=9&&(bits&128)!=0));
         Laundry=section>0&&(bits&32)!=0;
     }
     public Kind Hazard(int slot){
@@ -50,10 +51,13 @@ public readonly struct Course {
         float approach=k==Kind.Motorcycle?.42f:k==Kind.Bike?.24f:0;
         return dz+Math.Clamp(dz,-8,12)*approach;
     }
+    public static float HalfWidth(Kind k)=>k switch{
+        Kind.Pot=>.41f,Kind.Vendor=>.46f,Kind.Bike=>.43f,Kind.Motorcycle=>.51f,
+        Kind.Paykan=>.64f,Kind.Pride=>.61f,Kind.Cart=>.58f,_=>.60f
+    };
     public static bool Impact(Kind k,float dx,float height){
-        float width=k switch{Kind.Pot=>.45f,Kind.Vendor or Kind.Bike=>.51f,Kind.Motorcycle=>.56f,_=>.66f};
         float clearance=k switch{Kind.Pot=>.82f,Kind.Barrier=>.93f,Kind.Cart=>1.23f,_=>2f};
-        return dx<width&&height<clearance;
+        return dx<HalfWidth(k)&&height<clearance;
     }
 }
 }

@@ -21,12 +21,35 @@ public sealed partial class Run {
     public float Caught => Math.Min(1,Capture/1.35f);
     public bool Capturing => !Alive && Capture<1.35f;
     public float Stumble => immune>.35f?(float)Math.Sin(Math.PI*(.88f-immune)/.53f):0;
-    public float Speed => (float)(Math.Min(11.5,7.6+Distance*.014)+1.2*Math.Clamp((Distance-300)/600,0,1))*(1-.26f*Stumble)*Boost;
+    public static float Pace(double meters)=>(float)(7.6+6.6*(1-Math.Exp(-meters/460)));
+    float pace=7.6f, skateSpeed=1;
+    public float Speed=>pace*(1-.26f*Stumble)*skateSpeed;
+    public float CameraSpeed {get;private set;}=7.6f;
+    public float SkateSpeed=>skateSpeed;
+    public const float ChainWindow=1.42f;
+    public static Move? Swipe(float x,float y,float width,Move? previous){
+        // Re-arm for a turn or reversal without repeating a held direction.
+        float threshold=Math.Max(12,width*(previous.HasValue?.052f:.028f));
+        if(Math.Max(Math.Abs(x),Math.Abs(y))<threshold)return null;
+        Move next=Math.Abs(x)>Math.Abs(y)?(x<0?Move.Left:Move.Right):(y>0?Move.Jump:Move.Slide);
+        if(previous==next)return null;
+        return next;
+    }
+    public int Chain {get;private set;}
+    public int Multiplier=>1+Math.Min(3,Chain/6);
+    public float ChainTime {get;private set;}
+    int chainScore;
+    void Coin(){
+        Chain++;ChainTime=ChainWindow;
+        chainScore+=25*(Multiplier-1);
+        Coins++;Signal?.Invoke(Cue.Coin);
+    }
+    void BreakChain(){Chain=0;ChainTime=0;}
     public float Clean;
     public float X, Y, CameraX, CameraY, Lean, Slide, Landing, Flash, JumpTime, Stride, Time;
     public int Lane, Coins, Near, Clears, Hearts=3;
     public int Score=>BaseScore+bonus;
-    int BaseScore => (int)(Distance*10)+Coins*25+Clears*40+Near*15+Goals*40;
+    int BaseScore => (int)(Distance*10)+Coins*25+chainScore+Clears*40+Near*15+Goals*40;
     public bool Paused;
     public bool Alive => Hearts>0;
     float startX, turn=1, buffer, immune, fall;
@@ -79,9 +102,9 @@ public sealed partial class Run {
         if(Flying&&(m==Move.Jump||m==Move.Slide))return;
         if(m==Move.Jump){
             if(JumpTime==0) Takeoff();
-            else if(JumpTime>=Flight-.12f)buffer=.13f;
+            else if(JumpTime>=Flight-.17f)buffer=.19f;
         }else if(m==Move.Slide){
-            if(Slide>.10f)return;
+            if(Slide>.18f)return;
             buffer=0;Slide=.78f;
             if(JumpTime>0)fall=Y;
             Signal?.Invoke(Cue.Slide);
@@ -109,11 +132,15 @@ public sealed partial class Run {
             if(!Capturing)Signal?.Invoke(Cue.Lost);
             return;
         }
+        pace=Pace(Distance);
+        skateSpeed+=Math.Clamp(Boost-skateSpeed,-dt*.72f,dt*1.85f);
+        CameraSpeed+=(Speed-CameraSpeed)*(1-(float)Math.Exp(-dt*9));
+        if(Chain>0&&(ChainTime-=dt)<=0)BreakChain();
         Time+=dt;Distance+=Speed*dt;
         Slip=Math.Max(0,Slip-dt);
         Clean+=dt;
         if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
-        turn=Math.Min(1,turn+dt/(.13f+.02f*Math.Max(0,Math.Abs(Lane-startX/Width)-1)));
+        turn=Math.Min(1,turn+dt/(.115f-.015f*Math.Clamp((pace-8)/6,0,1)+.055f*Math.Max(0,Math.Abs(Lane-startX/Width)-1)));
         X=startX+(Lane*Width-startX)*turn*turn*(3-2*turn);
         Lean+=(Math.Sign(Lane*Width-startX)*(float)Math.Sin(turn*Math.PI)-Lean)*dt*18;
         CameraX+=(X-CameraX)*dt*11;
@@ -139,10 +166,10 @@ public sealed partial class Run {
                 if(m.Attraction==0&&Pull>0&&dz<=Pull)m.Attraction=Pull;
                 if(dz<-.5)m.Done=true;
                 else if(dz<.55&&(m.Attraction>0||(Flying&&dx<.59f))){
-                    Coins++;m.Done=true;Signal?.Invoke(Cue.Coin);
+                    m.Done=true;Coin();
                 }
                 else if(dz<.5&&dx<.59f&&Math.Abs(Y-m.Lift)<1.07f){
-                    Coins++;m.Done=true;Signal?.Invoke(Cue.Coin);
+                    m.Done=true;Coin();
                 }
                 continue;
             }
@@ -156,7 +183,7 @@ public sealed partial class Run {
                 if(at>depth)continue;
                 hit=Course.Impact(m.Kind,dx,Y);
                 if(!hit&&at>-depth)continue;
-                near=!hit&&dx<.79f&&Y<1;
+                near=!hit&&dx<Course.HalfWidth(m.Kind)+.19f&&Y<1;
             }else if(m.Kind==Kind.Gap){
                 // Validate the entire two-metre opening, including early landings.
                 if(dz>1)continue;
@@ -166,17 +193,17 @@ public sealed partial class Run {
             }else{
                 if(dz>0)continue;
                 switch(m.Kind){
-                    case Kind.Low: hit=Y<.49f;near=!hit&&Y<.78f;break;
+                    case Kind.Low: hit=Y<.44f;near=!hit&&Y<.78f;break;
                     case Kind.High: hit=Y>.38f;near=!hit&&Y>.14f;break;
                     case Kind.Rug: case Kind.Laundry:
-                        hit=Slide<.045f||Y>.18f;near=!hit&&Slide<.16f;break;
+                        hit=Slide<=0||Y>.18f;near=!hit&&Slide<.16f;break;
                 }
             }
             m.Done=true;
             if(hit){
                 if(Absorb()){if(!obstacle)Clears++;continue;}
                 if(m.Kind==Kind.Gap)Slip=.36f;
-                Hearts--;Clean=0;immune=.88f;Flash=.32f;FamilyHit();Signal?.Invoke(Cue.Hit);
+                BreakChain();Hearts--;Clean=0;immune=.88f;Flash=.32f;FamilyHit();Signal?.Invoke(Cue.Hit);
                 if(!Alive){buffer=0;return;}
             }else{
                 if(!obstacle)Clears++;
