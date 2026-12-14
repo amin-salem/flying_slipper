@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 10")]
+    [MenuItem("Flying Slipper/Prepare Phase 11")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -74,8 +74,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.10.0";
-        PlayerSettings.Android.bundleVersionCode=1000;
+        PlayerSettings.bundleVersion="0.11.0";
+        PlayerSettings.Android.bundleVersionCode=1100;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -120,7 +120,7 @@ public static class ChaseSetup {
         Prepare();
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.10.0.apk",BuildTarget.Android,BuildOptions.None);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.11.0.apk",BuildTarget.Android,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
     }
 }

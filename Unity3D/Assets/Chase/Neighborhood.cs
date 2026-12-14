@@ -107,7 +107,7 @@ public sealed partial class ChaseGame {
         Shader.SetGlobalFloat("_AlleyTime",time);
         Shader.SetGlobalFloat("_ChaseFloor",ready?0:run.Ground);
         Shader.SetGlobalFloat("_Sprint",ready?0:Mathf.Clamp01((run.Speed-8)/4.7f)*(1-run.Caught));
-        Shader.SetGlobalVector("_AliContact",Contact(ali.Root,.43f,.48f/(1+run.Y*3)));
+        Shader.SetGlobalVector("_AliContact",Contact(ali.Root,.43f,.48f/(1+run.Height*3)));
         Shader.SetGlobalVector("_MumContact",Contact(parents[0].Root,.55f,.39f));
         Shader.SetGlobalVector("_DadContact",Contact(parents[1].Root,.52f,.39f));
         sky.position=V(-13+view.transform.position.x*.16f,15,73);

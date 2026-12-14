@@ -115,16 +115,29 @@ public sealed partial class ChaseGame {
             Relief(new Rect(12,top+58*k,340,80*k),"ﻩﺪﻧﺮﭘ",(int)(69*k),honey);
             GUI.matrix=matrix;
         }
-        if(options||records){
+        if(records){
+            float height=Mathf.Min(440,bottom-top-18),start=(top+bottom-height)*.5f;
+            Round(new Rect(29,start,342,height),navy,25);
+            Letter(new Rect(36,start+6,328,44),Digits(best)+"   "+Labels.Best,25,honey);
+            float row=(height-123)/Run.PowerCount;
+            for(int i=0;i<Run.PowerCount;i++){
+                float y=start+53+i*row;
+                int n=progress[i],level=Run.Rank(n);
+                Letter(new Rect(191,y,168,row),powerNames[i],18,tints[i]);
+                Letter(new Rect(111,y,76,row),Digits(level)+"  ﺢﻄﺳ",16,cream);
+                Letter(new Rect(38,y,73,row),Digits(n)+" / "+Digits(n<3?3:8),16,honey);
+            }
+            if(Tile(new Rect(105,start+height-60,190,45),"ﺖﺸﮔﺯﺎﺑ",21,red))records=false;
+            return;
+        }
+        if(options){
             float y=(bottom+top)*.5f-102;
             Round(new Rect(36,y,328,210),navy,27);
-            Letter(new Rect(48,y+7,304,42),options?"ﺕﺎﻤﯿﻈﻨﺗ":Labels.Best,25,honey);
-            if(options){
-                if(Tile(new Rect(52,y+58,142,55),MobileProfile.All[preset].Label+" • ﺖﯿﻔﯿﮐ",16,sea)){
-                    ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
-                }
-                if(Tile(new Rect(206,y+58,142,55),buzz?Labels.BuzzOn:Labels.BuzzOff,17,sea))ToggleBuzz();
-            }else Letter(new Rect(56,y+47,288,78),Digits(best),48,cream);
+            Letter(new Rect(48,y+7,304,42),"ﺕﺎﻤﯿﻈﻨﺗ",25,honey);
+            if(Tile(new Rect(52,y+58,142,55),MobileProfile.All[preset].Label+" • ﺖﯿﻔﯿﮐ",16,sea)){
+                ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
+            }
+            if(Tile(new Rect(206,y+58,142,55),buzz?Labels.BuzzOn:Labels.BuzzOff,17,sea))ToggleBuzz();
             if(Tile(new Rect(105,y+138,190,49),"ﺖﺸﮔﺯﺎﺑ",21,red))options=records=false;
             return;
         }

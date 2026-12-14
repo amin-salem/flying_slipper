@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 static void Require(bool good,string message){if(!good)throw new Exception(message);}
 foreach(var fps in new[]{12,30,60,120}){
-    var r=new Run();
+    var r=new Run(powers:false);
     void To(double d){while(r.Distance<d){Require(r.Alive,"unexpected loss "+r.Distance);r.Advance(1.0/fps);}}
     void Lane(int n){while(n!=r.Lane)r.Input(n>r.Lane?Move.Right:Move.Left);}
     for(int i=0;i<30;i++){
@@ -20,7 +20,7 @@ foreach(var fps in new[]{12,30,60,120}){
     }
     Console.WriteLine($"{fps} Hz: {r.Distance:F1} m, {r.Coins} coins, {r.Clears} clears, {r.Hearts} hearts");
 }
-var game=new Run();game.Input(Move.Jump);game.Advance(.74);game.Input(Move.Jump);game.Advance(.1);
+var game=new Run(powers:false);game.Input(Move.Jump);game.Advance(.74);game.Input(Move.Jump);game.Advance(.1);
 Require(game.Y>0&&game.JumpTime<.1,"landing buffer");
 game.Pause(true);double at=game.Distance;game.Advance(20);Require(at==game.Distance,"pause");
 game.Pause(false);game.Input(Move.Slide);game.Advance(.18);Require(game.Y==0&&game.Slide>0,"drop");
@@ -74,19 +74,19 @@ foreach(string path in new[]{"Art/Ali/Ali","Art/Family/Mum","Art/Family/Dad","Ar
     if(doc["images"]!=null)Require(glb.Picture().Length>1000,file);
     Console.WriteLine($"{file} {count} vertices");
 }
-var close=new Run();
+var close=new Run(powers:false);
 int calls=0;
 close.Signal+=c=>{if(c==Cue.Close)calls++;};
 close.Input(Move.Right);
 while((21-close.Distance)/close.Speed>.095)close.Advance(1.0/240);
 close.Input(Move.Jump);close.Advance(.24);
 Require(close.Hearts==3&&calls==1&&close.Near==1,"single close-call reward");
-var fast=new Run();fast.Input(Move.Right);fast.Advance(.16);
+var fast=new Run(powers:false);fast.Input(Move.Right);fast.Advance(.16);
 Require(Math.Abs(fast.X-Run.Width)<.001,"lane timing");
 fast.Input(Move.Jump);fast.Input(Move.Left);fast.Advance(.2);
 Require(fast.Y>0&&Math.Abs(fast.X)<.001,"midair switch");
 Console.WriteLine("Buffered jump, drop, pause, loss, near miss and midair steering passed");
-var chase=new Run();
+var chase=new Run(powers:false);
 chase.Input(Move.Right);chase.Advance(2.25);
 Require(chase.Pursuit==1,"close opening");
 chase.Input(Move.Jump);chase.Advance(1);
@@ -96,7 +96,7 @@ Require(chase.Hearts==3&&chase.Pursuit==0,"escape");
 chase.Input(Move.Jump);chase.Advance(1.2);
 Require(chase.Hearts==2&&chase.Pursuit==1,"catch up");
 Console.WriteLine("Family pursuit passed");
-var motion=new Run();
+var motion=new Run(powers:false);
 motion.Input(Move.Right);motion.Advance(.132);
 Require(Math.Abs(motion.X-Run.Width)<.001,"130ms turn");
 motion.Input(Move.Left);motion.Advance(1.55);
@@ -132,8 +132,11 @@ Console.WriteLine($"{layouts.Count} street orders, canopy bindings, football mes
 // Discover the open lane from the actual spawned markers, independently of Course.
 var seen=new HashSet<Kind>();
 var orders=new HashSet<string>();
+foreach(bool enabled in new[]{false,true}){
+int picked=0;
 for(int seed=1;seed<=64;seed++){
-    var sim=new Run(seed);
+    var sim=new Run(seed,Enumerable.Repeat(seed%3==0?8:seed%3==1?3:0,Run.PowerCount).ToArray(),enabled);
+    sim.Picked+=_=>picked++;
     int fps=new[]{12,30,60,120}[(seed-1)%4];
     void Until(double target){
         while(sim.Distance<target){
@@ -172,10 +175,12 @@ for(int seed=1;seed<=64;seed++){
     }
 }
 Require(orders.Count>200&&seen.Count==Enum.GetValues<Kind>().Length,"pattern variety and coverage");
-Console.WriteLine($"64 seeds, 1152 sections, {orders.Count} traffic permutations, all obstacle types, no damage");
+Require(picked==(enabled?1152:0),"pickup count "+picked);
+Console.WriteLine($"{picked} pickups, 64 seeds, 1152 sections, {orders.Count} traffic permutations, all obstacle types, no damage");
+}
 // Isolate each collision using the real input, fixed substeps and invulnerability logic.
 static Run Probe(Kind kind,double at=3){
-    var r=new Run();
+    var r=new Run(powers:false);
     foreach(var item in r.Items)item.Done=true;
     var m=r.Items[0];m.Kind=kind;m.At=at;m.Done=false;m.Lane=0;
     return r;
@@ -195,3 +200,58 @@ Require(shortJump.Hearts==2,"landing inside the gap");
 Require(Course.Relative(Kind.Motorcycle,5)>Course.Relative(Kind.Bike,5)&&Course.Relative(Kind.Bike,5)>5,"traffic approach");
 Require(Course.Floor(131)==0&&Course.Floor(138)==2.45f&&Course.Floor(174)==2.45f&&Course.Floor(182)==0,"roof profile");
 Console.WriteLine("Individual collisions, side impact, short jump, traffic speeds and roof heights passed");
+
+// Exercise real pickup crossings in an empty lane, without test-only grant APIs.
+static Run Powered(Power p,int count=0){
+    var r=new Run((int)p,Enumerable.Repeat(count,Run.PowerCount).ToArray());
+    foreach(var item in r.Items)item.Done=true;
+    foreach(var d in r.Drops)d.Done=true;
+    var drop=r.Drops[0];drop.Done=false;drop.At=.6;drop.Lane=0;
+    int countEvents=0;
+    void CheckFirst(Power type){Require(type==p,"wrong rotation");countEvents++;}
+    r.Picked+=CheckFirst;
+    r.Advance(.09);
+    Require(r.Active(p)&&countEvents==1,"pickup "+p);
+    r.Picked-=CheckFirst;
+    return r;
+}
+static Marker Put(Run r,int index,Kind k,double z,int lane=0){
+    var m=r.Items[index];m.Done=false;m.Kind=k;m.At=z;m.Lane=lane;return m;
+}
+foreach(var p in Enum.GetValues<Power>()){
+    var one=Powered(p);var two=Powered(p,2);var three=Powered(p,7);
+    Require(one.Level(p)==1&&two.Level(p)==2&&three.Level(p)==3,"level "+p);
+    Require(two.Duration(p)==one.Duration(p)*1.25f&&three.Duration(p)==one.Duration(p)*1.5f,"upgrade "+p);
+    float left=one.Left(p);one.Pause(true);one.Advance(3);Require(one.Left(p)==left,"pause "+p);
+    one.Pause(false);one.Advance(left+.05);Require(!one.Active(p),"expiry "+p);
+    Require(!new Run().Active(p),"restart "+p);
+}
+var magnet=Powered(Power.Magnet);
+Put(magnet,0,Kind.Coin,4,-1).Lift=1.34f;Put(magnet,1,Kind.Coin,4,1);
+magnet.Advance(.7);Require(magnet.Coins==2,"magnet adjacent lanes and height");
+var balloon=Powered(Power.Balloon);Put(balloon,0,Kind.Gap,8);Put(balloon,1,Kind.Laundry,16);
+balloon.Input(Move.Jump);balloon.Input(Move.Right);balloon.Advance(1);
+Require(balloon.Altitude>2.6f&&balloon.Y==0&&balloon.Lane==1,"flight steering");
+balloon.Advance(3);Require(balloon.Altitude==0&&balloon.Guard>0&&balloon.Hearts==3&&balloon.Slip==0,"landing");
+var pillow=Powered(Power.Cushion);Put(pillow,0,Kind.Low,3);Put(pillow,1,Kind.Paykan,14);
+pillow.Advance(2);Require(pillow.Hearts==2&&pillow.Blocked==1&&!pillow.Active(Power.Cushion),"single shield");
+var speed=Powered(Power.Skates);speed.Advance(1);Require(speed.Distance>9.5,"boost");
+var gold=Powered(Power.Slipper);Put(gold,0,Kind.Rug,4);Put(gold,1,Kind.Motorcycle,16);Put(gold,2,Kind.Gap,24);
+gold.Advance(4);Require(gold.Hearts==3&&gold.Slip==0&&gold.Flash==0,"invincibility");
+var star=Powered(Power.Star);var plain=Powered(Power.Cushion);
+foreach(var r in new[]{star,plain}){Put(r,0,Kind.Coin,4);Put(r,1,Kind.High,7);r.Advance(1);}
+Require(star.Score==plain.Score*2&&star.Coins==1,"double score only");
+var kick=Powered(Power.Football);var vendor=Put(kick,0,Kind.Vendor,8,1);var cart=Put(kick,1,Kind.Cart,12);
+kick.Advance(.2);Require(kick.Target==cart&&!cart.Done,"kick selection");
+kick.Advance(1.6);Require(kick.Goals==1&&cart.Removed&&!vendor.Removed&&kick.Hearts==3,"kick impact");
+Console.WriteLine("Seven powers passed pickup, effects, pause, expiry, reset and three levels");
+var overlap=Powered(Power.Cushion);
+var extra=overlap.Drops[1];extra.Type=Power.Slipper;extra.Lane=0;extra.At=2;extra.Done=false;
+Put(overlap,0,Kind.Low,4);Put(overlap,1,Kind.Low,55);
+overlap.Advance(1);Require(overlap.Blocked==0&&overlap.Active(Power.Cushion),"slipper before shield");
+overlap.Advance(6.5);Require(overlap.Blocked==1&&overlap.Hearts==3,"reserve shield after slipper");
+var pull=Powered(Power.Magnet);
+pull.Advance(7.7);Put(pull,0,Kind.Coin,pull.Distance+4,1);Put(pull,1,Kind.Coin,pull.Distance+10,1);
+pull.Advance(1.5);Require(pull.Coins==1&&!pull.Active(Power.Magnet),"finish only existing pulls");
+var skipped=new Run();skipped.Advance(2);Require(skipped.Drops[0].Done&&skipped.Collected(Power.Magnet)==0,"missed pickup");
+Console.WriteLine("Overlapping protection, late magnet pulls and missed pickups passed");

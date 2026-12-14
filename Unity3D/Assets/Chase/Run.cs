@@ -8,10 +8,10 @@ public sealed class Marker {
     public Kind Kind;
     public double At;
     public int Lane, Parent;
-    public float Lift;
-    public bool Done, Warned;
+    public float Lift, Attraction;
+    public bool Done, Warned, Removed;
 }
-public sealed class Run {
+public sealed partial class Run {
     public const float Width=1.28f, Flight=.8f;
     public const int Span=64, Count=39;
     public readonly Marker[] Items=new Marker[Count*3];
@@ -21,11 +21,12 @@ public sealed class Run {
     public float Caught => Math.Min(1,Capture/1.35f);
     public bool Capturing => !Alive && Capture<1.35f;
     public float Stumble => immune>.35f?(float)Math.Sin(Math.PI*(.88f-immune)/.53f):0;
-    public float Speed => (float)(Math.Min(11.5,7.6+Distance*.014)+1.2*Math.Clamp((Distance-300)/600,0,1))*(1-.26f*Stumble);
+    public float Speed => (float)(Math.Min(11.5,7.6+Distance*.014)+1.2*Math.Clamp((Distance-300)/600,0,1))*(1-.26f*Stumble)*Boost;
     public float Pursuit=1, Clean, Follow, Pace;
     public float X, Y, CameraX, CameraY, Lean, Slide, Landing, Flash, JumpTime, Stride, Time;
     public int Lane, Coins, Near, Clears, Hearts=3;
-    public int Score => (int)(Distance*10)+Coins*25+Clears*40+Near*15;
+    public int Score=>BaseScore+bonus;
+    int BaseScore => (int)(Distance*10)+Coins*25+Clears*40+Near*15+Goals*40;
     public bool Paused;
     public bool Alive => Hearts>0;
     float startX, turn=1, buffer, immune, fall;
@@ -33,18 +34,21 @@ public sealed class Run {
     public readonly int Seed;
     public float Ground=>Course.Floor(Distance);
     public float Slip {get; private set;}
-    public Run(int seed=0){
+    public Run(int seed=0,int[] progress=null,bool powers=true){
+        PowersEnabled=powers;
+        if(progress!=null)for(int j=0;j<Math.Min(PowerCount,progress.Length);j++)collected[j]=Math.Clamp(progress[j],0,8);
         Seed=seed;
         for(int i=0;i<Items.Length;i++) Items[i]=new Marker();
         for(int i=0;i<3;i++) Fill(i);
     }
     void Fill(int i){
         var route=new Course(Seed,i);
+        Place(i,route.Entry);
         int n=(i%3)*Count;
         double origin=i*Span;
         void Add(Kind k,double z,int lane=0,int parent=0,float lift=0){
             var m=Items[n++];m.At=origin+z;m.Kind=k;m.Lane=lane;
-            m.Parent=parent;m.Lift=lift;m.Done=m.Warned=false;
+            m.Parent=parent;m.Lift=lift;m.Attraction=0;m.Done=m.Warned=m.Removed=false;
         }
         int slot=0;
         void Pair(int at,int open){
@@ -70,6 +74,7 @@ public sealed class Run {
     void Takeoff(){JumpTime=.001f;fall=Slide=buffer=0;Signal?.Invoke(Cue.Jump);}
     public void Input(Move m){
         if(Paused||!Alive)return;
+        if(Flying&&(m==Move.Jump||m==Move.Slide))return;
         if(m==Move.Jump){
             if(JumpTime==0) Takeoff();
             else if(JumpTime>=Flight-.12f)buffer=.13f;
@@ -85,7 +90,9 @@ public sealed class Run {
     }
     public void Advance(double seconds){
         while(seconds>1e-8&&!Paused&&(Alive||Capturing)){
-            double dt=Math.Min(seconds,1.0/120);seconds-=dt;Step((float)dt);
+            double dt=Math.Min(seconds,1.0/120);seconds-=dt;int before=BaseScore;bool twice=Alive&&Active(Power.Star);
+            Step((float)dt);
+            if(twice)bonus+=BaseScore-before;
         }
     }
     void Step(float dt){
@@ -110,6 +117,7 @@ public sealed class Run {
         CameraX+=(X-CameraX)*dt*11;
         Slide=Math.Max(0,Slide-dt);Landing=Math.Max(0,Landing-dt);
         Flash=Math.Max(0,Flash-dt);immune-=dt;buffer-=dt;
+        TickPowers(dt);
         if(JumpTime>0){
             JumpTime+=dt;
             Y=6*JumpTime*(Flight-JumpTime)/(Flight*Flight);
@@ -125,7 +133,12 @@ public sealed class Run {
             if(dz>18)continue;
             float dx=Math.Abs(X-m.Lane*Width);
             if(m.Kind==Kind.Coin){
+                // Finish a pull already in progress even if its timer runs out.
+                if(m.Attraction==0&&Pull>0&&dz<=Pull)m.Attraction=Pull;
                 if(dz<-.5)m.Done=true;
+                else if(dz<.55&&(m.Attraction>0||(Flying&&dx<.59f))){
+                    Coins++;m.Done=true;Signal?.Invoke(Cue.Coin);
+                }
                 else if(dz<.5&&dx<.59f&&Math.Abs(Y-m.Lift)<1.07f){
                     Coins++;m.Done=true;Signal?.Invoke(Cue.Coin);
                 }
@@ -147,7 +160,6 @@ public sealed class Run {
                 if(dz>1)continue;
                 hit=Y<.08f;
                 if(!hit&&dz> -1)continue;
-                if(hit)Slip=.36f;
                 near=!hit&&Y<.48f;
             }else{
                 if(dz>0)continue;
@@ -160,7 +172,8 @@ public sealed class Run {
             }
             m.Done=true;
             if(hit){
-                if(immune>0)continue;
+                if(Absorb()){if(!obstacle)Clears++;continue;}
+                if(m.Kind==Kind.Gap)Slip=.36f;
                 Hearts--;Clean=0;immune=.88f;Flash=.32f;Signal?.Invoke(Cue.Hit);
                 if(!Alive){buffer=0;return;}
             }else{
