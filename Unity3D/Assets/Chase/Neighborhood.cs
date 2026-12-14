@@ -20,7 +20,7 @@ public sealed partial class ChaseGame {
             if(!batches.TryGetValue(mat,out var parts))batches[mat]=parts=new List<CombineInstance>();
             parts.Add(new CombineInstance{mesh=part.sharedMesh,transform=owner.worldToLocalMatrix*part.transform.localToWorldMatrix});
             part.gameObject.SetActive(false);part.transform.SetParent(null,false);
-            Destroy(part.gameObject);
+            Discard(part.gameObject);
         }
         foreach(var pair in batches){
             var output=Group("Trim",owner,Vector3.zero);

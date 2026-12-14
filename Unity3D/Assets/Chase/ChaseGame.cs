@@ -55,15 +55,17 @@ public sealed partial class ChaseGame : MonoBehaviour {
 
     Transform Box(Transform owner,Material material,Vector3 position,Vector3 scale){
         var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(go.GetComponent<Collider>());
+        Discard(go.GetComponent<Collider>());
         go.transform.SetParent(owner,false);go.transform.localPosition=position;go.transform.localScale=scale;
         go.GetComponent<Renderer>().sharedMaterial=material;
         return go.transform;
     }
     readonly FrameBudget budget=new FrameBudget();
     UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset activePipeline;
+    static void Discard(UnityEngine.Object target){if(Application.isPlaying)Destroy(target);else DestroyImmediate(target);}
     void Pace(){
         bool running=launch>=0||(!ready&&!run.Paused&&(run.Alive||run.Capturing));
+        if(!ready&&run.Alive&&!run.Paused)stats?.Frame(Time.unscaledDeltaTime);
         int target=running?60:30;
         if(Application.targetFrameRate!=target)Application.targetFrameRate=target;
         if(budget.Sample(Time.unscaledDeltaTime,running))
@@ -82,12 +84,13 @@ public sealed partial class ChaseGame : MonoBehaviour {
         activePipeline=Instantiate(pipeline);
         QualitySettings.renderPipeline=activePipeline;
         budget.Reset();
-        if(previous)Destroy(previous);
+        if(previous)Discard(previous);
         sun.shadows=index==0?LightShadows.Hard:LightShadows.Soft;
         QualitySettings.skinWeights=SkinWeights.FourBones;
         Shader.SetGlobalFloat("_ChaseDetail",index*.5f);
     }
     void Start(){
+        LoadStats();
         QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
         best=PlayerPrefs.GetInt("best",0);buzz=PlayerPrefs.GetInt("buzz",1)==1;
         if(!view)view=new GameObject("Chase camera").AddComponent<Camera>();
@@ -102,7 +105,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         teal=Cast.Paint(new Color(.04f,.47f,.54f));ink=Cast.Paint(new Color(.1f,.14f,.22f));
         var mat=Cast.Paint(Color.white,Resources.Load<Texture2D>("Staged/sky"));mat.SetFloat("_Sky",1);
         sky=GameObject.CreatePrimitive(PrimitiveType.Quad).transform;
-        Destroy(sky.GetComponent<Collider>());
+        Discard(sky.GetComponent<Collider>());
         sky.GetComponent<Renderer>().sharedMaterial=mat;sky.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
         sky.localScale=V(108,54,1);sky.position=V(-10,15,73);
         road[0]=new Cast("Tehran",transform).Root;
@@ -176,6 +179,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(cue==Cue.Land){dustAt=run.Time;landingSpot=V(run.X,run.Ground,0);}
         if(cue==Cue.Close)close=run.Time;
         if(cue==Cue.Lost){
+            if(stats!=null){stats.finished++;SaveStats();}
             newRecord=run.Score>best;finished=Time.unscaledTime;
             best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();
             CompleteRun();
@@ -200,6 +204,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void StartRun(){
         yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
+            if(stats!=null)stats.runs++;
             sessionTicket=race?.ticket;
             run=race==null?new Run(Random.Range(1,int.MaxValue),progress):new Run(race.seed,powers:false){Track=new RaceTrack()};
             run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
@@ -212,7 +217,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(ready||run==null||!run.Alive)return;
         PlayerPrefs.Save();run.Pause(true);tracking=false;PauseAudio(true);
     }
-    void OnApplicationPause(bool paused){if(paused)Pause();}
+    void OnApplicationPause(bool paused){if(paused){SaveStats();Pause();}}
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
     void Update(){
         Pace();

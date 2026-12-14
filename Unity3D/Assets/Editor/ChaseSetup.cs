@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 21")]
+    [MenuItem("Flying Slipper/Prepare Phase 22")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -92,8 +92,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.21.0";
-        PlayerSettings.Android.bundleVersionCode=2100;
+        PlayerSettings.bundleVersion="0.22.0";
+        PlayerSettings.Android.bundleVersionCode=2200;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -228,7 +228,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.21.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.22.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)
@@ -236,5 +236,11 @@ public static class ChaseSetup {
                 if(string.Equals(entry.sourceAssetPath,Stage+"AliAtlas.bytes",System.StringComparison.OrdinalIgnoreCase)&&entry.packedSize>0)included=true;
         if(!included)throw new IOException("Ali atlas missing from player data");
         Debug.Log("Ali atlas decoded, bound and packed");
+        if(Application.isBatchMode){
+            try{
+                EditorSceneManager.OpenScene(Scene);
+                UnityEngine.Object.FindFirstObjectByType<ChaseGame>().CaptureReview();
+            }catch(System.Exception ex){Debug.LogWarning("Phase 22 capture failed "+ex);}
+        }
     }
 }

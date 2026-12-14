@@ -561,3 +561,27 @@ Frames(240,40);Require(governor.Steps==2,"adaptive floor");
 Frames(600,60);Require(governor.Steps==2,"recovery hysteresis");
 Frames(960,60);Require(governor.Steps==0,"restore preset");
 Console.WriteLine("Phase 21 frame governor passed");
+var local=new BetaStats();
+local.Frame(.016f);local.Frame(.033f);Require(local.SlowPercent==50,"slow frame ratio");
+var testStore=new TestPlatform();
+var session=new StoreSession(testStore,testStore,"fixture");
+Require(!session.Request("unknown",true)&&!session.Request("rewarded",false)&&
+    !new StoreSession(null,null,"").Request("coins_small",true),"closed by default");
+session.Request("coins_small",true);
+Require(!session.Request("rewarded",true),"busy");
+testStore.reply(false);Require(testStore.consumes==0,"verification failed");
+session.Request("coins_small",true);testStore.reply(true);testStore.reply(true);
+Require(testStore.consumes==1&&testStore.requests==2,"duplicate receipt callback");
+session.Request("rewarded",true);testStore.reply(true);
+Require(testStore.consumes==1&&testStore.requests==3,"rewarded proof");
+session.Request("coins_small",true);session.Cancel();testStore.reply(true);
+Require(testStore.consumes==1,"late callback");
+Console.WriteLine("Phase 22 local diagnostics and simulated reward handoff passed");
+class TestPlatform:IRewardPlatform,IRewardLedger {
+    public int consumes,requests;
+    public Action<bool> reply;
+    public void Purchase(string sku,Action<string> done){done("fixture");done("duplicate");}
+    public void ShowRewarded(Action<string> done)=>done("completed");
+    public void Consume(string receipt)=>consumes++;
+    public void VerifyAndCredit(string account,string sku,string proof,Action<bool> done){requests++;reply=done;}
+}

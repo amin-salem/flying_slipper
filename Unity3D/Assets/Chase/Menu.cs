@@ -137,8 +137,8 @@ public sealed partial class ChaseGame {
             return;
         }
         if(options){
-            float y=(bottom+top)*.5f-104;
-            Round(new Rect(36,y,328,202),navy,27);
+            float y=(bottom+top)*.5f-148;
+            Round(new Rect(36,y,328,296),navy,27);
             Letter(new Rect(48,y+7,304,42),"ﺕﺎﻤﯿﻈﻨﺗ",25,honey);
             if(Tile(new Rect(52,y+58,142,55),MobileProfile.All[preset].Label+" • ﺖﯿﻔﯿﮐ",16,sea)){
                 ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
@@ -147,6 +147,7 @@ public sealed partial class ChaseGame {
             AudioToggle(49,y+134,"ﯽﻘﯿﺳﻮﻣ","scoreOn",ref scoreOn);
             AudioToggle(153,y+134,"ﻮﮕﺘﻔﮔ","dialogueOn",ref dialogueOn);
             AudioToggle(257,y+134,"ﺎﻫﺍﺪﺻ","fxOn",ref fxOn);
+            BetaPanel(y+202);
 
             return;
         }

@@ -88,6 +88,14 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      - name: Save private Unity review frames
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: review-${{ github.run_id }}
+          path: Unity3D/Builds/review/
+          retention-days: 3
+          if-no-files-found: warn
+
   release:
     needs: build
     runs-on: ubuntu-24.04

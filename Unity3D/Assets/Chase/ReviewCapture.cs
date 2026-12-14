@@ -1,0 +1,60 @@
+#if UNITY_EDITOR
+using UnityEngine;
+using System.IO;
+namespace Tehran {
+public sealed partial class ChaseGame {
+    // Off-screen review material only. No UI, simulated purchases or network calls.
+    public void CaptureReview(){
+        const string dir="Builds/review/";
+        Directory.CreateDirectory(dir);
+        view.aspect=9f/16;
+        Start();
+        void Capture(string name,bool still){
+            int w=still?720:360,h=still?1280:640;
+            var target=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            var prior=RenderTexture.active;
+            var rgb=new Texture2D(w,h,TextureFormat.RGB24,false);
+            try{
+                view.targetTexture=target;
+                view.Render();
+                RenderTexture.active=target;
+                rgb.ReadPixels(new Rect(0,0,w,h),0,0);
+                rgb.Apply();
+                File.WriteAllBytes(dir+name+(still?".png":".jpg"),still?rgb.EncodeToPNG():rgb.EncodeToJPG(94));
+            }finally{
+                view.targetTexture=null;RenderTexture.active=prior;
+                RenderTexture.ReleaseTemporary(target);DestroyImmediate(rgb);
+            }
+        }
+        foreach(var key in menuKeys)key.gameObject.SetActive(false);
+        emblem.gameObject.SetActive(false);
+        Capture("family",true);
+        yard.gameObject.SetActive(false);ready=false;
+        run=new Run(42,powers:false);
+        int tick=0,index=0;
+        void To(double distance){
+            while(run.Distance<distance){
+                if(!run.Alive||tick>2500)throw new IOException("Replay stopped");
+                run.Advance(1d/60);tick++;
+                if(tick%4!=0)continue;
+                Present();
+                if(tick==72||tick==160||tick==480||tick==900)Capture("run-"+tick,true);
+                if(tick<=192||tick>420&&tick<=564||tick>816&&tick<=1008)
+                    Capture("frame-"+(index++).ToString("D4"),false);
+            }
+        }
+        void Lane(int lane){for(int j=0;j<2&&run.Lane!=lane;j++)run.Input(lane>run.Lane?Move.Right:Move.Left);}
+        for(int i=0;i<4&&tick<1008;i++){
+            int d=i*64;
+            var route=new Course(run.Seed,i);
+            Lane(route.Entry);To(d+21-.4*run.Speed);run.Input(Move.Jump);To(d+24.5);
+            Lane(route.Middle);To(d+36);Lane(route.Exit);
+            if(route.JumpAgain){To(d+43-.4*run.Speed);run.Input(Move.Jump);}
+            To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
+        }
+        File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
+        Debug.Log("Phase 22 review frames "+index);
+    }
+}
+}
+#endif

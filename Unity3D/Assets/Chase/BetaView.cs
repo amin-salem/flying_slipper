@@ -1,0 +1,42 @@
+using UnityEngine;
+namespace Tehran {
+public sealed partial class ChaseGame {
+    const string StatsKey="beta.local.v1";
+    BetaStats stats;
+    void LoadStats(){
+        if(!Application.isPlaying)return;
+        if(PlayerPrefs.HasKey(StatsKey)){
+            try{stats=JsonUtility.FromJson<BetaStats>(PlayerPrefs.GetString(StatsKey));}
+            catch(System.ArgumentException){PlayerPrefs.DeleteKey(StatsKey);}
+        }
+        Application.logMessageReceived+=CountErrors;
+    }
+    void CountErrors(string ignored,string trace,LogType kind){
+        if(stats!=null&&(kind==LogType.Exception||kind==LogType.Error||kind==LogType.Assert))stats.errors++;
+    }
+    void SaveStats(){
+        if(stats==null)return;
+        PlayerPrefs.SetString(StatsKey,JsonUtility.ToJson(stats));
+        PlayerPrefs.Save();
+    }
+    void OnDestroy(){
+        Application.logMessageReceived-=CountErrors;
+        SaveStats();
+        if(activePipeline){
+            if(QualitySettings.renderPipeline==activePipeline)QualitySettings.renderPipeline=null;
+            Discard(activePipeline);
+        }
+    }
+    void BetaPanel(float y){
+        string label=stats==null?"ﯽﺷﻮﮔ ﯼﻭﺭ ﻂﻘﻓ ﺭﺎﻣﺁ ﻥﺩﺮﮐ ﻝﺎﻌﻓ":"ﺭﺎﻣﺁ ﻥﺩﺮﮐ ﮎﺎﭘ ﻭ ﻥﺩﺮﮐ ﺵﻮﻣﺎﺧ";
+        if(Tile(new Rect(52,y,296,39),label,15,sea)){
+            if(stats==null){stats=new BetaStats();SaveStats();}
+            else{stats=null;PlayerPrefs.DeleteKey(StatsKey);PlayerPrefs.Save();}
+        }
+        if(stats!=null){
+            string report=Digits(stats.runs)+" ﺭﻭﺩ   "+Digits(stats.finished)+" ﻥﺎﯾﺎﭘ   "+Digits(stats.errors)+" ﺎﻄﺧ   "+Digits(stats.SlowPercent)+"٪ ﺪﻨﮐ";
+            Letter(new Rect(40,y+46,320,31),report,14,cream);
+        }else Letter(new Rect(40,y+46,320,31),"ﻝﺎﺳﺭﺍ ﻥﻭﺪﺑ ،ﺍﺮﺟﺍ ﯼﺪﻨﮐ ﻭ ﺎﻄﺧ ،ﺭﻭﺩ",14,cream);
+    }
+}
+}

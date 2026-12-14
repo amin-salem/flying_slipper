@@ -11,7 +11,7 @@ public sealed partial class ChaseGame {
     }
     static Transform Oval(Transform parent,Material material,Vector3 position,Vector3 size){
         var go=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(go.GetComponent<Collider>());
+        Discard(go.GetComponent<Collider>());
         go.transform.SetParent(parent,false);go.transform.localPosition=position;go.transform.localScale=size;
         go.GetComponent<Renderer>().sharedMaterial=material;
         return go.transform;
@@ -42,7 +42,7 @@ public sealed partial class ChaseGame {
         var blue=Cast.Paint(new Color(.03f,.32f,.53f));
         var orange=Cast.Paint(new Color(1,.32f,.024f));
         var disk=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        Destroy(disk.GetComponent<Collider>());disk.transform.SetParent(pool,false);
+        Discard(disk.GetComponent<Collider>());disk.transform.SetParent(pool,false);
         disk.transform.localPosition=V(0,.15f,0);disk.transform.localScale=V(1.43f,.008f,1.43f);
         disk.GetComponent<Renderer>().sharedMaterial=water;
         var border=Group("Mosaic surround",pool,Vector3.zero);
