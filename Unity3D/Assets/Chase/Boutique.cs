@@ -153,7 +153,7 @@ public sealed partial class ChaseGame {
         }else Letter(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ    •    "+Digits(run.Near)+" ﯽﻟﺎﺧ ﺎﺟ",16,cream);
         if(Tile(new Rect(39,y+h-80,187,57),pause?Labels.Resume:Labels.Retry,24,red)){Begin();return;}
         if(Tile(new Rect(237,y+h-80,122,57),"ﻪﻧﺎﺧ",21,sea)){
-            SaveLocker();music.Stop();voice.Stop();run=new Run();ready=true;tracking=false;close=sparkle=-1;
+            SaveLocker();StopAudio();run=new Run();ready=true;tracking=false;close=sparkle=-1;
             yard.gameObject.SetActive(true);Present();
         }
     }

@@ -490,3 +490,28 @@ for(int i=0;i<ranks.Length;i++){
 Require(!account.Equip(0,6)&&new Locker(-1,0,9,7).Shirt==0,"stored values");
 Require(Locker.Reveal(0)==0&&Locker.Reveal(.1f)>0&&Locker.Reveal(.3f)==1,"reward reveal");
 Console.WriteLine("Phase 17 runners, wardrobe, ownership restore, spend limits, seven upgrades and reveal passed");
+
+foreach(string key in TehranScore.Names){
+    var samples=TehranScore.Render(key);
+    Require(samples.All(float.IsFinite)&&samples.Max(v=>Math.Abs(v))<.86,"clipping "+key);
+    Require(samples.Average(v=>v*v)>.0001,"silent "+key);
+    if(key=="Koocheh"||key=="Pursuit")Require(samples.Length==16*TehranScore.Rate,"score synchronization");
+}
+foreach(var line in Enum.GetValues<Line>()){
+    Require(Run.Address(line,0)==line,"Ali dialogue");
+    Require(Run.Address(line,1)!=Line.Wait&&Run.Address(line,1)!=Line.Dinner&&Run.Address(line,1)!=Line.Remote,"wrong name");
+    for(int tick=0;tick<=100;tick++)for(int take=0;take<3;take++){
+        float f=Run.Inflection(line,tick*.01f,take);
+        Require(f>.95f&&f<1.08f,"vocal range");
+    }
+}
+foreach(int hz in new[]{12,30,60,120}){
+    int last=0;
+    for(int i=1;i<=hz*10;i++){
+        int currentStep=Run.Footfall(i*2.7f/hz);
+        Require(currentStep-last is 0 or 1,"step synchronization");last=currentStep;
+    }
+    Require(last==81,"stride count");
+}
+Require(Run.Intensity(1,14,0)>Run.Intensity(0,14,0)&&Run.Intensity(1,14,1)<Run.Intensity(1,14,0),"adaptive score");
+Console.WriteLine("Phase 18 waveform levels, synchronized music, speech, steps and chase intensity passed");

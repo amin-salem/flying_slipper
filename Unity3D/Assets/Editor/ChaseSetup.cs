@@ -13,7 +13,7 @@ public static class ChaseSetup {
     [InitializeOnLoadMethod]
     static void Boot(){
         EditorApplication.delayCall+=()=>{
-            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"family-Wait.ogg"))
+            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"sound-Koocheh.wav"))
                 &&!UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) Prepare();
         };
     }
@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 17")]
+    [MenuItem("Flying Slipper/Prepare Phase 18")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -38,10 +38,16 @@ public static class ChaseSetup {
         foreach(string name in new[]{"coin","jump","land","whoosh","hit","nearmiss","windup","gameover"})
             Copy("assets/sfx/"+name+".ogg","sfx-"+name+".ogg");
         foreach(string name in System.Enum.GetNames(typeof(Tehran.Line)))
-            Copy("assets/sfx/family/"+name+".ogg","family-"+name+".ogg");
+        {
+            string take="assets/voice/"+name+".ogg";
+            bool recorded=File.Exists(Path.Combine(Application.dataPath,"../..",take));
+            Copy(recorded?take:"assets/sfx/family/"+name+".ogg","family-"+name+".ogg");
+            Debug.Log("Phase 18 "+name+(recorded?" recorded override":" synthetic fallback"));
+        }
         Copy("assets/fonts/Vazirmatn-Bold.ttf","Vazirmatn-Bold.ttf");
         Copy("assets/fonts/OFL.txt","OFL.txt");
-        Copy("assets/music/chase.ogg","music.ogg");
+        TehranScore.Bake(Stage);
+        if(File.Exists(Stage+"music.ogg"))AssetDatabase.DeleteAsset(Stage+"music.ogg");
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         var renderer=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(Generated+"Forward.asset");
         if(!renderer){
@@ -77,8 +83,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.17.0";
-        PlayerSettings.Android.bundleVersionCode=1700;
+        PlayerSettings.bundleVersion="0.18.0";
+        PlayerSettings.Android.bundleVersionCode=1800;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -150,6 +156,17 @@ public static class ChaseSetup {
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
             throw new System.InvalidOperationException("Switch to Android before building.");
         Prepare();
+        foreach(string name in TehranScore.Names){
+            var clip=Resources.Load<AudioClip>("Staged/sound-"+name);
+            if(!clip||clip.channels!=1||clip.length<.1f||
+               ((name=="Koocheh"||name=="Pursuit")&&Mathf.Abs(clip.length-16)>.002f))
+                throw new IOException("Missing or invalid sound "+name);
+        }
+        foreach(string name in System.Enum.GetNames(typeof(Tehran.Line))){
+            var clip=Resources.Load<AudioClip>("Staged/family-"+name);
+            if(!clip||clip.length<.2f||clip.length>2.3f)throw new IOException("Invalid voice "+name);
+        }
+        Debug.Log("Phase 18 Unity audio import validated, 16 sounds and 8 voices");
         var source=File.ReadAllBytes("../Art/Ali/AliPaint.png");
         var staged=Resources.Load<TextAsset>("Staged/AliAtlas");
         if(!staged||!System.Linq.Enumerable.SequenceEqual(source,staged.bytes))
@@ -201,7 +218,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.17.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.18.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

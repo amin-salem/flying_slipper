@@ -29,10 +29,10 @@ public sealed partial class ChaseGame : MonoBehaviour {
     readonly float[] dialogue=new float[256];
     float speech;
     void Speak(Line line){
-        if(locker.Runner==1&&(line==Line.Wait||line==Line.Pause||line==Line.Dinner)){
-            line=line==Line.Pause?Line.Breath:Line.Quick;
-            run.SetCaption(line);
-        }
+        line=Run.Address(line,locker.Runner);
+        run.SetCaption(line);
+        readings[(int)line]++;
+        voice.pitch=Run.Inflection(line,0,readings[(int)line]);
         speech=0;
         voice.Stop();voice.clip=phrases[line];
         if(!voice.clip)return;
@@ -144,16 +144,15 @@ public sealed partial class ChaseGame : MonoBehaviour {
             if(run.Items[j].Kind==Kind.Coin)items[j]=Instantiate(coin,transform);
         coin.gameObject.SetActive(false);
         PrepareEffects();
-        sounds=gameObject.AddComponent<AudioSource>();music=gameObject.AddComponent<AudioSource>();
-        voice=gameObject.AddComponent<AudioSource>();voice.volume=.92f;
+        BuildAudio();
         foreach(Line line in System.Enum.GetValues(typeof(Line)))
             phrases[line]=Resources.Load<AudioClip>("Staged/family-"+line);
-        music.clip=Resources.Load<AudioClip>("Staged/music");music.loop=true;music.volume=.21f;
         string[] names={"jump","whoosh","land","coin","hit","nearmiss","whoosh","windup","gameover"};
         for(int i=0;i<names.Length;i++)clips[(Cue)i]=Resources.Load<AudioClip>("Staged/sfx-"+names[i]);
         Present();
     }
     void Feedback(Cue cue){
+        ReactionSound(cue);
         if(clips[cue])sounds.PlayOneShot(clips[cue],cue==Cue.Coin?.4f:.74f);
         if(cue==Cue.Coin){
             locker.Earn();PlayerPrefs.SetInt("purse",locker.Balance);
@@ -165,7 +164,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(cue==Cue.Close)close=run.Time;
         if(cue==Cue.Lost){
             newRecord=run.Score>best;finished=Time.unscaledTime;
-            best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();music.Stop();
+            best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();
+            foreach(var layer in layers)if(layer.loop)layer.Stop();
+            if(newRecord)sounds.PlayOneShot(bank["Chime"],.5f);
         }
 #if UNITY_ANDROID && !UNITY_EDITOR
         if(buzz&&(cue==Cue.Close||cue==Cue.Hit)){
@@ -187,20 +188,18 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(ready||!run.Alive){
             run=new Run(Random.Range(1,int.MaxValue),progress);run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
             for(int i=0;i<coinTimes.Length;i++)coinTimes[i]=-1;
-            dustAt=sparkle=close=-1;music.Play();
-        }else{run.Pause(false);music.UnPause();voice.UnPause();}
+            dustAt=sparkle=close=-1;StartAudio();
+        }else{run.Pause(false);PauseAudio(false);}
         tracking=false;
     }
     void Pause(){
         if(ready||run==null||!run.Alive)return;
-        PlayerPrefs.Save();run.Pause(true);tracking=false;music.Pause();voice.Pause();
+        PlayerPrefs.Save();run.Pause(true);tracking=false;PauseAudio(true);
     }
     void OnApplicationPause(bool paused){if(paused)Pause();}
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
     void Update(){
-        if(music&&voice)
-            music.volume=Mathf.MoveTowards(music.volume,voice.isPlaying?.105f:.21f,
-                Time.unscaledDeltaTime*(voice.isPlaying?1.6f:.35f));
+        MixStreet();
         if(launch>=0){
             launch+=Time.unscaledDeltaTime/LaunchTime;
             if(ready&&launch>=.5f)StartRun();

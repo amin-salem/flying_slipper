@@ -1,0 +1,126 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+namespace Tehran {
+public sealed partial class ChaseGame {
+    AudioSource drums,wind,water,market,steps,runnerFx,streetFx;
+    AudioSource[] layers;
+    readonly Dictionary<string,AudioClip> bank=new Dictionary<string,AudioClip>();
+    bool scoreOn,dialogueOn,fxOn;
+    int footIndex,carIndex,birdSection;
+    float nextBreath,nextLaugh,trafficTime,duck;
+    readonly int[] readings=new int[8];
+    AudioSource Channel(string loop=null){
+        var source=gameObject.AddComponent<AudioSource>();
+        source.playOnAwake=false;
+        if(loop!=null){source.clip=bank[loop];source.volume=0;source.loop=true;}
+        return source;
+    }
+    void BuildAudio(){
+        foreach(string key in new[]{"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine",
+            "Bird","Fountain","Wind","Chime","Laugh","Breath","Effort"})
+            bank[key]=Resources.Load<AudioClip>("Staged/sound-"+key);
+        bank["Crowd"]=Resources.Load<AudioClip>("Staged/sound-Crowd");
+        music=Channel("Koocheh");drums=Channel("Pursuit");wind=Channel("Wind");
+        water=Channel("Fountain");market=Channel("Crowd");
+        steps=Channel();runnerFx=Channel();streetFx=Channel();
+        sounds=Channel();voice=Channel();voice.priority=8;voice.volume=.85f;
+        layers=new[]{music,drums,wind,water,market,steps,runnerFx,streetFx,sounds,voice};
+        scoreOn=PlayerPrefs.GetInt("scoreOn",1)!=0;
+        dialogueOn=PlayerPrefs.GetInt("dialogueOn",1)!=0;
+        fxOn=PlayerPrefs.GetInt("fxOn",1)!=0;
+        MixOptions();
+    }
+    void MixOptions(){
+        foreach(var src in layers)
+            src.mute=src==voice?!dialogueOn:src==music||src==drums?!scoreOn:!fxOn;
+    }
+    void AudioToggle(float x,float y,string title,string key,ref bool flag){
+        if(!Tile(new Rect(x,y,94,44),title,15,flag?sea:navy))return;
+        flag=!flag;PlayerPrefs.SetInt(key,flag?1:0);PlayerPrefs.Save();MixOptions();
+    }
+    void StopAudio(){
+        foreach(var source in layers)source.Stop();
+    }
+    void PauseAudio(bool paused){
+        foreach(var source in layers)if(paused)source.Pause();else source.UnPause();
+    }
+    void StartAudio(){
+        StopAudio();
+        footIndex=0;carIndex=-1;birdSection=-1;nextBreath=6;nextLaugh=2;trafficTime=0;duck=1;
+        double start=AudioSettings.dspTime+.08;
+        foreach(var source in layers)if(source.loop){source.volume=0;source.PlayScheduled(start);}
+    }
+    void ReactionSound(Cue cue){
+        if(!run.Alive||voice.isPlaying)return;
+        if((cue==Cue.Clear||cue==Cue.Close)&&run.Time>nextLaugh&&run.Clean>3){
+            nextLaugh=run.Time+11;
+            runnerFx.pitch=locker.Runner==0?1:.94f;
+            runnerFx.PlayOneShot(bank["Laugh"],.24f);
+        }else if(cue==Cue.Jump&&run.Speed>10&&!runnerFx.isPlaying){
+            runnerFx.pitch=1.03f;runnerFx.PlayOneShot(bank["Effort"],.16f);
+        }
+    }
+    void MixStreet(){
+        if(ready||run.Paused||(!run.Alive&&!run.Capturing))return;
+        float dt=Time.unscaledDeltaTime;
+        bool talking=voice.isPlaying&&dialogueOn;
+        duck=Mathf.MoveTowards(duck,talking?.34f:1,dt*(talking?9:2));
+        if(talking){
+            float u=voice.time/voice.clip.length;
+            voice.pitch=Run.Inflection(run.Reaction,u,readings[(int)run.Reaction]);
+            voice.panStereo=((int)run.Reaction%2==0?-1:1)*(.08f+.16f*run.Pursuit);
+            voice.volume=.72f+.19f*run.Pursuit;
+        }
+        int section=(int)(run.Distance/Run.Span);
+        float z=(float)(run.Distance%Run.Span);
+        var place=Journey.At(section);
+        float intensity=Run.Intensity(run.Pursuit,run.Speed,run.Focus);
+        void Fade(AudioSource src,float target,float rate){
+            src.volume=Mathf.MoveTowards(src.volume,target*duck,dt*rate);
+        }
+        Fade(music,.25f*(1-.64f*run.Caught),1.6f);
+        Fade(drums,.32f*intensity*(1-run.Caught),.75f);
+        Fade(water,place==District.Garden?.19f:0,.34f);
+        Fade(market,place==District.Bazaar?.145f:0,.31f);
+        Fade(wind,run.Flying?.24f:place==District.Roofs?.14f:.045f,.27f);
+        sounds.volume=talking?.46f:.78f;
+        if(!run.Alive)return;
+        int foot=Run.Footfall(run.Stride);
+        if(foot!=footIndex){
+            footIndex=foot;
+            if(run.Y==0&&run.Altitude==0&&!run.Flying&&run.Slide==0&&run.Slip==0){
+                bool skating=run.Active(Power.Skates);
+                if(!skating||foot%3==0){
+                    string sound=skating?"Wheel":place==District.Roofs&&z>=26&&z<38?"Board":place==District.Garden?"Grass":"Stone";
+                    steps.pitch=.9f+run.Speed*.011f+(foot%2)*.052f;
+                    steps.panStereo=foot%2==0?-.13f:.13f;
+                    steps.PlayOneShot(bank[sound],.18f*duck);
+                }
+            }
+        }
+        if(!talking&&run.Time>=nextBreath&&!runnerFx.isPlaying&&!run.Flying){
+            runnerFx.pitch=1+intensity*.09f;
+            runnerFx.PlayOneShot(bank["Breath"],.115f);
+            nextBreath=run.Time+Mathf.Lerp(5.2f,2.1f,intensity);
+        }
+        if((place==District.Alley||place==District.Garden)&&section!=birdSection&&z>5){
+            birdSection=section;streetFx.panStereo=.45f;streetFx.PlayOneShot(bank["Bird"],.105f);
+        }
+        if(place==District.Avenue){
+            for(int j=0;j<5;j++){
+                int id=section*5+j;
+                if(id<=carIndex||Journey.Car(j,z)-z>9)continue;
+                carIndex=id;streetFx.panStereo=j%2==0?-.53f:.53f;
+                streetFx.PlayOneShot(bank["Engine"],.19f*duck);
+                if(j==3)streetFx.PlayOneShot(bank["Horn"],.08f*duck);
+            }
+        }
+        if(run.Time>=trafficTime)foreach(var m in run.Items){
+            if(m.Kind!=Kind.Motorcycle||m.Done||m.Removed||m.At-run.Distance>8||m.At<=run.Distance)continue;
+            trafficTime=run.Time+1.6f;streetFx.panStereo=m.Lane*.47f;
+            streetFx.PlayOneShot(bank["Engine"],.17f*duck);break;
+        }
+    }
+}
+}

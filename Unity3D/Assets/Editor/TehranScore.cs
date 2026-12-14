@@ -1,0 +1,112 @@
+using System;
+using System.IO;
+
+namespace Tehran {
+// Original six-eight piece "Koocheh". Rendered in the editor, never in the audio callback.
+public static class TehranScore {
+    public const int Rate=24000;
+    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd"};
+    const double Tau=2*Math.PI;
+    static double S(double cycles)=>Math.Sin(Tau*cycles);
+    static double Env(double t,double d)=>Math.Min(1,t/.004)*Math.Min(1,(d-t)/.028);
+    static readonly double[] Scale={146.832,160.12,174.614,195.998,220,233.082,261.626,293.665,320.24,349.228,391.995,440,466.164,523.251,587.33};
+    static readonly int[] Tune={
+        7,9,10,11,-1,10, 9,8,7,9,-1,4, 5,7,8,9,8,7, 4,-1,5,4,3,4,
+        7,9,10,11,12,11, 10,9,8,7,-1,9, 8,7,5,4,3,1, 0,-1,4,7,-1,-1,
+        11,12,13,14,-1,13, 12,11,10,11,10,9, 10,9,8,7,8,9, 4,-1,5,7,-1,9,
+        11,10,9,10,9,8, 7,5,4,5,7,8, 9,8,7,5,4,1, 0,-1,7,-1,-1,4
+    };
+    public static float[] Render(string name){
+        var rng=new Random(731+Array.IndexOf(Names,name));
+        double Noise()=>2*rng.NextDouble()-1;
+        double duration=name switch{
+            "Koocheh" or "Pursuit"=>16,"Wind" or "Fountain" or "Crowd"=>4,
+            "Engine"=>1.65,"Bird"=>1.08,"Laugh"=>.69,"Breath"=>.55,"Effort"=>.26,
+            "Horn"=>.44,"Chime"=>.85,"Wheel"=>.36,_=>.14};
+        var a=new float[(int)(Rate*duration)];
+        void Mix(double start,double length,double amp,Func<double,double> wave){
+            int offset=(int)Math.Round(start*Rate);
+            for(int j=0;j<(int)(Rate*length);j++){
+                double t=(double)j/Rate;
+                a[(offset+j)%a.Length]+=(float)(amp*wave(t)*Env(t,length));
+            }
+        }
+        void Pick(double when,int n,double amp,double octave){
+            double f=Scale[n]*octave;
+            Mix(when,.81,amp,t=>{
+                double x=f*t;
+                return Math.Exp(-5.4*t)*(.61*S(x)+.31*S(x*1.003)+.25*S(2.002*x)+
+                    Math.Exp(-11*t)*(.34*S(3.008*x)+.15*S(5.015*x)+.14*Noise()));
+            });
+        }
+        if(name=="Koocheh"||name=="Pursuit"){
+            for(int i=0;i<Tune.Length;i++){
+                double at=i/6.0;int beat=i%6,n=Tune[i];
+                if(name=="Koocheh"){
+                    if(n>=0){
+                        Pick(at,n,beat%3==0?.58:.39,1);
+                        Pick(at+.023,n,.135,2);
+                        Pick(at+.252,n,.07,1);
+                    }
+                    if(beat==0||beat==3)Pick(at,beat==0?0:4,.53,.5);
+                    if(beat==5&&i%12==11&&n>=1)Pick(at+.105,n-1,.24,1);
+                }else{
+                    // Low tombak strokes, finger taps and a frame-drum rattle.
+                    if(beat==0||beat==3)Mix(at,.31,beat==0?.91:.71,t=>Math.Exp(-14*t)*S(93*t+1.6*(1-Math.Exp(-44*t))));
+                    if(beat==2||beat==4||beat==5)Mix(at,.124,.5,t=>Math.Exp(-32*t)*(.7*S(274*t)+.4*S(425*t)+.4*Noise()));
+                    for(int j=0;j<2;j++)Mix(at+j/12.0,.068,j==0?.21:.11,t=>Noise()*Math.Exp(-40*t));
+                    if(n>=0&&beat%3!=0)Pick(at+.078,n,.22,2);
+                }
+            }
+        }else if(name=="Laugh"||name=="Effort"){
+            for(int j=0;j<(name=="Laugh"?3:1);j++){
+                double pitch=name=="Laugh"?new[]{351,393,322}[j]:276;
+                Mix(j*.196,.226,1-.16*j,t=>{
+                    double p=pitch*(t+.005*S(t*4.4)-.45*t*t);
+                    return Math.Exp(-10*t)*(.48*S(p)+.45*S(2*p)+.24*S(3*p)+.15*S(5*p)+.22*Noise());
+                });
+            }
+        }else if(name=="Chime"){
+            for(int j=0;j<3;j++)Pick(.065*j,7+2*j,.52,2);
+        }else if(name=="Bird"){
+            for(int j=0;j<4;j++)Mix(j*.23,.17,.55,t=>S(2050*t+5300*t*t+.48*S(t*16))*Math.Sin(Math.PI*t/.17));
+        }else if(name=="Horn"){
+            Mix(0,.15,.65,t=>S(385*t)+.6*S(487*t));
+            Mix(.21,.21,.6,t=>S(385*t)+.6*S(487*t));
+        }else{
+            double low=0,mid=0;
+            Mix(0,duration,1,t=>{
+                double x=Noise();low+=.039*(x-low);mid+=.32*(x-mid);
+                switch(name){
+                    case "Engine":
+                        double p=96*t-14*t*t;
+                        return (.52*S(p)+.22*S(2*p)+.16*S(4*p)+low+.22*mid)*Math.Sin(Math.PI*t/duration);
+                    case "Fountain":return (.27*mid+.11*x)*(.76+.17*S(3*t))+.05*S(940*t+.68*S(11*t))*Math.Pow(.5+.5*S(7*t),7);
+                    case "Wind":return low*(.57+.34*S(.5*t));
+                    case "Crowd":return low+.26*mid+.064*S(175*t+2*S(3*t))+.05*S(267*t+3*S(2*t));
+                    case "Breath":return (mid-low)*Math.Sin(Math.PI*t/duration)*Math.Exp(-1.3*t);
+                    case "Wheel":return mid*.36+.18*S(138*t)+.1*S(462*t);
+                    case "Grass":return mid*Math.Exp(-19*t);
+                    default:
+                        double f=name=="Board"?132:203;
+                        return Math.Exp(-39*t)*(.64*S(f*t)+.25*S(2.7*f*t)+.65*mid+.38*x);
+                }
+            });
+        }
+        float peak=0;foreach(float x in a)peak=Math.Max(peak,Math.Abs(x));
+        if(!(peak>.001f))throw new InvalidDataException(name);
+        for(int i=0;i<a.Length;i++)a[i]*=.85f/peak;
+        return a;
+    }
+    public static void Bake(string path){
+        foreach(var name in Names){
+            var data=Render(name);
+            using var w=new BinaryWriter(File.Create(Path.Combine(path,"sound-"+name+".wav")));
+            w.Write(0x46464952);w.Write(36+data.Length*2);w.Write(0x45564157);w.Write(0x20746d66);
+            w.Write(16);w.Write((short)1);w.Write((short)1);w.Write(Rate);w.Write(2*Rate);
+            w.Write((short)2);w.Write((short)16);w.Write(0x61746164);w.Write(data.Length*2);
+            foreach(float x in data)w.Write((short)(32767*x));
+        }
+    }
+}
+}

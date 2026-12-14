@@ -90,3 +90,22 @@ public sealed partial class Run {
     }
 }
 }
+
+namespace Tehran {
+public sealed partial class Run {
+    public static float Intensity(float pursuit,float speed,float focus)=>
+        Math.Clamp(.06f+.63f*pursuit+.31f*Math.Clamp((speed-8)/7,0,1)-.37f*focus,0,1);
+    // One impulse per alternating plant, independent of render rate.
+    public static int Footfall(float stride)=>(int)Math.Floor(3*(stride+.122f)-.22f);
+    public static float Inflection(Line line,float u,int take){
+        float rise=line==Line.Shoes||line==Line.Remote?.045f:-.028f;
+        float emphasis=line==Line.Breath?.014f:.032f;
+        return 1+rise*Motion.Ease(.66f,.96f,u)+emphasis*Cinematics.Pulse(u,.72f)+
+            .009f*(take%3-1);
+    }
+    public static Line Address(Line line,int runner){
+        if(runner!=1)return line;
+        return line switch{Line.Wait or Line.Dinner=>Line.Quick,Line.Remote=>Line.Close,_=>line};
+    }
+}
+}
