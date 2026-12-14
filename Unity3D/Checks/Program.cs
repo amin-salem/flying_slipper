@@ -11,10 +11,10 @@ foreach(var fps in new[]{12,30,60,120}){
     void To(double d){while(r.Distance<d){Require(r.Alive,"unexpected loss "+r.Distance);r.Advance(1.0/fps);}}
     void Lane(int n){while(n!=r.Lane)r.Input(n>r.Lane?Move.Right:Move.Left);}
     for(int i=0;i<30;i++){
-        int d=64*i,s=new[]{1,-1,-1,1,-1,1,1,-1}[i%8];
-        Lane(s);To(d+21-.4*r.Speed);r.Input(Move.Jump);To(d+24.5);Lane(-s);
-        To(d+36);Lane(i%3==2?0:s);
-        if(i%3==1){To(d+43-.4*r.Speed);r.Input(Move.Jump);}
+        int d=64*i;var route=new Course(r.Seed,i);int s=route.Entry;
+        Lane(s);To(d+21-.4*r.Speed);r.Input(Move.Jump);To(d+24.5);Lane(route.Middle);
+        To(d+36);Lane(route.Exit);
+        if(route.JumpAgain){To(d+43-.4*r.Speed);r.Input(Move.Jump);}
         To(d+47);Lane(0);To(d+59);r.Input(Move.Slide);To(d+64);
         Require(r.Hearts==3&&r.Clears==3*(i+1)&&r.Coins==30*(i+1),"route "+fps+" "+i+" coins "+r.Coins+" clears "+r.Clears);
     }
@@ -128,3 +128,70 @@ for(int section=-1;section<1000;section++){
 Require(layouts.Count>=16,"street variety");
 Require(StreetPlan.Fade(0)==0&&StreetPlan.Fade(.5f)==1&&StreetPlan.Fade(1)==0,"scene transition");
 Console.WriteLine($"{layouts.Count} street orders, canopy bindings, football mesh and transition timing passed");
+
+// Discover the open lane from the actual spawned markers, independently of Course.
+var seen=new HashSet<Kind>();
+var orders=new HashSet<string>();
+for(int seed=1;seed<=64;seed++){
+    var sim=new Run(seed);
+    int fps=new[]{12,30,60,120}[(seed-1)%4];
+    void Until(double target){
+        while(sim.Distance<target){
+            Require(sim.Alive,$"route lost {seed} at {sim.Distance}");
+            sim.Advance(1d/fps);
+        }
+    }
+    void Steer(int lane){
+        while(sim.Lane!=lane){
+            sim.Input(lane>sim.Lane?Move.Right:Move.Left);
+            // Allow time for an actual second swipe across two lanes.
+            if(sim.Lane!=lane)sim.Advance(.15);
+        }
+    }
+    for(int block=0;block<18;block++){
+        int origin=block*64;
+        var markers=sim.Items.Where(m=>m.At>=origin&&m.At<origin+64).ToArray();
+        Require(markers.Length==Run.Count,"pooled block count");
+        foreach(var m in markers)seen.Add(m.Kind);
+        var obstacles=markers.Where(m=>Course.LaneHazard(m.Kind)).ToArray();
+        Require(obstacles.Length==6,"two obstacles per row");
+        if(block%3==1){
+            Require(obstacles.Select(m=>m.Kind).Distinct().Count()==6,"traffic bag");
+            orders.Add(string.Join(",",obstacles.Select(m=>m.Kind)));
+        }
+        int Safe(int at)=>Enumerable.Range(-1,3).Single(l=>!obstacles.Any(m=>m.At==origin+at&&m.Lane==l));
+        Steer(Safe(11));Until(origin+21-.4*sim.Speed);sim.Input(Move.Jump);
+        Until(origin+24);Steer(Safe(32));Until(origin+35);
+        Steer(markers.Single(m=>m.Kind==Kind.Coin&&m.At==origin+38).Lane);
+        if(markers.Any(m=>m.At==origin+43&&m.Kind==Kind.Low)){
+            Until(origin+43-.4*sim.Speed);sim.Input(Move.Jump);
+        }
+        Until(origin+47);Steer(Safe(56));Until(origin+59);sim.Input(Move.Slide);
+        Until(origin+64);
+        Require(sim.Hearts==3&&sim.Clears==3*(block+1),$"blocked route seed {seed}, block {block}");
+    }
+}
+Require(orders.Count>200&&seen.Count==Enum.GetValues<Kind>().Length,"pattern variety and coverage");
+Console.WriteLine($"64 seeds, 1152 sections, {orders.Count} traffic permutations, all obstacle types, no damage");
+// Isolate each collision using the real input, fixed substeps and invulnerability logic.
+static Run Probe(Kind kind,double at=3){
+    var r=new Run();
+    foreach(var item in r.Items)item.Done=true;
+    var m=r.Items[0];m.Kind=kind;m.At=at;m.Done=false;m.Lane=0;
+    return r;
+}
+foreach(var kind in seen.Where(k=>Course.LaneHazard(k)||k==Kind.Gap||Course.Overhead(k))){
+    var fail=Probe(kind);fail.Advance(.75);
+    Require(fail.Hearts==2,"missed collision "+kind);
+    var pass=Probe(kind);
+    pass.Input(Course.Overhead(kind)?Move.Slide:kind is Kind.Gap or Kind.Cart or Kind.Barrier or Kind.Pot?Move.Jump:Move.Right);
+    pass.Advance(.75);
+    Require(pass.Hearts==3,"false positive "+kind);
+}
+var rear=Probe(Kind.Paykan);rear.Input(Move.Left);rear.Advance(.4);rear.Input(Move.Right);rear.Advance(.2);
+Require(rear.Hearts==2,"side impact after front bumper");
+var shortJump=Probe(Kind.Gap,5.9);shortJump.Input(Move.Jump);shortJump.Advance(1);
+Require(shortJump.Hearts==2,"landing inside the gap");
+Require(Course.Relative(Kind.Motorcycle,5)>Course.Relative(Kind.Bike,5)&&Course.Relative(Kind.Bike,5)>5,"traffic approach");
+Require(Course.Floor(131)==0&&Course.Floor(138)==2.45f&&Course.Floor(174)==2.45f&&Course.Floor(182)==0,"roof profile");
+Console.WriteLine("Individual collisions, side impact, short jump, traffic speeds and roof heights passed");

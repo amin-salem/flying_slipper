@@ -73,6 +73,7 @@ public sealed partial class ChaseGame {
             root.position=V(0,0,64*relative-distance);
             root.gameObject.SetActive(relative>=0||distance<10);
             if(!root.gameObject.activeSelf)continue;
+            if(index==2)Roof.gameObject.SetActive(number>=0);
             if(block.number!=number){
                 block.number=number;
                 for(int side=0;side<2;side++)for(int h=0;h<8;h++){
@@ -87,13 +88,13 @@ public sealed partial class ChaseGame {
                 house.gameObject.SetActive(ahead>=-12&&ahead<far);
             }
             foreach(var leaf in block.leaves){
-                float z=leaf.position.z;bool near=z>=-10&&z<far;
+                float z=leaf.position.z;bool near=index!=2&&z>=-10&&z<far;
                 leaf.gameObject.SetActive(near);
                 if(near)leaf.localPosition=V(.055f*Mathf.Sin(time*1.7f+leaf.parent.localPosition.z),.018f*Mathf.Cos(time*2),0);
             }
             for(int j=0;j<2;j++){
                 var line=block.lines[j];
-                float z=line.position.z;line.gameObject.SetActive(z>=-8&&z<far&&(preset>0||j==0));
+                float z=line.position.z;line.gameObject.SetActive(index!=2&&z>=-8&&z<far&&(preset>0||j==0));
                 if(line.gameObject.activeSelf)Wind(line,time+number+j);
             }
         }
@@ -104,6 +105,7 @@ public sealed partial class ChaseGame {
     }
     void Atmosphere(float time){
         Shader.SetGlobalFloat("_AlleyTime",time);
+        Shader.SetGlobalFloat("_ChaseFloor",ready?0:run.Ground);
         Shader.SetGlobalFloat("_Sprint",ready?0:Mathf.Clamp01((run.Speed-8)/4.7f)*(1-run.Caught));
         Shader.SetGlobalVector("_AliContact",Contact(ali.Root,.43f,.48f/(1+run.Y*3)));
         Shader.SetGlobalVector("_MumContact",Contact(parents[0].Root,.55f,.39f));

@@ -28,6 +28,7 @@ Shader "Tehran/Street"
             CBUFFER_END
             half _ChaseDetail, _Sprint;
             float _AlleyTime;
+            float _ChaseFloor;
             float4 _AliContact, _MumContact, _DadContact;
             half contactShade(float2 p,float4 foot){
                 float2 d=(p-foot.xy)*float2(1,1.42);
@@ -76,7 +77,7 @@ Shader "Tehran/Street"
                     half3 h=SafeNormalize(GetWorldSpaceNormalizeViewDir(i.world)+sun.direction);
                     rgb+=half3(1,.83,.5)*pow(saturate(dot(h,n)),20)*sun.shadowAttenuation;
                 }
-                if(i.world.y<.03&&n.y>.65){
+                if(abs(i.world.y-_ChaseFloor)<.17&&n.y>.65){
                     half ao=contactShade(i.world.xz,_AliContact)+contactShade(i.world.xz,_DadContact)+contactShade(i.world.xz,_MumContact);
                     rgb*=1-saturate(ao+.17*smoothstep(2.15,3.04,abs(i.world.x)));
                 }

@@ -1,4 +1,4 @@
-# Flying Slipper · Phase 9
+# Flying Slipper · Phase 10
 
 This Unity 6 URP prototype ports the endless chase to native C#. The earlier offline APK remains under Chase/android-test at the repository root. It runs the WebView version.
 
@@ -6,7 +6,7 @@ This Unity 6 URP prototype ports the endless chase to native C#. The earlier off
 
 1. Clone the full feature/flying-slipper-3d branch. Keep Art, assets and Unity3D together.
 2. Open Unity3D in Unity Hub with 6000.0.62f1 and allow package resolution. The manifest selects URP 17.0.4. Use the classic Input Manager or Both for Active Input Handling.
-3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 9. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
+3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 10. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
 4. Choose portrait 9:19.5 in Game view, press Play and select شروع. Use arrows, Space, taps or swipes. P pauses. Change the vibration toggle at the menu or during pause.
 
 The startup script loads the existing GLBs, including the compressed model exports, from this checkout. AliPaint.png is a PNG encoding of the approved WebP turnaround for the native texture loader. The editor stages meshes, sound effects, music, font and skyline as local Resources. The static Persian labels use pre-shaped presentation forms for IMGUI. The original AlleyTrial component is retained separately and is not placed in the generated chase scene.
@@ -19,13 +19,13 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.9.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.10.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 
 ## Phase 9A and 9B
 
-The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 9.
+The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 10.
 
 | Preset | Render scale | MSAA | Main shadow map | Distance |
 |---|---|---|---|---|
@@ -39,7 +39,7 @@ For device acceptance, check the family in the menu and capture close-up, check 
 
 ## Phases 9C, 9D and 9E
 
-Prepare Phase 9 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
+Prepare Phase 10 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
 
 The three pooled 64 m sections rearrange the original eight house fronts per side. The first stretch keeps its approved order. Different arrangements reuse the same brickwork, turquoise doors, window boxes, coolers, cables and skyline. Trees and hanging fabric move on separate pivots. Low quality shortens the drawing distance, shows one laundry line per block and skips the HDR volume. Medium and High add bloom, grading and a soft vignette. The shader adds ground contact shading, sprint edge shading, tile highlights and rippling water.
 
@@ -48,6 +48,12 @@ For visual QA, compare the football contact, animated goldfish, title and button
 ## Motion and balance
 
 The runner uses a 130 ms single-lane transition, steerable jumps with an 800 ms flight, a 120 ms landing input window, a fast downward drop and a 780 ms roll. A bounded two-bone correction shortens foot drift during stance. The camera smooths lateral movement and follows part of the jump height. Speed grows from 7.6 to 12.7 m/s. Each near miss adds 15 points. Vibration uses Android system touch feedback and respects device settings.
+
+## Phase 10 market and rooftops
+
+Follow the coins through the familiar first 64 m. The market introduces parked Paykan and Pride cars, approaching motorcycles and bicycles, vendors, fruit carts and construction barriers. Change lanes around traffic and roll under laundry and carpets. Every third section takes all three lanes up a ramp. Jump before the first roof edge at 148 m and clear the two-metre gap. A missed crossing costs a hit and the run can continue on the far side if Ali has hearts left.
+
+Use `new Run(seed)` to reproduce a layout. The route checks steer through 18 sections per seed across 64 seeds and test failures separately. For a device playtest, check moving wheel alignment, visibility of the far roof edge and camera motion on both slopes. [Market prop preview](Phase10-Market.jpg) shows the generated geometry rendered separately in Blender with studio lighting.
 
 ## Checks and limitations
 

@@ -16,6 +16,7 @@ static class Labels {
     public const string Close="!ﮏﯾﺩﺰﻧ ﻪﭼ"; // چه نزدیک!
     public const string Slide="ﺭﻮﺨﺑ ﺮﺳ"; // سر بخور
     public const string Low="ﻥﻮﻤﺑ ﻦﯿﻣﺯ ﯼﻭﺭ"; // روی زمین بمون
+    public const string Roof="ﺮﭙﺑ ﻡﺎﺑ ﯼﻭﺭ"; // روی بام بپر
     public const string Jump="ﺮﭙﺑ"; // بپر
     public const string Ready="ﺵﺎﺑ ﻩﺩﺎﻣﺁ"; // آماده باش
 }

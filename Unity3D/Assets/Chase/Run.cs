@@ -2,7 +2,7 @@ using System;
 
 namespace Tehran {
 public enum Move { Left, Right, Jump, Slide }
-public enum Kind { Coin, Pot, Low, High, Rug }
+public enum Kind { Coin, Pot, Low, High, Rug, Laundry, Gap, Paykan, Pride, Motorcycle, Bike, Cart, Vendor, Barrier }
 public enum Cue { Jump, Slide, Land, Coin, Hit, Close, Clear, Windup, Lost }
 public sealed class Marker {
     public Kind Kind;
@@ -30,29 +30,41 @@ public sealed class Run {
     public bool Alive => Hearts>0;
     float startX, turn=1, buffer, immune, fall;
     int block;
-    static readonly int[] sides={1,-1,-1,1,-1,1,1,-1};
-    public Run(){
+    public readonly int Seed;
+    public float Ground=>Course.Floor(Distance);
+    public float Slip {get; private set;}
+    public Run(int seed=0){
+        Seed=seed;
         for(int i=0;i<Items.Length;i++) Items[i]=new Marker();
         for(int i=0;i<3;i++) Fill(i);
     }
     void Fill(int i){
-        int n=(i%3)*Count,s=sides[i%8],gate=i%3==2?0:s;
+        var route=new Course(Seed,i);
+        int n=(i%3)*Count;
         double origin=i*Span;
         void Add(Kind k,double z,int lane=0,int parent=0,float lift=0){
             var m=Items[n++];m.At=origin+z;m.Kind=k;m.Lane=lane;
             m.Parent=parent;m.Lift=lift;m.Done=m.Warned=false;
         }
-        Add(Kind.Pot,11);Add(Kind.Pot,11,-s);Add(Kind.Pot,32,s);
-        Add(Kind.Pot,32);Add(Kind.Pot,56,-s);Add(Kind.Pot,56,s);
-        Add(Kind.Low,21,0,i%2);Add(i%3==1?Kind.Low:Kind.High,43,0,1-i%2);
-        Add(Kind.Rug,62);
+        int slot=0;
+        void Pair(int at,int open){
+            for(int lane=-1;lane<=1;lane++){
+                if(lane==open)continue;
+                Add(i==0?Kind.Pot:route.Hazard(slot),at,lane);
+                slot++;
+            }
+        }
+        Pair(11,route.Entry);Pair(32,route.Middle);Pair(56,0);
+        Add(route.Roof?Kind.Gap:Kind.Low,21,0,i%2);
+        Add(route.JumpAgain?Kind.Low:Kind.High,43,0,1-i%2);
+        Add(route.Laundry?Kind.Laundry:Kind.Rug,62);
         void Row(int at,int lane,int apex=0){
             for(int j=0;j<6;j++){
                 double z=at+1.48*j, u=(z-apex)/3.35;
                 Add(Kind.Coin,z,lane,0,apex==0?0:(float)Math.Max(0,1.34*(1-u*u)));
             }
         }
-        Row(4,s);Row(16,s,21);Row(28,-s);Row(38,gate,i%3==1?43:0);Row(50,0);
+        Row(4,route.Entry);Row(16,route.Entry,21);Row(28,route.Middle);Row(38,route.Exit,route.JumpAgain?43:0);Row(50,0);
     }
     public void Pause(bool pause){Paused=pause;buffer=0;}
     void Takeoff(){JumpTime=.001f;fall=Slide=buffer=0;Signal?.Invoke(Cue.Jump);}
@@ -85,6 +97,7 @@ public sealed class Run {
             return;
         }
         Time+=dt;Distance+=Speed*dt;
+        Slip=Math.Max(0,Slip-dt);
         Clean+=dt;
         float k=Math.Clamp((Clean-2.25f)/2.55f,0f,1f);
         Pursuit=Math.Min(1-k*k*(3-2*k),Pursuit+dt*1.7f);
@@ -118,26 +131,42 @@ public sealed class Run {
                 }
                 continue;
             }
-            if(!m.Warned&&m.Kind!=Kind.Pot&&dz<Speed*1.35){
+            bool obstacle=Course.LaneHazard(m.Kind);
+            if(!m.Warned&&!obstacle&&dz<Speed*1.35){
                 m.Warned=true;Signal?.Invoke(Cue.Windup);
             }
-            if(dz>0)continue;
-            m.Done=true;
             bool hit=false,near=false;
-            switch(m.Kind){
-                case Kind.Pot: hit=dx<.45f&&Y<.82f;near=!hit&&dx<.67f&&Y<1;break;
-                case Kind.Low: hit=Y<.49f;near=!hit&&Y<.78f;break;
-                case Kind.High: hit=Y>.38f;near=!hit&&Y>.14f;break;
-                case Kind.Rug: hit=Slide<.045f||Y>.18f;near=!hit&&Slide<.16f;break;
+            if(obstacle){
+                float at=Course.Relative(m.Kind,(float)dz),depth=Course.Depth(m.Kind);
+                if(at>depth)continue;
+                hit=Course.Impact(m.Kind,dx,Y);
+                if(!hit&&at>-depth)continue;
+                near=!hit&&dx<.79f&&Y<1;
+            }else if(m.Kind==Kind.Gap){
+                // Validate the entire two-metre opening, including early landings.
+                if(dz>1)continue;
+                hit=Y<.08f;
+                if(!hit&&dz> -1)continue;
+                if(hit)Slip=.36f;
+                near=!hit&&Y<.48f;
+            }else{
+                if(dz>0)continue;
+                switch(m.Kind){
+                    case Kind.Low: hit=Y<.49f;near=!hit&&Y<.78f;break;
+                    case Kind.High: hit=Y>.38f;near=!hit&&Y>.14f;break;
+                    case Kind.Rug: case Kind.Laundry:
+                        hit=Slide<.045f||Y>.18f;near=!hit&&Slide<.16f;break;
+                }
             }
+            m.Done=true;
             if(hit){
                 if(immune>0)continue;
                 Hearts--;Clean=0;immune=.88f;Flash=.32f;Signal?.Invoke(Cue.Hit);
                 if(!Alive){buffer=0;return;}
             }else{
-                if(m.Kind!=Kind.Pot)Clears++;
+                if(!obstacle)Clears++;
                 if(near){Near++;Signal?.Invoke(Cue.Close);}
-                else if(m.Kind!=Kind.Pot)Signal?.Invoke(Cue.Clear);
+                else if(!obstacle)Signal?.Invoke(Cue.Clear);
             }
         }
     }

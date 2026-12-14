@@ -1,0 +1,59 @@
+using System;
+
+namespace Tehran {
+// Pure course rules shared by simulation, rendering and route checks.
+public readonly struct Course {
+    public readonly int Entry, Middle, Exit;
+    public readonly bool JumpAgain, Laundry, Roof;
+    readonly uint bits;
+    public static bool Elevated(int section)=>section>=0&&section%3==2;
+    public Course(int seed,int section){
+        uint h=unchecked((uint)seed+0x9e3779b9u*(uint)(section+1));
+        unchecked{
+            h=(h^(h>>16))*0x7feb352du;
+            h=(h^(h>>15))*0x846ca68bu;
+            bits=h^(h>>16);
+        }
+        Roof=Elevated(section);
+        Entry=section==0||(bits&1)==0?1:-1;
+        Middle=section!=0&&(bits&2)!=0?0:-Entry;
+        Exit=section==0?1:(int)((bits>>2)%3)-1;
+        JumpAgain=section>0&&(bits&16)!=0;
+        Laundry=section>0&&(bits&32)!=0;
+    }
+    public Kind Hazard(int slot){
+        if(Roof)return slot==(int)((bits>>10)%6)||((bits>>(6+slot))&1)==0?Kind.Barrier:Kind.Pot;
+        // Sample without replacement from a packed six-entry bag. No runtime allocations.
+        uint bag=0x543210,rank=(bits>>8)%720;
+        for(int left=6;left>0;left--){
+            int index=(int)(rank%(uint)left);
+            if(6-left==slot)return (Kind)((int)Kind.Paykan+((bag>>(index*4))&15));
+            uint mask=(1u<<(index*4))-1;
+            bag=(bag&mask)|((bag>>4)&~mask);
+            rank/=(uint)left;
+        }
+        throw new ArgumentOutOfRangeException(nameof(slot));
+    }
+    public static float Floor(double distance){
+        if(!Elevated((int)Math.Floor(distance/Run.Span)))return 0;
+        float z=(float)(distance%Run.Span);
+        return 2.45f*Math.Clamp(Math.Min((z-3)/7,(54-z)/8),0,1);
+    }
+    public static bool LaneHazard(Kind k)=>k==Kind.Pot||(k>=Kind.Paykan&&k<=Kind.Barrier);
+    public static bool Overhead(Kind k)=>k==Kind.Rug||k==Kind.Laundry;
+    public static float Depth(Kind k)=>k switch{
+        Kind.Paykan=>1.51f,Kind.Pride=>1.34f,Kind.Cart=>.78f,
+        Kind.Bike or Kind.Motorcycle=>.83f,Kind.Vendor=>.35f,
+        Kind.Barrier=>.19f,Kind.Pot=>.10f,_=>0
+    };
+    public static float Relative(Kind k,float dz){
+        float approach=k==Kind.Motorcycle?.42f:k==Kind.Bike?.24f:0;
+        return dz+Math.Clamp(dz,-8,12)*approach;
+    }
+    public static bool Impact(Kind k,float dx,float height){
+        float width=k switch{Kind.Pot=>.45f,Kind.Vendor or Kind.Bike=>.51f,Kind.Motorcycle=>.56f,_=>.66f};
+        float clearance=k switch{Kind.Pot=>.82f,Kind.Barrier=>.93f,Kind.Cart=>1.23f,_=>2f};
+        return dx<width&&height<clearance;
+    }
+}
+}

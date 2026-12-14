@@ -115,13 +115,11 @@ public sealed partial class ChaseGame : MonoBehaviour {
             }
             for(int s=-1;s<=1;s+=2)Box(rug,gold,V(x,1.71f+s*.58f,-.04f),V(1.42f,.055f,.02f));
         }
+        BuildMarket(rug);
         run=new Run();
-        for(int j=0;j<items.Length;j++){
-            Kind k=run.Items[j].Kind;
-            Transform template=k==Kind.Coin?coin:k==Kind.Pot?pot:k==Kind.Rug?rug:null;
-            if(template)items[j]=Instantiate(template,transform);
-        }
-        foreach(var t in new[]{pot,coin,rug})t.gameObject.SetActive(false);
+        for(int j=0;j<items.Length;j++)
+            if(run.Items[j].Kind==Kind.Coin)items[j]=Instantiate(coin,transform);
+        coin.gameObject.SetActive(false);
         for(int i=0;i<stars.Length;i++)stars[i]=Box(transform,gold,Vector3.zero,Vector3.one*.06f);
         sounds=gameObject.AddComponent<AudioSource>();music=gameObject.AddComponent<AudioSource>();
         music.clip=Resources.Load<AudioClip>("Staged/music");music.loop=true;music.volume=.21f;
@@ -131,7 +129,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     }
     void Feedback(Cue cue){
         if(clips[cue])sounds.PlayOneShot(clips[cue],cue==Cue.Coin?.4f:.74f);
-        if(cue==Cue.Coin){sparkle=run.Time;burst=V(run.X,.85f+run.Y,.24f);}
+        if(cue==Cue.Coin){sparkle=run.Time;burst=V(run.X,run.Ground+.85f+run.Y,.24f);}
         if(cue==Cue.Close)close=run.Time;
         if(cue==Cue.Lost){
             best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();music.Stop();
@@ -154,7 +152,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void StartRun(){
         yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
-            run=new Run();run.Signal+=Feedback;ready=false;
+            run=new Run(Random.Range(1,int.MaxValue));run.Signal+=Feedback;ready=false;
             sparkle=close=-1;music.Play();
         }else{run.Pause(false);music.UnPause();}
         tracking=false;
@@ -226,7 +224,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float stop=Ease(run.Caught,.1f,.82f), stride=1-stop;
         float x=Mathf.Lerp(run.Follow*.74f+s*(.91f+.045f*step),run.X*.55f+s*.79f,stop);
         float gap=Mathf.Lerp(1.65f+5.25f*(1-run.Pursuit)+i*.22f,-.38f,stop);
-        actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,stride*(.066f*step*step+.21f*run.Hop),-gap);
+        actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,Course.Floor(run.Distance-gap)+stride*(.066f*step*step+.21f*run.Hop),-gap);
         float yaw=Mathf.Lerp(180+11*(run.X-x),(s>0?0:360)+s*39,stop);
         actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,yaw,2*step);
         float wind=run.Alive?Mathf.Clamp01((1.38f-eta)/.76f)*Mathf.Clamp01((eta+.27f)/.6f):0;
@@ -255,7 +253,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(!run.Alive||ready||eta>.62f||eta<-.18f)return;
         float u=1-eta/.62f;
         shot.gameObject.SetActive(true);
-        shot.position=Vector3.LerpUnclamped(prop.position,V(run.X,next.Kind==Kind.High?2.03f:.31f,0),u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*.43f);
+        shot.position=Vector3.LerpUnclamped(prop.position,V(run.X,run.Ground+(next.Kind==Kind.High?2.03f:.31f),0),u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*.43f);
         shot.rotation=prop.rotation*Quaternion.Euler(-360*u,0,360*u);
         shot.localScale=prop.lossyScale*(1+u*.85f);
     }
@@ -300,7 +298,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float spin=360*Ease(roll,.09f,.91f),trip=run.Stumble*(1-caught);
         float land=Mathf.Sin(Mathf.PI*run.Landing/.14f);
         ali.Sample(ready?.122f:Mathf.Repeat(run.Stride+.122f,2f/3));
-        ali.Root.position=V(run.X*(1-.45f*caught),run.Y,0);
+        float dip=run.Alive?.33f*Mathf.Sin(Mathf.PI*run.Slip/.36f):0;
+        ali.Root.position=V(run.X*(1-.45f*caught),run.Y+run.Ground-dip,0);
         ali.Root.rotation=Quaternion.Euler(-spin,ready?-7:(180+6*run.Lean)*(1-caught),10*run.Lean*(1-caught));
         var hip=ali["Root"];
         var local=hip.localPosition;
@@ -345,23 +344,31 @@ public sealed partial class ChaseGame : MonoBehaviour {
         view.fieldOfView=ready?48:57+6*Mathf.Clamp01((run.Speed-7.6f)/5.1f)+Mathf.Abs(run.Lean)*1.25f-trip*2-caught*6;
         float bump=run.Flash*Mathf.Sin(run.Time*90)*.07f;
         float chase=Mathf.SmoothStep(0,1,run.Pursuit/.7f);
-        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught)+bump,2.55f+1.55f*chase+run.CameraY*.18f-.082f*land-2.21f*caught-.08f*trip,-4.66f-1.95f*chase+.89f*caught);
+        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught)+bump,run.Ground+2.55f+1.55f*chase+run.CameraY*.18f-.082f*land-2.21f*caught-.08f*trip,-4.66f-1.95f*chase+.89f*caught);
         view.transform.rotation=Quaternion.Euler(ready?3:8.1f+7.05f*chase+run.CameraY*1.5f-7.45f*caught,0,run.Lean*.6f);
         warning=null;
+        float soonest=1.32f;
         for(int i=0;i<items.Length;i++){
             Marker m=run.Items[i];float dz=(float)(m.At-run.Distance),eta=dz/run.Speed;
-            if(!m.Done&&m.Kind!=Kind.Coin&&m.Kind!=Kind.Pot&&eta<1.32f)
-                warning=m.Kind==Kind.Rug?Labels.Slide:m.Kind==Kind.High?Labels.Low:eta>.67f?Labels.Ready:Labels.Jump;
-            Transform t=items[i];if(!t)continue;
-            t.gameObject.SetActive(run.Alive&&!ready&&!m.Done&&dz<36);
-            if(!t.gameObject.activeSelf)continue;
-            bool goldItem=m.Kind==Kind.Coin;
-            t.position=V(m.Lane*Run.Width,goldItem?.79f+m.Lift+.05f*Mathf.Sin(run.Time*5+i):0,dz);
-            if(goldItem){
+            if(m.Kind==Kind.Coin){
+                var t=items[i];
+                t.gameObject.SetActive(run.Alive&&!ready&&!m.Done&&dz<36);
+                if(!t.gameObject.activeSelf)continue;
+                t.position=V(m.Lane*Run.Width,Course.Floor(m.At)+.79f+m.Lift+.05f*Mathf.Sin(run.Time*5+i),dz);
                 t.localScale=Vector3.one*.66f;
                 t.rotation=Quaternion.Euler(0,36*Mathf.Sin(5*run.Time+i*.58f),0);
+                continue;
+            }
+            if(ready||!run.Alive)continue;
+            bool lane=Course.LaneHazard(m.Kind);
+            if(lane||(!m.Done&&Course.Overhead(m.Kind)))ShowHazard(m,dz);
+            if(!m.Done&&!lane&&eta<soonest){
+                soonest=eta;
+                warning=Course.Overhead(m.Kind)?Labels.Slide:m.Kind==Kind.High?Labels.Low:
+                    m.Kind==Kind.Gap?Labels.Roof:eta>.67f?Labels.Ready:Labels.Jump;
             }
         }
+        RecycleHazards();
         Family(0);Family(1);
         if(ready)MenuPose(animTime);
         Atmosphere(animTime);
