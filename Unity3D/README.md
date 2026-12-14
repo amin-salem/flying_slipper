@@ -1,6 +1,17 @@
-# Flying Slipper · Phase 13
+# Flying Slipper · Phase 14
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## Phase 14 playtest
+
+- **14A** Run straight, then inspect the first roof ramps at 131–138 m and 174–182 m. The ankle targets use separate heel and toe offsets, and the knees solve toward a forward pole without scaling the bones.
+- **14B** Watch the lead wrist, shoulder follow-through and staggered finger extension. The balloon hand stays closed on its line.
+- **14C** Try an ordinary jump, a downward swipe in midair, a feet-first slide under the first clothesline, and a jump out of a slide. Ali chooses the lead leg at takeoff and compresses on landing.
+- **14D** Reverse lane direction quickly. Pelvis, shoulders and head respond at different rates.
+- **14E** Ali checks behind him near the start and after near misses. A hit interrupts the glance and blends impact into a recovery stride.
+- **14F** Mum and Dad retain separate chase speeds, fatigue and gestures. Compare their footwork, torso bank and hand follow-through on throws. The slipper and remote keep the original hand attachments.
+
+Motion is presentation-only. Existing scoring, timings, pursuit rules and hit detection are unchanged. The checks sample gait targets at five speeds and replay inputs at four frame rates. The Unity Android build additionally poses each rig 120 times and reports the maximum difference between requested and solved ankle reach. Check sole clearance and animation blending visually on a device.
 
 ## Phase 13 playtest
 
@@ -17,7 +28,7 @@ The build validates the three skinned characters and original texture. On a devi
 
 1. Clone the full feature/flying-slipper-3d branch. Keep Art, assets and Unity3D together.
 2. Open Unity3D in Unity Hub with 6000.0.62f1 and allow package resolution. The manifest selects URP 17.0.4. Use the classic Input Manager or Both for Active Input Handling.
-3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 13. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
+3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 14. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
 4. Choose portrait 9:19.5 in Game view, press Play and select شروع. Use arrows, Space, taps or swipes. P pauses. Change the vibration toggle at the menu or during pause.
 
 The startup script loads the existing GLBs, including the compressed model exports, from this checkout. The editor stages the original Art/Ali/AliPaint.png as AliAtlas.bytes. The native loader decodes the original 1774 × 887 PNG directly and binds it to the character material. The Android build checks both material binding and packed asset inclusion. The editor stages meshes, sound effects, music, font and skyline as local Resources. The static Persian labels use pre-shaped presentation forms for IMGUI. The original AlleyTrial component is retained separately and is not placed in the generated chase scene.
@@ -30,13 +41,13 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.13.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.14.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 
 ## Phase 9A and 9B
 
-The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 13.
+The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 14.
 
 | Preset | Render scale | MSAA | Main shadow map | Distance |
 |---|---|---|---|---|
@@ -50,7 +61,7 @@ For device acceptance, check the family in the menu and capture close-up, check 
 
 ## Phases 9C, 9D and 9E
 
-Prepare Phase 13 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
+Prepare Phase 14 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
 
 The three pooled 64 m sections rearrange the original eight house fronts per side. The first stretch keeps its approved order. Different arrangements reuse the same brickwork, turquoise doors, window boxes, coolers, cables and skyline. Trees and hanging fabric move on separate pivots. Low quality shortens the drawing distance, shows one laundry line per block and skips the HDR volume. Medium and High add bloom, grading and a soft vignette. The shader adds ground contact shading, sprint edge shading, tile highlights and rippling water.
 
@@ -58,11 +69,11 @@ For visual QA, compare the football contact, animated goldfish, title and button
 
 ## Motion and balance
 
-The runner uses a 130 ms single-lane transition, steerable jumps with an 800 ms flight, a 120 ms landing input window, a fast downward drop and a 780 ms roll. A bounded two-bone correction shortens foot drift during stance. The camera smooths lateral movement and follows part of the jump height. Speed grows from 7.6 to 12.7 m/s. Each near miss adds 15 points. Vibration uses Android system touch feedback and respects device settings.
+The runner uses a 130 ms single-lane transition, steerable jumps with an 800 ms flight, a 120 ms landing input window, a fast downward drop and a 780 ms feet-first slide. A two-bone solver follows each foot through heel contact, push-off and recovery. The camera smooths lateral movement and follows part of the jump height. Speed grows from 7.6 to 12.7 m/s. Each near miss adds 15 points. Vibration uses Android system touch feedback and respects device settings.
 
 ## Phase 10 market and rooftops
 
-Follow the coins through the familiar first 64 m. The market introduces parked Paykan and Pride cars, approaching motorcycles and bicycles, vendors, fruit carts and construction barriers. Change lanes around traffic and roll under laundry and carpets. Every third section takes all three lanes up a ramp. Jump before the first roof edge at 148 m and clear the two-metre gap. A missed crossing costs a hit and the run can continue on the far side if Ali has hearts left.
+Follow the coins through the familiar first 64 m. The market introduces parked Paykan and Pride cars, approaching motorcycles and bicycles, vendors, fruit carts and construction barriers. Change lanes around traffic and slide under laundry and carpets. Every third section takes all three lanes up a ramp. Jump before the first roof edge at 148 m and clear the two-metre gap. A missed crossing costs a hit and the run can continue on the far side if Ali has hearts left.
 
 Use `new Run(seed)` to reproduce a layout. The route checks steer through 18 sections per seed across 64 seeds and test failures separately. For a device playtest, check moving wheel alignment, visibility of the far roof edge and camera motion on both slopes. [Market prop preview](Phase10-Market.jpg) shows the generated geometry rendered separately in Blender with studio lighting.
 
@@ -88,7 +99,7 @@ Mum follows lane changes quickly and sprints with the slipper. Dad carries the r
 
 An unprotected close call briefly slows simulation to 45% over a 380 ms effect with a three-second cooldown. Pause freezes this clock. On capture, look for the misplaced slipper, Dad freezing Ali with the remote or the family's dinner celebration.
 
-The eight Iranian Persian reactions in `assets/sfx/family` are offline neural speech. Piper fa_IR-amir-medium and fa_IR-ganji-medium were used with custom phonemes, prosody, Praat pitch and formant changes and loudness normalization. The voices remain synthetic. Source model cards are at https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR. Replace the mono Ogg files with voiced takes under the same names and rerun Flying Slipper → Prepare Phase 13. Check the mix with music, captions, arm poses, slipper placement and chase camera on Android. The رکورد screen and upgrade progress remain available.
+The eight Iranian Persian reactions in `assets/sfx/family` are offline neural speech. Piper fa_IR-amir-medium and fa_IR-ganji-medium were used with custom phonemes, prosody, Praat pitch and formant changes and loudness normalization. The voices remain synthetic. Source model cards are at https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR. Replace the mono Ogg files with voiced takes under the same names and rerun Flying Slipper → Prepare Phase 14. Check the mix with music, captions, arm poses, slipper placement and chase camera on Android. The رکورد screen and upgrade progress remain available.
 
 ## Checks and limitations
 

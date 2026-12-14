@@ -12,6 +12,7 @@
     <Compile Include="../Assets/Chase/MobileProfile.cs" />
     <Compile Include="../Assets/Chase/CharacterMotion.cs" />
     <Compile Include="../Assets/Chase/Cinematics.cs" />
+    <Compile Include="../Assets/Chase/Motion.cs" />
     <Compile Include="../Assets/Chase/Glb.cs" />
     <Reference Include="Newtonsoft.Json" HintPath="$(MSBuildSDKsPath)/../Newtonsoft.Json.dll"/>
   </ItemGroup>

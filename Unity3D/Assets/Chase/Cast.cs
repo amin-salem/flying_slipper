@@ -11,8 +11,8 @@ public sealed class Cast {
     readonly int actor;
     SkinnedMeshRenderer portrait;
     Material facePaint;
-    readonly List<(Transform bone,Quaternion rest,float weight)> fingers=new List<(Transform,Quaternion,float)>();
-    public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0){
+    readonly List<(Transform bone,Quaternion rest,float weight,int side,int digit)> fingers=new List<(Transform,Quaternion,float,int,int)>();
+    public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0,bool tethered=false){
         if(!portrait)return;
         float blink=CharacterMotion.Blink(time,actor);
         facePaint.SetFloat("_Lid",Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,.95f,blink)));
@@ -24,8 +24,14 @@ public sealed class Cast {
         portrait.SetBlendShapeWeight(5,100*(.5f+.48f*Mathf.Sin(motion-.75f)));
         portrait.SetBlendShapeWeight(6,100*tension*(1-blink));
         portrait.SetBlendShapeWeight(3,50+48*Mathf.Sin(motion*2+actor));
-        foreach(var f in fingers)
-            f.bone.localRotation=Quaternion.Slerp(f.bone.localRotation,f.rest,release*f.weight);
+        foreach(var f in fingers){
+            // The keyed fist is the closed limit. Stagger extension along the knuckles.
+            float lag=f.digit*.17f;
+            float wave=.5f+.5f*f.side*Mathf.Cos(motion-lag);
+            float extension=release*(1-.055f*f.digit)+.135f*wave*(1-tension);
+            if(tethered&&f.side==1)extension=.045f;
+            f.bone.localRotation=Quaternion.Slerp(f.bone.localRotation,f.rest,Mathf.Clamp01(extension*f.weight));
+        }
     }
     void Sculpt(Mesh mesh){
         var points=mesh.vertices;var normal=mesh.normals;var uv=mesh.uv;
@@ -129,7 +135,8 @@ public sealed class Cast {
             string label=nodes[i].name;
             if(actor==0&&(label.StartsWith("Digit")||label.StartsWith("Tip")||label.StartsWith("Thumb"))){
                 float weight=label.StartsWith("Tip")?.67f:label.StartsWith("Thumb")?.32f:.56f;
-                fingers.Add((nodes[i],nodes[i].localRotation,weight));
+                int digit=label.StartsWith("Thumb")?0:label[label.IndexOf('.')-1]-'0';
+                fingers.Add((nodes[i],nodes[i].localRotation,weight,label.EndsWith("-1")?-1:1,digit));
             }
             if(n["children"]!=null)foreach(var j in n["children"])nodes[(int)j].SetParent(nodes[i],false);
         }

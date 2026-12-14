@@ -34,7 +34,9 @@ public sealed partial class Run {
     public readonly int Seed;
     public float Ground=>Course.Floor(Distance);
     public float Slip {get; private set;}
+    public readonly Motion Body=new Motion();
     public Run(int seed=0,int[] progress=null,bool powers=true){
+        Signal+=cue=>Body.CueAt(cue,this);
         PowersEnabled=powers;
         if(progress!=null)for(int j=0;j<Math.Min(PowerCount,progress.Length);j++)collected[j]=Math.Clamp(progress[j],0,8);
         Seed=seed;InitFamily();
@@ -95,6 +97,7 @@ public sealed partial class Run {
             float scale=ClockRate;
             slow=Math.Max(0,slow-(float)dt);focusCooldown=Math.Max(0,focusCooldown-(float)dt);
             Step((float)dt*scale);
+            Body.Tick(this,(float)dt*scale);
             if(twice)bonus+=BaseScore-before;
         }
     }

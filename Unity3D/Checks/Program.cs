@@ -362,3 +362,56 @@ for(int i=0;i<256;i++){
     Require(field>=47&&field<=69,"lens bounds");
 }
 Console.WriteLine("Phase 13 facial, wardrobe, frontage, camera, speech and gesture tests passed");
+
+// Phase 14. Verify shoe trajectories and state transitions independently of Unity.
+foreach(float testSpeed in new[]{5.6f,7.6f,10f,12.7f,15.24f})for(int actor=0;actor<3;actor++){
+    float rate=actor==0?Motion.Frequency(testSpeed):actor==1?1.76f+testSpeed*.044f:1.47f+testSpeed*.044f;
+    var last=Motion.Step(0,testSpeed,rate,actor);
+    int contacts=0;
+    for(int sample=1;sample<=1200;sample++){
+        var current=Motion.Step(sample%1200/1200f,testSpeed,rate,actor);
+        Require(Math.Abs(current.Reach-last.Reach)<.012&&Math.Abs(current.Pitch-last.Pitch)<1.5&&
+            Math.Abs(current.Lift-last.Lift)<.004&&current.Lift>=0,"discontinuous stride");
+        if(last.Contact*current.Contact>0){
+            float slip=current.Reach-last.Reach+testSpeed/(rate*1200);
+            Require(Math.Abs(slip)<.00001&&current.Lift==0,"stance velocity mismatch");
+            contacts++;
+        }
+        last=current;
+    }
+    Require(contacts>45,"stance missing");
+}
+for(int i=0;i<500;i++){
+    float diff=Math.Abs(Motion.Phase(.02f*i,-1)-Motion.Phase(.02f*i,1));
+    Require(Math.Abs(diff-.5)<.00001,"alternating feet");
+}
+foreach(int fps in new[]{12,30,60,120}){
+    var r=EmptyStreet(14);
+    void AdvanceFor(double span){
+        while(span>1e-8){double dt=Math.Min(1.0/fps,span);r.Advance(dt);span-=dt;}
+    }
+    r.Input(Move.Right);AdvanceFor(.1);
+    Require(r.Body.Bank>.3&&r.Body.Trail<r.Body.Bank,"lane transfer");
+    r.Input(Move.Left);AdvanceFor(.14);
+    Require(r.Body.Bank<0,"reverse lean");
+    r.Input(Move.Jump);AdvanceFor(.43);
+    Require(r.Y>1.4&&Math.Abs(r.Body.Lead)==1,"jump drive");
+    AdvanceFor(.45);
+    Require(r.Body.Touchdown>.75,"landing compression");
+    AdvanceFor(.44);
+    Require(r.Body.Look>.4,"parent glance");
+    r.Input(Move.Slide);AdvanceFor(.24);
+    Require(r.Body.Low>.95&&r.Body.Look<.01,"low clearance");
+    float pose=r.Body.Low;r.Pause(true);AdvanceFor(.6);
+    Require(r.Body.Low==pose,"paused slide");
+    r.Pause(false);r.Input(Move.Jump);AdvanceFor(.16);
+    Require(r.Body.Low<.02&&r.Y>.5,"slide interruption");
+    r.Input(Move.Slide);AdvanceFor(.24);
+    Require(r.Body.Low>.95&&r.Y==0,"air drop");
+    AdvanceFor(.65);
+    Put(r,0,Kind.Low,r.Distance+.24);
+    AdvanceFor(.16);Require(r.Body.Impact>.6,"impact");
+    AdvanceFor(.27);Require(r.Body.Recover>.6&&r.Body.Impact==0,"recovery");
+    AdvanceFor(.42);Require(r.Body.Recover==0,"regained stride");
+}
+Console.WriteLine("Phase 14 passed 18,000 stride samples, three rigs, five speeds and transitions at 12/30/60/120 Hz");

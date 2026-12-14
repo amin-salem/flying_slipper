@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 13")]
+    [MenuItem("Flying Slipper/Prepare Phase 14")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -77,8 +77,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.13.0";
-        PlayerSettings.Android.bundleVersionCode=1300;
+        PlayerSettings.bundleVersion="0.14.0";
+        PlayerSettings.Android.bundleVersionCode=1400;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -118,6 +118,33 @@ public static class ChaseSetup {
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(Scene,true)};
         AssetDatabase.SaveAssets();
     }
+    static void CheckStride(Cast actor,int id){
+        var left=new Grounding(actor,id,-1);
+        var right=new Grounding(actor,id,1);
+        var root=actor.Root;
+        root.rotation=Quaternion.Euler(0,180,0);
+        float worst=0;
+        for(int frame=0;frame<120;frame++){
+            float phase=(frame%40)/40f;
+            double distance=frame<40?5:frame<80?134:178;
+            root.position=new Vector3(0,Course.Floor(distance)-(id>0?.095f:0),0);
+            actor.Sample(id==0?phase*(2f/3):.12f);
+            for(int side=-1;side<=1;side+=2){
+                var hip=actor["Leg"+side];var knee=actor[(id==0?"Calf":"Shin")+side];var ankle=actor["Foot"+side];
+                float a=Vector3.Distance(hip.position,knee.position),b=Vector3.Distance(knee.position,ankle.position);
+                float rate=id==0?Tehran.Motion.Frequency(8):id==1?2.1f:1.82f;
+                float u=Mathf.Repeat(phase+(side<0?.5f:0),1);
+                (side<0?left:right).Track(distance,u,8,rate,1,0);
+                if(!(Mathf.Abs(a-Vector3.Distance(hip.position,knee.position))<.0001f&&
+                    Mathf.Abs(b-Vector3.Distance(knee.position,ankle.position))<.0001f&&
+                    ankle.position.y>root.position.y-.02f))
+                    throw new IOException("Invalid stride on "+root.name);
+                var contact=Tehran.Motion.Step(u,8,rate,id);
+                if(contact.Contact>0)worst=Mathf.Max(worst,Mathf.Abs(ankle.position.z-contact.Reach));
+            }
+        }
+        Debug.Log($"Phase 14 stride rig {id}, 120 poses, max stance reach residual {worst:F4} m");
+    }
     [MenuItem("Flying Slipper/Build Android playtest")]
     public static void Android(){
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
@@ -144,12 +171,13 @@ public static class ChaseSetup {
                     if(valid)break;
                 }
                 if(!valid)throw new IOException(name+" character binding failed");
-                Debug.Log("Phase 13 rig and texture validated for "+name);
+                CheckStride(actor,name=="Ali"?0:name=="Mum"?1:2);
+                Debug.Log("Phase 14 rig and texture validated for "+name);
             }
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.13.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.14.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

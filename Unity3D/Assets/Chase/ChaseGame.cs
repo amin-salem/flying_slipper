@@ -6,6 +6,7 @@ namespace Tehran {
 public sealed partial class ChaseGame : MonoBehaviour {
     Run run;
     Cast ali;
+    readonly Grounding[,] feet=new Grounding[3,2];
     readonly Quaternion[] flatFeet=new Quaternion[2];
     Transform sky, pot, coin;
     readonly Transform[] road = new Transform[3], items = new Transform[Run.Count*3];
@@ -57,7 +58,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void ApplyProfile(int index){
         var profile=MobileProfile.All[index];
         var pipeline=Resources.Load<RenderPipelineAsset>("Staged/"+profile.Name);
-        if(!pipeline)throw new System.InvalidOperationException("Run Prepare Phase 13 to generate "+profile.Name);
+        if(!pipeline)throw new System.InvalidOperationException("Run Prepare Phase 14 to generate "+profile.Name);
         preset=index;
         if(grading)grading.SetActive(index>0);
         view.allowHDR=index>0;
@@ -106,6 +107,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         ali=new Cast("Ali",transform);
         for(int i=0;i<2;i++)flatFeet[i]=Quaternion.Inverse(ali.Root.rotation)*ali[i==0?"Foot-1":"Foot1"].rotation;
         parents[0]=new Cast("Mum",transform);parents[1]=new Cast("Dad",transform);
+        for(int actor=0;actor<3;actor++)for(int foot=0;foot<2;foot++)
+            feet[actor,foot]=new Grounding(actor==0?ali:parents[actor-1],actor,foot*2-1);
         props[0]=new Cast("Slipper",transform).Root;
         props[1]=new GameObject("Remote").transform;
         Box(props[1],ink,Vector3.zero,V(.105f,.29f,.05f));
@@ -246,9 +249,13 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float stop=Ease(run.Caught,.1f,.82f), stride=1-stop;
         float x=Mathf.Lerp(parent.Track*.74f+s*(.91f+.045f*step),run.X*.55f+s*.79f,stop);
         float gap=Mathf.Lerp(1.65f+5.25f*(1-parent.Pressure)+i*.22f,-.38f,stop);
-        actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,Course.Floor(run.Distance-gap)+stride*(.066f*step*step+.21f*run.Hop),-gap);
+        float bank=Mathf.Clamp((run.X-parent.Track)*.72f,-1,1)*stride;
+        float spring=(i==0?.064f:.044f)*(1-.28f*tired);
+        float hop=.21f*run.Hop;
+        float pelvis=-.105f+spring*step*step-.028f*tired-.055f*run.Duck;
+        actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,Course.Floor(run.Distance-gap)+stride*(pelvis+hop),-gap);
         float yaw=Mathf.Lerp(180+11*(run.X-x),(s>0?0:360)+s*39,stop);
-        actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,yaw,(i==0?2:4)*step*stride);
+        actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,yaw,(i==0?2:4)*step*stride+bank*(i==0?7:4));
         float wind=run.Alive?Mathf.Clamp01((1.38f-eta)/.76f)*Mathf.Clamp01((eta+.27f)/.6f):0;
         foreach(var entry in basePose[i])entry.Key.localRotation=entry.Value;
         actor.Sample(ready?1.13f+.13f*Mathf.Sin(Time.time*2+i):.12f+wind*1.13f);
@@ -287,7 +294,17 @@ public sealed partial class ChaseGame : MonoBehaviour {
             float wave=call*(1-wind)*(1-stop);
             actor["Arm"+free].Rotate(actor.Root.right,(i==0?43:32)*wave,Space.World);
             actor["Elbow"+free].Rotate(actor.Root.right,31*wave,Space.World);
-            actor["Chest"].Rotate(0,step*(i==0?5:8)*stride,0);
+            actor["Chest"].Rotate(0,step*(i==0?5:8)*stride+bank*5,-bank*3);
+            // Recover the throwing arm on a slower arc than the free one.
+            float follow=wind*(1-Ease(eta,-.05f,.49f));
+            actor[i==0?"Arm-1":"Arm1"].Rotate(actor.Root.right,-24*follow,Space.World);
+            actor[i==0?"Hand-1":"Hand1"].Rotate(9*follow,0,s*7*follow);
+            actor[i==0?"Hand1":"Hand-1"].Rotate(7*Mathf.Sin(phase-.65f)*stride,0,free*9*wave);
+            float rate=((i==0?1.76f:1.47f)+run.Speed*.044f)*(.87f+.13f*parent.Energy);
+            for(int j=0;j<2;j++){
+                float footPhase=Mathf.Repeat(phase/(2*Mathf.PI)+.17f+(j==0?.5f:0),1);
+                feet[i+1,j].Track(run.Distance-gap,footPhase,run.Speed,rate,stride,hop*stride);
+            }
         }
         actor.Express(clock,wind*.72f+stop*.5f+speaking,ready?clock*1.7f:phase,0,speaking,effortLevel);
         actor["Head"].Rotate(4*speaking-6*call,ready?5*Mathf.Sin(clock*1.7f+i):Mathf.Clamp((run.X-x)*7,-11,11)*stride,0,Space.Self);
@@ -308,30 +325,6 @@ public sealed partial class ChaseGame : MonoBehaviour {
         shot.rotation=prop.rotation*Quaternion.Euler(i==0?-360*u:-55*u,0,i==0?360*u:90*u);
         shot.localScale=prop.lossyScale*(1+u*.85f);
     }
-    // The source clip covers 1.2 m per stride. Narrow the stance interval at
-    // sprint speeds and solve the knee without scaling the bones.
-    void Plant(int j,float blend){
-        float phase=Mathf.Repeat(run.Stride*1.5f+(j==0?.5f:0),1);
-        float offset=phase-.17f;
-        float weight=blend*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.044f,.15f,Mathf.Abs(offset))));
-        if(weight<=0)return;
-        var hip=ali[legs[j]];var knee=ali[calves[j]];var foot=ali[j==0?"Foot-1":"Foot1"];
-        float frequency=(1.38f+run.Speed*.076f)*1.5f;
-        float correction=Mathf.Clamp((1.2f-run.Speed/frequency)*offset,-.095f,.095f);
-        Vector3 target=foot.position+Vector3.forward*(weight*correction);
-        Vector3 axis=target-hip.position;
-        float a=Vector3.Distance(knee.position,hip.position),b=Vector3.Distance(foot.position,knee.position);
-        float d=Mathf.Clamp(axis.magnitude,Mathf.Abs(a-b)+.0001f,a+b-.0001f);
-        axis.Normalize();
-        Vector3 bend=Vector3.ProjectOnPlane(knee.position-hip.position,axis).normalized;
-        if(bend.sqrMagnitude<.5f)return;
-        float along=(a*a+d*d-b*b)/(2*d);
-        Vector3 goal=axis*along+bend*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
-        var orientation=foot.rotation;
-        hip.rotation=Quaternion.FromToRotation(knee.position-hip.position,goal)*hip.rotation;
-        knee.rotation=Quaternion.FromToRotation(foot.position-knee.position,target-knee.position)*knee.rotation;
-        foot.rotation=orientation;
-    }
     static float Ease(float value,float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,value));
     // Aim the joint in actor space. The glTF reader mirrors the forward axis.
     void Aim(Transform bone,Vector3 direction,float weight){
@@ -349,25 +342,37 @@ public sealed partial class ChaseGame : MonoBehaviour {
         speech=Cinematics.Speech(speech,Mathf.Sqrt(energy/dialogue.Length),Time.deltaTime);
         float z=(float)(run.Distance%64);
         Streets(z,ready?Time.time:run.Time);
-        float air=Mathf.Clamp01(run.Height/1.5f),caught=Ease(run.Caught,.12f,.8f);
-        float roll=run.Alive?1-run.Slide/.78f:1;
-        float tuck=Ease(roll,0,.19f)*(1-Ease(roll,.76f,1));
-        float spin=360*Ease(roll,.09f,.91f),trip=run.Stumble*(1-caught);
-        float land=Mathf.Sin(Mathf.PI*run.Landing/.14f);
-        ali.Sample(ready?.122f:Mathf.Repeat(run.Stride+.122f,2f/3));
+        var body=run.Body;
+        float caught=Ease(run.Caught,.12f,.8f);
+        float tuck=body.Low*(1-caught);
+        float air=Ease(run.Height,0,.91f)*(1-tuck);
+        float descent=Ease(run.JumpTime,.39f,.78f);
+        float prepare=descent*air;
+        float trip=body.Impact*(1-caught),recover=body.Recover*(1-caught);
+        float land=body.Touchdown*(1-caught);
+        float bank=body.Bank*(1-caught)*(1-.65f*tuck);
+        float lag=(body.Bank-body.Trail)*(1-caught);
+        float cycle=Motion.Phase(run.Stride,1)*2*Mathf.PI;
+        float running=(1-tuck)*(1-air)*(1-caught);
+        float skate=run.Active(Power.Skates)&&run.Alive?1:0;
+        ali.Sample(ready?.122f:Motion.Phase(run.Stride,1)*(2f/3));
         float dip=run.Alive?.33f*Mathf.Sin(Mathf.PI*run.Slip/.36f):0;
-        ali.Root.position=V(run.X*(1-.45f*caught),run.Height+run.Ground-dip+(run.Active(Power.Skates)&&run.Alive?.083f:0),0);
-        ali.Root.rotation=Quaternion.Euler(-spin,ready?-7:(180+6*run.Lean)*(1-caught),10*run.Lean*(1-caught));
+        ali.Root.position=V(run.X*(1-.45f*caught),run.Height+run.Ground-dip+skate*.083f,0);
+        ali.Root.rotation=Quaternion.Euler(0,ready?-7:(180+7*bank+5*lag)*(1-caught),11*bank+4*lag-4*recover);
         var hip=ali["Root"];
         var local=hip.localPosition;
-        local.y=Mathf.Lerp(local.y-land*.055f-trip*.085f,.652f,caught);
+        float compression=.068f*land+.068f*trip+.025f*recover+.024f*Mathf.Abs(bank);
+        local.y=Mathf.Lerp(Mathf.Lerp(local.y-compression,.278f,tuck),.652f,caught);
+        local.x+=.033f*lag+.021f*trip;
         hip.localPosition=local;
-        ali.Root.position+=tuck*(V(0,.52f,0)-ali.Root.rotation*V(0,local.y+.1f,-.255f));
-        if(!ready)for(int j=0;j<2;j++)Plant(j,(1-tuck)*(1-air)*(1-trip)*(1-caught));
+        hip.Rotate(0,-5*bank,0);
+        ali["Chest"].Rotate(0,-6*lag,-4*bank+6*trip);
         Aim(ali["Chest"],V(0,1,.85f),trip);
         Aim(ali["Chest"],V(0,1,.42f),land*.75f);
-        Aim(ali["Chest"],V(0,.42f,1),tuck);
-        Aim(ali["Head"],V(0,-.08f,1),tuck);
+        Aim(ali["Chest"],V(0,1,-.12f),recover*.64f);
+        Aim(ali["Chest"],V(0,1,.29f),prepare*.7f);
+        Aim(ali["Chest"],V(.12f,.62f,-.93f),tuck);
+        Aim(ali["Head"],V(0,1,.26f),tuck);
         Aim(ali["Chest"],Vector3.up,caught);
         Aim(ali["Head"],V(.22f*Mathf.Sin(8*run.Caught),1,-.12f),caught);
         for(int j=0;j<2;j++){
@@ -379,27 +384,42 @@ public sealed partial class ChaseGame : MonoBehaviour {
                 Aim(ali[legs[j]],leg,weight);Aim(ali[calves[j]],calf,weight);
                 Aim(ali[arms[j]],upper,weight);Aim(lower,fore,weight);
             }
-            Limb(V(.14f*side,j==1?-.12f:-.9f,j==1?1:.27f),V(0,-1,j==1?-.4f:-1.6f),V(side*.9f,-.55f,-side*.75f),V(.23f*side,.09f,1),air);
+            bool leading=body.Lead==side;
+            float drive=leading?1:-1;
+            Limb(V(.14f*side,leading?-.12f:-.9f,leading?1:.27f),V(0,-1,leading?-.4f:-1.6f),
+                V(side*.82f,-.55f,-drive*.75f),V(.23f*side,.09f,1),air);
+            Limb(V(.17f*side,-1,.49f+.19f*drive),V(0,-1,-.46f),V(side*.9f,-.47f,-.4f),
+                V(side*.36f,-.7f,.28f),prepare);
             Limb(V(.19f*side,-1,.74f),V(0,-1,-.64f),V(side*.85f,-1,-.68f),V(side*.4f,-.78f,.5f),land*.72f);
             Limb(V(.26f*side,-1,.65f+side*.6f),V(0,-1,-.85f),V(side,-.18f,.4f),V(.45f*side,.43f,1),trip);
-            Limb(V(.14f*side,.31f,1),V(0,-1,-.6f),V(.38f*side,-1,.38f),V(-side*.26f,-.5f,-1),tuck);
+            Limb(V(.19f*side,-1,.35f),V(0,-1,-.49f),V(.68f*side,-1,side*.56f),V(0,-.14f,1),recover*.58f);
+            Limb(V(.14f*side,.16f,1),V(0,-1,-.6f),V(.74f*side,-.58f,-.15f),V(.4f*side,-.72f,.55f),tuck);
             Limb(V(.15f*side,-1,.19f),V(0,-1,-.19f),V(.75f*side,-1,0),V(.35f*side,.85f,.67f),caught);
             if(run.Flying&&j==1)Limb(V(.15f,-1,.27f),V(0,-1,-.56f),V(.42f,1,0),V(-.18f,1,.1f),air);
             if(run.Target!=null&&j==0)Limb(V(-.2f,-.4f,1),V(0,-.2f,1),V(-1,-.7f,-.4f),V(-.3f,-1,0),
                 Mathf.Sin(run.Kick*Mathf.PI)*(1-air)*(1-tuck));
-            foot.Rotate(-12*air,0,0);
+            foot.Rotate((leading?-14:13)*air*(1-descent),0,0);
             foot.rotation=Quaternion.Slerp(foot.rotation,ali.Root.rotation*flatFeet[j],Mathf.Max(caught,land*.8f));
+            if(!ready){
+                float kick=j==0&&run.Target!=null?Mathf.Sin(run.Kick*Mathf.PI):0;
+                float plant=(1-air)*(1-caught)*(1-kick)*(1-.55f*trip)*(1-Ease(dip,0,.12f));
+                feet[0,j].Track(run.Distance,Motion.Phase(run.Stride,side),run.Speed,Motion.Frequency(run.Speed),
+                    plant,run.Height+skate*.083f,tuck,skate);
+                float swing=Mathf.Cos(cycle-.35f)*side;
+                ali[arms[j]].Rotate(ali.Root.right,(5*swing-9*bank*side)*running,Space.World);
+                lower.Rotate(ali.Root.right,3.8f*running*side*Mathf.Sin(cycle-.52f),Space.World);
+            }
         }
         float animTime=ready?Time.time:run.Time;
-        float open=ready?.52f+.12f*Mathf.Sin(animTime*2):Mathf.Clamp01(.12f+air*.52f+trip*.65f+caught*.88f);
-        ali.Express(animTime,ready?.24f:trip+caught*.62f+air*.32f,ready?animTime*1.6f:run.Stride*3*Mathf.PI,open,0,Mathf.Clamp01(trip+land*.6f+run.Focus*.8f));
+        float open=ready?.52f+.12f*Mathf.Sin(animTime*2):Mathf.Clamp01(.1f+air*.52f+trip*.78f+caught*.88f+tuck*.87f+land*.33f+Mathf.Abs(bank)*.2f);
+        ali.Express(animTime,ready?.24f:trip+caught*.62f+air*.32f,ready?animTime*1.6f:cycle,open,.34f*trip,Mathf.Clamp01(trip+land*.6f+run.Focus*.8f),run.Flying);
         float breath=ready?Mathf.Sin(animTime*2.6f):0;
-        ali["Chest"].Rotate(-1.6f*breath,run.Lean*5.5f*(1-caught),0);
-        ali["Head"].Rotate(.9f*breath,ready?Mathf.Sin(animTime*1.38f)*6:run.Lean*7*(1-caught),0);
+        ali["Chest"].Rotate(-1.6f*breath,bank*6.5f,0);
+        ali["Head"].Rotate(.9f*breath,ready?Mathf.Sin(animTime*1.38f)*6:bank*7+lag*8,0);
         for(int j=0;j<2;j++){
             float side=j==0?-1:1;
             var hand=ali[j==0?"Hand-1":"Hand1"];
-            hand.Rotate((ready?breath*3:Mathf.Sin(run.Stride*3*Mathf.PI-.42f)*side*5)*(1-tuck),0,side*(air*8+trip*11));
+            hand.Rotate((ready?breath*3:Mathf.Sin(cycle-.68f)*side*7*running)*(1-tuck),0,side*(air*8+trip*11+tuck*17)+lag*8);
         }
         if(!run.Alive){
             float gag=Ease(run.Caught,.32f,.77f);
@@ -414,11 +434,12 @@ public sealed partial class ChaseGame : MonoBehaviour {
                 for(int j=0;j<2;j++)Aim(ali[arms[j]],V(j==0?-1:1,1.3f,0),gag);
             }else ali["Head"].Rotate(-16*gag,0,11*gag);
         }
-        float glance=Cinematics.Pulse(run.Time-close,.68f)*(1-caught)*(1-tuck);
+        float glance=body.Look*(1-air)*(1-trip);
         if(!ready){
-            float side=run.Mum.Pressure>=run.Dad.Pressure?1:-1;
-            ali["Head"].Rotate(-5*glance,side*33*glance,-5*side*glance);
-            ali["Chest"].Rotate(0,side*9*glance,0);
+            float side=body.LookSide;
+            ali["Head"].Rotate(-5*glance+8*trip-4*recover,0,-5*side*glance);
+            ali["Head"].Rotate(Vector3.up,side*63*glance,Space.World);
+            ali["Chest"].Rotate(Vector3.up,side*24*glance,Space.World);
         }
         view.fieldOfView=ready?48:Cinematics.Lens(run.Speed,run.Boost,run.Lean,run.Focus,trip,caught)-glance;
         float bump=run.Flash*Mathf.Sin(run.Time*41)*.034f;
