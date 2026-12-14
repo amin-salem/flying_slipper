@@ -12,13 +12,17 @@ public sealed class Cast {
     SkinnedMeshRenderer portrait;
     Material facePaint;
     readonly List<(Transform bone,Quaternion rest,float weight)> fingers=new List<(Transform,Quaternion,float)>();
-    public void Express(float time,float reaction,float motion,float release){
+    public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0){
         if(!portrait)return;
         float blink=CharacterMotion.Blink(time,actor);
         facePaint.SetFloat("_Lid",Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,.95f,blink)));
         portrait.SetBlendShapeWeight(0,100*blink);
         portrait.SetBlendShapeWeight(1,100*Mathf.Clamp01(.14f+.11f*Mathf.Sin(time*2.7f)+reaction)*(1-blink));
-        portrait.SetBlendShapeWeight(2,50+48*Mathf.Sin(time*1.95f+actor));
+        float smile=Mathf.Clamp01(.63f+.21f*Mathf.Sin(time*1.95f+actor)-.48f*tension+.12f*talk);
+        portrait.SetBlendShapeWeight(2,100*smile);
+        portrait.SetBlendShapeWeight(4,100*talk);
+        portrait.SetBlendShapeWeight(5,100*(.5f+.48f*Mathf.Sin(motion-.75f)));
+        portrait.SetBlendShapeWeight(6,100*tension*(1-blink));
         portrait.SetBlendShapeWeight(3,50+48*Mathf.Sin(motion*2+actor));
         foreach(var f in fingers)
             f.bone.localRotation=Quaternion.Slerp(f.bone.localRotation,f.rest,release*f.weight);
@@ -27,6 +31,7 @@ public sealed class Cast {
         var points=mesh.vertices;var normal=mesh.normals;var uv=mesh.uv;
         int n=points.Length;
         var lids=new Vector3[n];var brows=new Vector3[n];var grin=new Vector3[n];
+        var mouth=new Vector3[n];var hem=new Vector3[n];var squint=new Vector3[n];
         var flow=new Vector3[n];var masks=new List<Vector3>(n);
         for(int i=0;i<n;i++){
             Vector3 p=points[i];
@@ -34,6 +39,14 @@ public sealed class Cast {
             lids[i]=Vector3.up*d.Lid;
             brows[i]=Vector3.up*d.Brow;
             grin[i]=new Vector3(Mathf.Sign(p.x)*.36f,1,0)*d.Smile;
+            float px=uv[i].x*(actor==0?1774:1536);
+            float py=(1-uv[i].y)*(actor==0?887:1024);
+            var shape=CharacterMotion.Features(actor,px,py,p.x,p.y,p.z);
+            mouth[i]=new Vector3(shape.Corner,-shape.Jaw,-shape.Jaw*.24f);
+            squint[i]=Vector3.up*shape.Squint;
+            points[i]+=normal[i]*shape.Volume;
+            hem[i]=normal[i]*shape.Ripple;
+            points[i]-=.5f*hem[i];
             masks.Add(new Vector3(d.Hair,d.Cloth,d.Lash));
             points[i]+=normal[i]*d.Fold;
             flow[i]=new Vector3(.003f,.009f,.006f)*d.Hair+normal[i]*(.003f*d.Cloth*Mathf.Sin(p.y*31+p.x*19));
@@ -44,6 +57,10 @@ public sealed class Cast {
         mesh.AddBlendShapeFrame("Brow",100,brows,null,null);
         mesh.AddBlendShapeFrame("Smile",100,grin,null,null);
         mesh.AddBlendShapeFrame("FollowThrough",100,flow,null,null);
+        mesh.AddBlendShapeFrame("Jaw",100,mouth,null,null);
+        mesh.AddBlendShapeFrame("Cloth",100,hem,null,null);
+        mesh.AddBlendShapeFrame("Squint",100,squint,null,null);
+        mesh.RecalculateBounds();
     }
     readonly List<Curve> curves=new List<Curve>();
     readonly Dictionary<string,Transform> joints=new Dictionary<string,Transform>();
@@ -91,6 +108,8 @@ public sealed class Cast {
             materials.Add(Paint(c==null?Color.white:new Color(c[0],c[1],c[2],c[3]).gamma,
                 (key=="Ali"&&(string)m["name"]=="Paint")||p["baseColorTexture"]!=null?texture:null));
         }
+        if(key=="Tehran")foreach(var mat in materials)mat.SetFloat("_Street",1);
+        if(key=="coin")foreach(var mat in materials){mat.SetFloat("_Metal",1);mat.SetFloat("_Jewel",1);}
         nodes=new Transform[((JArray)d["nodes"]).Count];
         for(int i=0;i<nodes.Length;i++){
             var n=d["nodes"][i];

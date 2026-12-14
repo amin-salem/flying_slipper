@@ -1,15 +1,26 @@
-# Flying Slipper · Phase 12
+# Flying Slipper · Phase 13
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## Phase 13 playtest
+
+- **13A** Look at Ali on the courtyard screen, then at his hair, shirt hem and joggers in motion. The portrait uses the original PNG and seven mesh deformation channels. A close shave makes him glance towards the pursuit.
+- **13B** Mum and Dad move their jaws to the audio level, gesture with their free arm and show exertion. Speech uses amplitude, without phoneme tracking.
+- **13C** Inspect enamel gate panels, patterned brick lintels, lanterns, striped awnings and geraniums. The details move with each house when the street recycles.
+- **13D** Compare Low with Medium or High. The two higher presets use soft shadows, animated foliage shade, skyline reflections and neutral tone mapping. Ambient occlusion uses analytic contact patches and wall shading. Reflections sample the Tehran skyline.
+- **13E** Check the Paykan roof rack and rolled rug, Pride roof light, scales on the fruit cart, moving headlamps, warning lights and all seven pickup effects.
+- **13F** Check lateral turns, landing dust, drifting leaves, boost streaks, roof transitions and camera response after a near miss. Pausing should freeze the chase effects.
+
+The build validates the three skinned characters and original texture. On a device, check the courtyard and the first 192 metres including the roof block. Measure frame rate and thermal behavior separately on the target phone.
 
 ## First run
 
 1. Clone the full feature/flying-slipper-3d branch. Keep Art, assets and Unity3D together.
 2. Open Unity3D in Unity Hub with 6000.0.62f1 and allow package resolution. The manifest selects URP 17.0.4. Use the classic Input Manager or Both for Active Input Handling.
-3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 12. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
+3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 13. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
 4. Choose portrait 9:19.5 in Game view, press Play and select شروع. Use arrows, Space, taps or swipes. P pauses. Change the vibration toggle at the menu or during pause.
 
-The startup script loads the existing GLBs, including the compressed model exports, from this checkout. The editor stages the original AliPaint.png as AliAtlas.bytes. The native loader decodes the original 1774 × 887 PNG directly and binds it to the character material. The Android build checks both material binding and packed asset inclusion. The editor stages meshes, sound effects, music, font and skyline as local Resources. The static Persian labels use pre-shaped presentation forms for IMGUI. The original AlleyTrial component is retained separately and is not placed in the generated chase scene.
+The startup script loads the existing GLBs, including the compressed model exports, from this checkout. The editor stages the original Art/Ali/AliPaint.png as AliAtlas.bytes. The native loader decodes the original 1774 × 887 PNG directly and binds it to the character material. The Android build checks both material binding and packed asset inclusion. The editor stages meshes, sound effects, music, font and skyline as local Resources. The static Persian labels use pre-shaped presentation forms for IMGUI. The original AlleyTrial component is retained separately and is not placed in the generated chase scene.
 
 ## Native Android playtest
 
@@ -19,13 +30,13 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.12.3.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.13.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 
 ## Phase 9A and 9B
 
-The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 12.
+The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 13.
 
 | Preset | Render scale | MSAA | Main shadow map | Distance |
 |---|---|---|---|---|
@@ -39,7 +50,7 @@ For device acceptance, check the family in the menu and capture close-up, check 
 
 ## Phases 9C, 9D and 9E
 
-Prepare Phase 12 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
+Prepare Phase 13 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
 
 The three pooled 64 m sections rearrange the original eight house fronts per side. The first stretch keeps its approved order. Different arrangements reuse the same brickwork, turquoise doors, window boxes, coolers, cables and skyline. Trees and hanging fabric move on separate pivots. Low quality shortens the drawing distance, shows one laundry line per block and skips the HDR volume. Medium and High add bloom, grading and a soft vignette. The shader adds ground contact shading, sprint edge shading, tile highlights and rippling water.
 
@@ -77,7 +88,7 @@ Mum follows lane changes quickly and sprints with the slipper. Dad carries the r
 
 An unprotected close call briefly slows simulation to 45% over a 380 ms effect with a three-second cooldown. Pause freezes this clock. On capture, look for the misplaced slipper, Dad freezing Ali with the remote or the family's dinner celebration.
 
-The eight Iranian Persian reactions in `assets/sfx/family` are offline neural speech. Piper fa_IR-amir-medium and fa_IR-ganji-medium were used with custom phonemes, prosody, Praat pitch and formant changes and loudness normalization. The voices remain synthetic. Source model cards are at https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR. Replace the mono Ogg files with voiced takes under the same names and rerun Flying Slipper → Prepare Phase 12. Check the mix with music, captions, arm poses, slipper placement and chase camera on Android. The رکورد screen and upgrade progress remain available.
+The eight Iranian Persian reactions in `assets/sfx/family` are offline neural speech. Piper fa_IR-amir-medium and fa_IR-ganji-medium were used with custom phonemes, prosody, Praat pitch and formant changes and loudness normalization. The voices remain synthetic. Source model cards are at https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR. Replace the mono Ogg files with voiced takes under the same names and rerun Flying Slipper → Prepare Phase 13. Check the mix with music, captions, arm poses, slipper placement and chase camera on Android. The رکورد screen and upgrade progress remain available.
 
 ## Checks and limitations
 

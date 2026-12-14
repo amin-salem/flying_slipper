@@ -13,6 +13,13 @@ def check(path):
             raise ValueError("WebView preview detected")
         if not any(n.startswith("assets/bin/Data/") for n in apk.namelist()):
             raise ValueError("Missing Unity assets")
+        # The Android player stores each Resource as a serialized entry inside the APK.
+        png = (Path(__file__).resolve().parents[2] / "Art/Ali/AliPaint.png").read_bytes()
+        candidates = [i for i in apk.infolist() if i.filename.startswith("assets/bin/Data/")
+                      and i.file_size >= len(png)]
+        if not any(png in apk.read(i) for i in candidates):
+            raise ValueError("Original Ali PNG missing from APK")
+        print("Original Ali artwork verified in APK")
         missing = required - {info.filename for info in apk.infolist() if info.file_size}
         if missing:
             raise ValueError("Missing Unity payload: " + ", ".join(sorted(missing)))

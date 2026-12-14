@@ -95,6 +95,7 @@ public sealed partial class ChaseGame {
             t.localRotation=Quaternion.Euler(3.25f*Mathf.Sin(3*run.Time),0,0);
         t.position=V(marker.Lane*Run.Width,y,z);
         if(kind==Kind.Motorcycle||kind==Kind.Bike){
+            t.localRotation=Quaternion.Euler(0,0,2.4f*Mathf.Sin(run.Time*3.1f+marker.Lane));
             float angle=(float)(marker.At-run.Distance-z)*Mathf.Rad2Deg/.265f;
             foreach(Transform child in t)if(child.name=="rolling")child.localRotation=Quaternion.Euler(-angle,0,0);
         }

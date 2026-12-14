@@ -25,7 +25,7 @@ Require(game.Y>0&&game.JumpTime<.1,"landing buffer");
 game.Pause(true);double at=game.Distance;game.Advance(20);Require(at==game.Distance,"pause");
 game.Pause(false);game.Input(Move.Slide);game.Advance(.18);Require(game.Y==0&&game.Slide>0,"drop");
 game.Advance(90);Require(!game.Alive,"unattended run should end");
-var aliPNG=File.ReadAllBytes("Assets/Resources/AliPaint.png");
+var aliPNG=File.ReadAllBytes("../Art/Ali/AliPaint.png");
 Require(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(aliPNG))==
     "C0979BEB5AA230AB768C79BD3E6E4739F2B0B3EC391BA75367E871F655AD622B","Ali artwork changed");
 foreach(string path in new[]{"Art/Ali/Ali","Art/Family/Mum","Art/Family/Dad","Art/Family/Slipper","Art/Alley/Tehran","Unity3D/Assets/Resources/pot","Unity3D/Assets/Resources/coin","Unity3D/Assets/Resources/ball"}){
@@ -315,3 +315,50 @@ foreach(var line in Enum.GetNames<Line>()){
     Require(bytes.Length>4000&&System.Text.Encoding.ASCII.GetString(bytes,0,4)=="OggS","missing line "+line);
 }
 Console.WriteLine("48 seeds at 12 and 120 Hz, 3 encounters, 3 finales, stamina, recovery, slow motion and 8 voice files passed");
+
+// Phase 13. Sample the real painted meshes to catch changes to bind axes and UVs.
+foreach(var pair in new[]{("Ali/Ali",0),("Family/Mum",1),("Family/Dad",2)}){
+    var model=new Glb(File.ReadAllBytes("../Art/"+pair.Item1+".glb"));
+    int jaw=0,squint=0,cloth=0,sculpt=0;
+    foreach(var mesh in model.Doc["meshes"])foreach(var primitive in mesh["primitives"]){
+        if((string)model.Doc["materials"][(int)primitive["material"]]["name"]!="Paint")continue;
+        var a=primitive["attributes"];
+        var uv=model.Read(a["TEXCOORD_0"]);var xyz=model.Read(a["POSITION"]);
+        for(int i=0;i<xyz.Length/3;i++){
+            int actor=pair.Item2;
+            var f=CharacterMotion.Features(actor,uv[2*i]*(actor==0?1774:1536),uv[2*i+1]*(actor==0?887:1024),
+                xyz[3*i],xyz[3*i+1],-xyz[3*i+2]);
+            Require(Math.Abs(f.Corner)<.006&&Math.Abs(f.Jaw)<.025&&Math.Abs(f.Ripple)<.019&&f.Volume<.023,"shape bounds");
+            if(f.Jaw>.002)jaw++;
+            if(f.Squint>.002)squint++;
+            if(Math.Abs(f.Ripple)>.002)cloth++;
+            if(f.Volume>.006)sculpt++;
+        }
+    }
+    Console.WriteLine($"{pair.Item1} jaw {jaw}, squint {squint}, cloth {cloth}, contour {sculpt}");
+    Require(jaw>3&&squint>3&&cloth>3&&(pair.Item2!=0||sculpt>50),"empty expression mask");
+}
+foreach(int side in new[]{-1,1})for(int h=0;h<8;h++){
+    int sign=Cinematics.WindowSign(side,h);
+    Require(Math.Abs(sign)==1&&(!Cinematics.Gate(side,h)||Math.Abs(sign*1.41+sign*1.69)>2.7),"frontage overlap");
+}
+for(int i=0;i<38400;i++){
+    double d=i*.01;
+    float height=Cinematics.Deck(d);
+    Require(Math.Abs(height-Course.Floor(d))<.15&&Math.Abs(height-Cinematics.Deck(d+.01))<.0036,"camera ramp continuity");
+}
+foreach(int fps in new[]{12,30,60,120}){
+    float level=0;
+    for(int i=0;i<fps;i++)level=Cinematics.Speech(level,.2f,1f/fps);
+    Require(level>.99&&level<=1,"voice attack");
+    for(int i=0;i<fps;i++)level=Cinematics.Speech(level,0,1f/fps);
+    Require(level<.001,"voice release");
+}
+for(int i=0;i<256;i++){
+    float u=i/255f;
+    float pulse=Cinematics.Pulse(u,1);
+    Require(pulse>=0&&pulse<=1.00001,"gesture envelope");
+    float field=Cinematics.Lens(7+10*u,1+.2f*u,2*u-1,u,u,1-u);
+    Require(field>=47&&field<=69,"lens bounds");
+}
+Console.WriteLine("Phase 13 facial, wardrobe, frontage, camera, speech and gesture tests passed");

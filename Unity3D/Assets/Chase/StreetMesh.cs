@@ -23,6 +23,13 @@ sealed class StreetMesh {
         Quad(color,a,b,c,d);Quad(color,e,h,g,f);Quad(color,a,e,f,b);
         Quad(color,b,f,g,c);Quad(color,c,g,h,d);Quad(color,d,h,e,a);
     }
+    public void Leaf(Color c,Vector3 start,int side,float size=1,float angle=0){
+        var q=Quaternion.Euler(0,0,angle*Mathf.Rad2Deg);
+        Vector3 P(float x,float y,float z)=>start+q*V(x*side,y,z)*size;
+        var tip=P(.124f,-.091f,-.031f);var mid=P(.065f,-.05f,-.055f);
+        Quad(c,start,P(.093f,.007f,-.024f),tip,mid);
+        Quad(c*.77f,start,mid,tip,P(.016f,-.084f,-.024f));
+    }
     public void Orb(Color color,Vector3 center,Vector3 size){
         Vector3 Point(int i,int j){
             float a=i*Mathf.PI/5,b=j*Mathf.PI/4;

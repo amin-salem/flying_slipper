@@ -26,14 +26,14 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 12")]
+    [MenuItem("Flying Slipper/Prepare Phase 13")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
         foreach(string name in new[]{"Ali/Ali","Family/Mum","Family/Dad","Family/Slipper","Alley/Tehran"})
             Copy("Art/"+name+".glb",Path.GetFileName(name)+".bytes");
         foreach(string name in new[]{"coin","pot","ball"})Copy("Unity3D/Assets/Resources/"+name+".glb",name+".bytes");
-        Copy("Unity3D/Assets/Resources/AliPaint.png","AliAtlas.bytes");
+        Copy("Art/Ali/AliPaint.png","AliAtlas.bytes");
         Copy("Art/Alley/sky.png","sky.png");
         foreach(string name in new[]{"coin","jump","land","whoosh","hit","nearmiss","windup","gameover"})
             Copy("assets/sfx/"+name+".ogg","sfx-"+name+".ogg");
@@ -77,8 +77,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.12.3";
-        PlayerSettings.Android.bundleVersionCode=1203;
+        PlayerSettings.bundleVersion="0.13.0";
+        PlayerSettings.Android.bundleVersionCode=1300;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -102,10 +102,12 @@ public static class ChaseSetup {
             AssetDatabase.AddObjectToAsset(effect,profileAsset);
             return effect;
         }
+        var tonemap=Effect<Tonemapping>();
+        tonemap.mode.Override(TonemappingMode.Neutral);
         var bloom=Effect<Bloom>();
-        bloom.threshold.Override(1.05f);bloom.intensity.Override(.16f);bloom.scatter.Override(.52f);
+        bloom.threshold.Override(1.05f);bloom.intensity.Override(.21f);bloom.scatter.Override(.52f);
         var color=Effect<ColorAdjustments>();
-        color.saturation.Override(9f);color.contrast.Override(6f);color.postExposure.Override(-.13f);
+        color.saturation.Override(9f);color.contrast.Override(6f);color.postExposure.Override(-.05f);
         var vignette=Effect<Vignette>();vignette.intensity.Override(.13f);vignette.smoothness.Override(.51f);
         foreach(var effect in profileAsset.components)EditorUtility.SetDirty(effect);
         EditorUtility.SetDirty(profileAsset);
@@ -121,19 +123,33 @@ public static class ChaseSetup {
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
             throw new System.InvalidOperationException("Switch to Android before building.");
         Prepare();
-        var source=File.ReadAllBytes("Assets/Resources/AliPaint.png");
+        var source=File.ReadAllBytes("../Art/Ali/AliPaint.png");
         var staged=Resources.Load<TextAsset>("Staged/AliAtlas");
         if(!staged||!System.Linq.Enumerable.SequenceEqual(source,staged.bytes))
             throw new IOException("Ali atlas staging mismatch");
-        var atlas=Cast.LoadAliPaint();
-        var paint=Cast.Paint(Color.white,atlas);
-        if(paint.GetTexture("_MainTex")!=atlas)
-            throw new IOException("Ali texture binding failed");
-        UnityEngine.Object.DestroyImmediate(paint);
-        UnityEngine.Object.DestroyImmediate(atlas);
+        if(!Resources.Load<Shader>("ChaseFX"))throw new IOException("Missing effects shader");
+        // Exercise the runtime GLB reader, skinning, material and expression path before IL2CPP.
+        var fixture=new GameObject("Character validation");
+        try{
+            foreach(string name in new[]{"Ali","Mum","Dad"}){
+                var actor=new Cast(name,fixture.transform);
+                actor.Sample(.12f);
+                actor.Express(.8f,.3f,.6f,.2f,.75f,.5f);
+                bool valid=false;
+                foreach(var renderer in actor.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
+                    if(renderer.sharedMesh.blendShapeCount<7)continue;
+                    var map=renderer.sharedMaterial.GetTexture("_MainTex");
+                    valid=map&&map.width>1&&map.height>1;
+                    if(name=="Ali")valid=valid&&map.width==1774&&map.height==887;
+                    if(valid)break;
+                }
+                if(!valid)throw new IOException(name+" character binding failed");
+                Debug.Log("Phase 13 rig and texture validated for "+name);
+            }
+        }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.12.3.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.13.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

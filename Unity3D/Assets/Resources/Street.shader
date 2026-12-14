@@ -7,6 +7,8 @@ Shader "Tehran/Street"
         _Character("Character", Float) = 0
         _Water("Pool water", Float) = 0
         _Metal("Glazed", Float) = 0
+        _Jewel("Pickup", Float) = 0
+        _Street("Alley", Float) = 0
         _Sky("Unlit", Float) = 0
     }
     SubShader {
@@ -19,12 +21,15 @@ Shader "Tehran/Street"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            TEXTURE2D(_Mountains); SAMPLER(sampler_Mountains);
+            TEXTURE2D(_ShadeMap); SAMPLER(sampler_ShadeMap);
+            float _WorldOffset;
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
-                half _Sky, _Character, _Lid, _Water, _Metal;
+                half _Sky, _Character, _Lid, _Water, _Metal, _Street, _Jewel;
             CBUFFER_END
             half _ChaseDetail, _Sprint;
             float _AlleyTime;
@@ -51,16 +56,41 @@ Shader "Tehran/Street"
                 if(_Sky>.5) return half4(albedo,1);
                 Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
                 half3 n=normalize(i.normal);
-                half3 ambient=lerp(half3(.46,.32,.24),half3(.62,.72,.92),n.y*.5+.5);
+                half3 ambient=lerp(half3(.37,.243,.178),half3(.59,.72,.93),n.y*.5+.5);
+                half3 eye=GetWorldSpaceNormalizeViewDir(i.world);
+                half fresnel=1-saturate(dot(n,eye));
+                half3 reflection=reflect(-eye,n);
+                half aoWall=1;
+                if(_Street>.5){
+                    // Fixed in alley space as the three sections recycle.
+                    float2 p=float2(i.world.x+i.world.y*.46,i.world.z+_WorldOffset+i.world.y*.32);
+                    half corner=saturate((abs(i.world.x)-2.15)*1.23)*saturate(1-i.world.y*1.52);
+                    aoWall=1-.32*corner;
+                    if(_ChaseDetail>.2){
+                        half shade=SAMPLE_TEXTURE2D(_ShadeMap,sampler_ShadeMap,p/16+.004*sin(_AlleyTime*1.3+p.y)).r;
+                        sun.shadowAttenuation*=1-.32*shade*saturate(1-i.world.y*.18);
+                        // Small-scale relief follows the original brick and door texture.
+                        float2 uv=i.uv;
+                        half relief=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv+float2(.0006,.0006)).g;
+                        half edgeShade=clamp(albedo.g-relief*i.color.g,-.16,.16);
+                        albedo*=1+edgeShade*1.35;
+                    }
+                }
+                ambient*=aoWall;
+                ambient+=half3(.115,.058,.022)*saturate(1-i.world.y*.48)*(1-saturate(n.y));
                 half3 rgb=albedo*(ambient+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation);
                 if(_Character>.5){
                     rgb=lerp(rgb,half3(.073,.026,.015),_Lid*i.surface.z);
-                    half3 eye=GetWorldSpaceNormalizeViewDir(i.world);
+
                     half edge=1-saturate(dot(n,eye));
                     half light=saturate(dot(n,sun.direction))*sun.shadowAttenuation;
                     half gloss=pow(saturate(dot(n,SafeNormalize(eye+sun.direction))),24);
                     rgb+=half3(1,.72,.44)*(.035+.055*_ChaseDetail)*edge*edge*light;
                     rgb+=half3(.28,.155,.076)*gloss*i.surface.x*light;
+                    half back=saturate(dot(-sun.direction,eye)*.5+.5);
+                    rgb+=half3(.32,.147,.061)*edge*edge*edge*back*(.4+i.surface.x);
+                    // Slightly cooler fill across the shadowed side of the silhouette.
+                    rgb+=half3(.06,.085,.14)*edge*(1-light)*albedo;
                     float2 weaveUV=i.uv*float2(385,590);
                     half weave=sin(weaveUV.x)*sin(weaveUV.y)*saturate(1-length(fwidth(weaveUV)));
                     rgb*=1+.065*weave*i.surface.y*_ChaseDetail;
@@ -73,9 +103,21 @@ Shader "Tehran/Street"
                     rgb=lerp(half3(.008,.23,.27),half3(.018,.68,.71),.58+.18*a+.19*b);
                     rgb+=half3(.85,1,1)*sparkle*(.6+.7*_ChaseDetail);
                 }
-                if(_Metal>.5){
+                if((_Metal>.5||_Water>.5)&&_ChaseDetail>.2){
+                    float2 envUV=float2(.5+reflection.x*.42,.49+reflection.y*.44);
+                    if(_Water>.5)envUV+=.021*sin(i.world.zx*14+_AlleyTime*2);
+                    half3 sky=SAMPLE_TEXTURE2D(_Mountains,sampler_Mountains,envUV).rgb;
+                    half horizon=smoothstep(-.16,.22,reflection.y);
+                    half3 surroundings=lerp(half3(.31,.17,.086),sky,horizon);
+                    rgb=lerp(rgb,surroundings,(.055+.29*fresnel*fresnel)*max(_Water,_Metal));
+                }
+                if(_Jewel>.5){
+                    half stripe=saturate(1-abs(frac(_AlleyTime*.68+i.world.y*.51+i.world.x*.24)-.5)*13);
+                    rgb+=half3(1,.66,.2)*(.16+.48*stripe*stripe+.21*fresnel);
+                }
+                if(_Metal>.1){
                     half3 h=SafeNormalize(GetWorldSpaceNormalizeViewDir(i.world)+sun.direction);
-                    rgb+=half3(1,.83,.5)*pow(saturate(dot(h,n)),20)*sun.shadowAttenuation;
+                    rgb+=half3(1,.83,.5)*pow(saturate(dot(h,n)),32)*sun.shadowAttenuation*_Metal;
                 }
                 if(abs(i.world.y-_ChaseFloor)<.17&&n.y>.65){
                     half ao=contactShade(i.world.xz,_AliContact)+contactShade(i.world.xz,_DadContact)+contactShade(i.world.xz,_MumContact);

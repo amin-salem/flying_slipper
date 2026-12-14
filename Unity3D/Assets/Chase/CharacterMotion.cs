@@ -19,6 +19,30 @@ public static class CharacterMotion {
         float t=Ramp(Math.Min(phase/.064f,(.188f-phase)/.124f));
         return t*t*(3-2*t);
     }
+    public static (float Jaw,float Corner,float Squint,float Volume,float Ripple) Features(
+        int actor,float px,float py,float x,float y,float z){
+        bool ali=actor==0,mum=actor==1;
+        float pitch=ali?.002f:mum?.00212f:.00227f;
+        float row=(ali?850:1000)-y/pitch;
+        float jaw=0,corner=0,squint=0;
+        if(z<-.085f&&px<500&&Math.Abs(py-row)<3&&py<270){
+            float dx=px-(ali?374:mum?310:296);
+            float dy=py-(ali?215:mum?169:182)+dx*.15f;
+            jaw=Bell(dx/48,(dy-11)/22)*Ramp((dy+3)/13)*(mum?.021f:.024f);
+            corner=Bell((Math.Abs(dx)-30)/20,dy/15)*Math.Sign(dx)*.005f;
+            bool left=px<(ali?364:actor==1?293:297);
+            float cx=ali?(left?324:403):mum?(left?265:328):(left?262:326);
+            float cy=ali?(left?185:171):mum?(left?135:120):100;
+            squint=.011f*Bell((px-cx)/24,(py-cy-13)/9);
+        }
+        float hem=ali?494:mum?842:542;
+        float flare=Bell((row-hem)/36,x/.31f);
+        float hair=ali?Ramp((128-row)/75):0;
+        float denim=ali?Bell((row-631)/72,(Math.Abs(x)-.137f)/.089f):0;
+        float volume=.009f*denim+.005f*flare+hair*(.011f+.005f*(float)Math.Sin(x*54+z*28));
+        float flutter=flare*.014f*(float)Math.Sin(x*27+z*17)+.004f*denim;
+        return (jaw,corner,squint,volume,flutter);
+    }
     public static Detail At(int actor,float u,float v,float x,float y,float z){
         bool ali=actor==0,mum=actor==1;
         float pitch=ali?.002f:mum?.00212f:.00227f;

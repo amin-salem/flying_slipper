@@ -24,6 +24,10 @@ public sealed partial class ChaseGame {
             textile.anisoLevel=4;
             finishes[i]=Cast.Paint(Color.white,textile);
         }
+        var lacquer=new Material(finishes[1]);
+        lacquer.SetFloat("_Metal",.82f);
+        var fabric=new Material(finishes[0]);
+        fabric.SetFloat("_Metal",.24f);
         for(int i=0;i<3;i++){
             using var source=new MemoryStream(Resources.Load<TextAsset>("Market"+i).bytes);
             using var gzip=new GZipStream(source,CompressionMode.Decompress);
@@ -40,7 +44,10 @@ public sealed partial class ChaseGame {
                 for(int k=0;k<parts;k++){
                     var rolling=reader.ReadBoolean();
                     var pivot=V(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
-                    var finish=finishes[reader.ReadByte()];
+                    int slot=reader.ReadByte();
+                    var finish=finishes[slot];
+                    if(slot==1&&(label=="Paykan"||label=="Pride"))finish=lacquer;
+                    if(slot==0&&(label=="Rugs"||label=="Wash"))finish=fabric;
                     var part=ShowMesh(root,ReadDetail(reader,label),pivot,finish);
                     if(rolling)part.name="rolling";
                 }

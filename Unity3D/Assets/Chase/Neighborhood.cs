@@ -48,7 +48,30 @@ public sealed partial class ChaseGame {
         return line;
     }
     Material linen;
+    static void ShadeMap(){
+        // Tile softly overlapping clusters of leaves. No per-frame texture writes.
+        const int size=256;
+        var pixels=new Color32[size*size];
+        var random=new System.Random(1326);
+        for(int i=0;i<36;i++){
+            int cx=random.Next(size),cy=random.Next(size);
+            for(int j=0;j<68;j++){
+                int x=cx+random.Next(-21,22),y=cy+random.Next(-16,17);
+                for(int v=-3;v<=3;v++)for(int u=-4;u<=4;u++){
+                    int id=((x+u)&255)+size*((y+v)&255);
+                    float dx=u+.52f*v;
+                    int alpha=Mathf.RoundToInt(155*Mathf.Clamp01(1-.065f*dx*dx-.14f*v*v));
+                    pixels[id]=new Color32((byte)Mathf.Min(255,pixels[id].r+alpha),0,0,255);
+                }
+            }
+        }
+        var map=new Texture2D(size,size,TextureFormat.RGBA32,true,true);
+        map.SetPixels32(pixels);map.Apply(true,true);
+        Shader.SetGlobalTexture("_ShadeMap",map);
+        Shader.SetGlobalTexture("_Mountains",Resources.Load<Texture2D>("Staged/sky"));
+    }
     void PrepareStreets(){
+        ShadeMap();
         linen=Cast.Paint(new Color(1,.92f,.74f));
         var template=Clothesline(road[0]);
         for(int i=0;i<3;i++){
@@ -105,6 +128,7 @@ public sealed partial class ChaseGame {
     }
     void Atmosphere(float time){
         Shader.SetGlobalFloat("_AlleyTime",time);
+        Shader.SetGlobalFloat("_WorldOffset",(float)(run.Distance%64));
         Shader.SetGlobalFloat("_ChaseFloor",ready?0:run.Ground);
         Shader.SetGlobalFloat("_Sprint",ready?0:Mathf.Clamp01((run.Speed-8)/4.7f)*(1-run.Caught));
         Shader.SetGlobalVector("_AliContact",Contact(ali.Root,.43f,.48f/(1+run.Height*3)));
