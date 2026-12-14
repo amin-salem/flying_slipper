@@ -118,6 +118,12 @@ public sealed partial class ChaseGame {
         view.transform.rotation=Quaternion.Euler(8.7f,0,0);
         float fit=2*Mathf.Atan(.166f/Mathf.Max(.28f,view.aspect))*Mathf.Rad2Deg;
         view.fieldOfView=Mathf.Max(41,fit)-2*push;
+        if(dressing){
+            ali.Root.rotation=Quaternion.Euler(0,-8+Mathf.Sin(time*1.6f)*22,-3);
+            view.transform.position=V(-.17f,1.58f,-4.65f);
+            view.transform.rotation=Quaternion.Euler(5,0,0);
+        }
+        emblem.gameObject.SetActive(!Panel);
         PositionKeys();
         float unit=Screen.width/400f;
         float y=Screen.safeArea.yMax-unit*(62+4*Mathf.Sin(2*time));

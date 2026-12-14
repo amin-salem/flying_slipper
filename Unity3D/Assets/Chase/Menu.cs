@@ -90,11 +90,11 @@ public sealed partial class ChaseGame {
         float scale=.8f*2*Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f)*unit/Screen.height;
         for(int i=0;i<3;i++){
             var key=menuKeys[i];
-            key.gameObject.SetActive(!options&&!records);
+            key.gameObject.SetActive(!Panel);
             var center=KeyRect(i,bottom,k).center;
             key.position=view.ScreenToWorldPoint(V(center.x*unit,Screen.height-center.y*unit,.8f));
             key.rotation=view.transform.rotation;
-            key.localScale=V(scale,scale*k,scale);
+            key.localScale=V(scale,scale*k,scale)*(i==0?1+.025f*Mathf.Sin(Time.time*3):1);
         }
     }
     bool MenuKey(Rect r,string value,int size){
@@ -108,18 +108,23 @@ public sealed partial class ChaseGame {
     void DrawMenu(float top,float bottom){
         if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
         float k=Mathf.Clamp((bottom-top)/760,.68f,1);
-        if(Event.current.type==EventType.Repaint){
+        if(Panel){
+            if(Tile(new Rect(14,top,111,41),"ﺖﺸﮔﺯﺎﺑ",17,sea)){ClosePanel();return;}
+            Purse(267,top+2);
+            if(dressing||upgrades){Boutique(top,bottom);return;}
+        }
+        if(!Panel&&Event.current.type==EventType.Repaint){
             var matrix=GUI.matrix;
-            GUIUtility.RotateAroundPivot(-5,new Vector2(200,top+74*k));
+            GUIUtility.RotateAroundPivot(-5+1.6f*Mathf.Sin(Time.time*2),new Vector2(200,top+74*k));
             Relief(new Rect(45,top,340,81*k),"ﯽﯾﺎﭙﻣﺩ",(int)(65*k),cream);
             Relief(new Rect(12,top+58*k,340,80*k),"ﻩﺪﻧﺮﭘ",(int)(69*k),honey);
             GUI.matrix=matrix;
         }
         if(records){
-            float height=Mathf.Min(440,bottom-top-18),start=(top+bottom-height)*.5f;
-            Round(new Rect(29,start,342,height),navy,25);
+            float height=Mathf.Min(440,bottom-top-80),start=(top+bottom-height+55)*.5f;
+            Card(new Rect(29,start,342,height));
             Letter(new Rect(36,start+6,328,44),Digits(best)+"   "+Labels.Best,25,honey);
-            float row=(height-123)/Run.PowerCount;
+            float row=(height-64)/Run.PowerCount;
             for(int i=0;i<Run.PowerCount;i++){
                 float y=start+53+i*row;
                 int n=progress[i],level=Run.Rank(n);
@@ -127,23 +132,26 @@ public sealed partial class ChaseGame {
                 Letter(new Rect(111,y,76,row),Digits(level)+"  ﺢﻄﺳ",16,cream);
                 Letter(new Rect(38,y,73,row),Digits(n)+" / "+Digits(n<3?3:8),16,honey);
             }
-            if(Tile(new Rect(105,start+height-60,190,45),"ﺖﺸﮔﺯﺎﺑ",21,red))records=false;
+
             return;
         }
         if(options){
-            float y=(bottom+top)*.5f-102;
-            Round(new Rect(36,y,328,210),navy,27);
+            float y=(bottom+top)*.5f-75;
+            Round(new Rect(36,y,328,144),navy,27);
             Letter(new Rect(48,y+7,304,42),"ﺕﺎﻤﯿﻈﻨﺗ",25,honey);
             if(Tile(new Rect(52,y+58,142,55),MobileProfile.All[preset].Label+" • ﺖﯿﻔﯿﮐ",16,sea)){
                 ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
             }
             if(Tile(new Rect(206,y+58,142,55),buzz?Labels.BuzzOn:Labels.BuzzOff,17,sea))ToggleBuzz();
-            if(Tile(new Rect(105,y+138,190,49),"ﺖﺸﮔﺯﺎﺑ",21,red))options=records=false;
+
             return;
         }
+        Purse(267,top+150*k);
+        if(Tile(new Rect(12,top+148*k,100,39),"ﺕﺎﻤﯿﻈﻨﺗ",16,sea)){options=true;return;}
         if(MenuKey(KeyRect(0,bottom,k),Labels.Play,(int)(40*k)))Begin();
-        if(MenuKey(KeyRect(1,bottom,k),"ﺕﺎﻤﯿﻈﻨﺗ",16))options=true;
-        if(MenuKey(KeyRect(2,bottom,k),Labels.Best,17))records=true;
+        if(MenuKey(KeyRect(1,bottom,k),"",16)){dressing=true;entered=Time.unscaledTime;}
+        Icon(KeyRect(1,bottom,k),false);Icon(KeyRect(2,bottom,k),true);
+        if(MenuKey(KeyRect(2,bottom,k),"",17))records=true;
     }
     void ToggleBuzz(){
         buzz=!buzz;PlayerPrefs.SetInt("buzz",buzz?1:0);PlayerPrefs.Save();

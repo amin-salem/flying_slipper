@@ -4,6 +4,9 @@ Shader "Tehran/Street"
         _MainTex("Base", 2D) = "white" {}
         _Tint("Tint", Color) = (1,1,1,1)
         _Lid("Closed eyelid", Float) = 0
+        _Jersey("Jersey", Color) = (1,1,1,1)
+        _Style("Style", Float) = 0
+        _Runner("Runner", Float) = 0
         _Character("Character", Float) = 0
         _Water("Pool water", Float) = 0
         _Metal("Glazed", Float) = 0
@@ -29,7 +32,8 @@ Shader "Tehran/Street"
             float _WorldOffset;
             float4 _TehranLight;
             CBUFFER_START(UnityPerMaterial)
-                half4 _Tint;
+                half4 _Tint, _Jersey;
+                half _Style, _Runner;
                 half _Sky, _Character, _Lid, _Water, _Metal, _Street, _Jewel;
             CBUFFER_END
             half _ChaseDetail, _Sprint;
@@ -90,6 +94,16 @@ Shader "Tehran/Street"
                 ambient+=half3(.115,.058,.022)*saturate(1-i.world.y*.48)*(1-saturate(n.y));
                 half3 rgb=albedo*(ambient+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation);
                 if(_Character>.5){
+                    // Limit dyes to the front, back and sleeve islands of the Ali atlas.
+                    float2 atlas=float2(i.uv.x,1-i.uv.y)*float2(1774,887);
+                    if(_Style>.5 && atlas.y>310 && atlas.y<515 &&
+                       (abs(atlas.x-373)<95 || abs(atlas.x-1410)<64)){
+                        half piping=1-smoothstep(2,3,abs(atlas.y-485));
+                        if(_Style>2.5) piping=max(piping,1-smoothstep(4,5,abs(atlas.y-395)));
+                        half3 dye=lerp(_Jersey.rgb,half3(1,.86,.54),piping);
+                        rgb=dye*albedo.r*1.35*(ambient+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation);
+                    }
+                    rgb*=1-_Runner*i.surface.x*half3(.65,.53,.31);
                     rgb=lerp(rgb,half3(.073,.026,.015),_Lid*i.surface.z);
 
                     half edge=1-saturate(dot(n,eye));

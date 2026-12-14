@@ -1,0 +1,164 @@
+using UnityEngine;
+namespace Tehran {
+public sealed partial class ChaseGame {
+    Locker locker;
+    Transform cap;
+    int previewRunner,previewShirt;
+    bool dressing,upgrades,newRecord;
+    bool Panel=>dressing||upgrades||options||records;
+    float entered,finished,noticeUntil;
+    string notice;
+    static readonly Color[] dyes={new Color32(246,102,19,255),new Color32(12,169,160,255),
+        new Color32(198,24,51,255),new Color32(40,78,189,255),new Color32(92,36,137,255)};
+    static readonly string[] styles={"ﯽﺠﻧﺭﺎﻧ","ﻩﺯﻭﺮﯿﻓ","ﺭﺎﻧﺍ","ﺩﺭﻮﺟﻻ","ﻪﺸﻔﻨﺑ"};
+    void LoadLocker(){
+        locker=new Locker(PlayerPrefs.GetInt("purse"),PlayerPrefs.GetInt("owned",1),
+            PlayerPrefs.GetInt("runner"),PlayerPrefs.GetInt("shirt"));
+        // Arash shares the running skeleton. His cap is anchored to the head joint.
+        cap=Group("Arash",ali["Head"],Vector3.zero);
+        var blue=Cast.Paint(navy);
+        Oval(cap,blue,V(-.04f,.465f,.035f),V(.658f,.394f,.647f));
+        Oval(cap,teal,V(-.04f,.394f,-.21f),V(.6f,.054f,.44f));
+        Oval(cap,gold,V(-.04f,.666f,.035f),Vector3.one*.052f);
+        Oval(cap,gold,V(-.04f,.484f,-.286f),V(.112f,.112f,.028f));
+        RestoreLook();
+    }
+    void SaveLocker(){
+        PlayerPrefs.SetInt("purse",locker.Balance);PlayerPrefs.SetInt("owned",locker.Owned);
+        PlayerPrefs.SetInt("runner",locker.Runner);PlayerPrefs.SetInt("shirt",locker.Shirt);
+        PlayerPrefs.Save();
+    }
+    void RestoreLook(){
+        previewRunner=locker.Runner;previewShirt=locker.Shirt;Preview();
+    }
+    void Preview(){
+        cap.gameObject.SetActive(previewRunner==1);
+        ali.Dress(dyes[previewShirt],previewShirt,previewRunner);
+    }
+    void ClosePanel(){
+        options=records=dressing=upgrades=false;
+        noticeUntil=0;RestoreLook();
+    }
+    void Notify(bool success){
+        notice=success?"ﺪﺷ ﻡﺎﺠﻧﺍ":"ﺖﺴﯿﻧ ﯽﻓﺎﮐ ﻪﮑﺳ";
+        noticeUntil=Time.unscaledTime+1.25f;
+        if(success&&clips[Cue.Coin])sounds.PlayOneShot(clips[Cue.Coin],.45f);
+    }
+    static void Card(Rect r){
+        Round(Shift(r,0,6),new Color(.025f,.045f,.11f,.86f),24);
+        Round(r,honey,24);Round(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),navy,22);
+    }
+    void Purse(float x,float y){
+        Round(new Rect(x,y,119,38),honey,19);
+        Round(new Rect(x+2,y+2,115,34),navy,17);
+        Round(new Rect(x+7,y+6,26,26),honey,13);
+        Round(new Rect(x+11,y+10,18,18),new Color(.91f,.52f,.06f),9);
+        Round(new Rect(x+14,y+12,9,8),cream,5);
+        Letter(new Rect(x+33,y,82,38),Digits(locker.Balance),19,cream);
+    }
+    void Boutique(float top,float bottom){
+        float lift=26*(1-Locker.Reveal(Time.unscaledTime-entered));
+        float y=bottom-193+lift;
+        if(dressing){
+            Card(new Rect(13,y,374,182));
+            for(int i=0;i<2;i++){
+                if(Tile(new Rect(27+i*180,y+10,166,40),i==0?"ﯽﻠﻋ":"ﺵﺭﺁ",19,previewRunner==i?red:sea)){
+                    previewRunner=i;Preview();noticeUntil=0;
+                }
+            }
+            for(int i=0;i<Locker.Shirts;i++){
+                var swatch=new Rect(30+70*i,y+63,60,40);
+                if(GUI.Button(swatch,GUIContent.none,GUIStyle.none)){previewShirt=i;Preview();noticeUntil=0;}
+                Round(swatch,previewShirt==i?honey:sea,15);
+                Round(new Rect(swatch.x+3,swatch.y+3,54,34),dyes[i],13);
+                Letter(swatch,styles[i],13,Color.white);
+            }
+            int cost=locker.Price(previewShirt);
+            string label=cost==0?"ﺏﺎﺨﺘﻧﺍ":Digits(cost)+"  "+Labels.Coins+"  •  ﺪﯾﺮﺧ";
+            if(Tile(new Rect(26,y+117,167,47),label,17,red)){
+                if(locker.Equip(previewRunner,previewShirt)){SaveLocker();ClosePanel();Notify(true);}
+                else Notify(false);
+            }
+            if(Tile(new Rect(207,y+117,166,47),"ﺎﻘﺗﺭﺍ",18,sea)){
+                ClosePanel();upgrades=true;entered=Time.unscaledTime;
+            }
+        }else{
+            float h=Mathf.Min(508,bottom-top-79);
+            y=top+66+(bottom-top-79-h)*.5f+lift;
+            Card(new Rect(13,y,374,h));
+            Letter(new Rect(20,y+4,360,41),"ﺎﻫﺕﺭﺪﻗ ﯼﺎﻘﺗﺭﺍ",22,honey);
+            float row=(h-108)/7;
+            for(int i=0;i<7;i++){
+                float a=y+46+i*row;
+                int count=progress[i],cost=Locker.Cost(count);
+                Letter(new Rect(216,a,158,row),powerNames[i],17,tints[i]);
+                Letter(new Rect(137,a,78,row-7),Digits(Run.Rank(count))+" ﺢﻄﺳ",14,cream);
+                for(int j=0;j<3;j++)Round(new Rect(145+j*22,a+row-9,18,4),j<Run.Rank(count)?honey:sea,2);
+                var r=new Rect(25,a+2,103,row-9);
+                if(cost==0)Letter(r,"ﻞﻣﺎﮐ",17,honey);
+                else if(Tile(r,Digits(cost)+" "+Labels.Coins,15,sea)){
+                    bool ok=locker.Upgrade(progress,i);
+                    if(ok){PlayerPrefs.SetInt("pickup."+(Power)i,progress[i]);SaveLocker();}
+                    Notify(ok);
+                }
+            }
+            if(Tile(new Rect(96,y+h-54,208,39),"ﺱﺎﺒﻟ ﺪﻤﮐ",18,red)){
+                ClosePanel();dressing=true;entered=Time.unscaledTime;
+            }
+        }
+    }
+    void Icon(Rect r,bool cup){
+        if(Event.current.type!=EventType.Repaint)return;
+        float x=r.center.x,y=r.center.y;
+        if(cup){
+            Round(new Rect(x-22,y-14,44,19),honey,9);
+            Round(new Rect(x-18,y-11,36,11),sea,5);
+            Round(new Rect(x-4,y,8,15),honey,3);
+            Round(new Rect(x-15,y+12,30,6),honey,3);
+            Round(new Rect(x-14,y-17,28,25),honey,12);
+            Round(new Rect(x-17,y-18,34,5),cream,2);
+            Round(new Rect(x-9,y-11,5,10),cream,3);
+        }else{
+            Round(new Rect(x-17,y-6,34,23),cream,3);
+            Round(new Rect(x-9,y+1,8,16),navy,2);
+            Round(new Rect(x+3,y+1,9,10),sea,2);
+            for(int j=0;j<5;j++)Round(new Rect(x-22.5f+j*9,y-16,9,15),j%2==0?red:cream,4);
+        }
+    }
+    void Results(float top,float bottom){
+        bool pause=run.Paused;
+        float elapsed=Time.unscaledTime-finished;
+        float u=pause?1:Locker.Reveal(elapsed);
+        float h=Mathf.Min(358,bottom-top-24),y=(bottom+top-h)*.5f+(1-u)*40;
+        Round(new Rect(0,0,400,bottom+top),new Color(.01f,.03f,.12f,.4f*u),0);
+        Card(new Rect(25,y,350,h));
+        Letter(new Rect(33,y+9,334,47),pause?Labels.Pause:newRecord?"ﺪﯾﺪﺟ ﺩﺭﻮﮐﺭ":Labels.Lost,28,honey);
+        float count=pause?1:Locker.Reveal(elapsed*.44f);
+        Letter(new Rect(36,y+54,328,58),Digits(Mathf.RoundToInt(run.Score*count)),42,cream);
+        Letter(new Rect(35,y+111,330,31),Digits(best)+" "+Labels.Best+"    •    "+Digits((int)run.Distance)+" ﺮﺘﻣ",17,cream);
+        Purse(141,y+153);
+        Letter(new Rect(43,y+152,94,38),"+"+Digits(Mathf.RoundToInt(run.Coins*count)),19,honey);
+        if(!pause&&elapsed<1.3f){
+            for(int j=0;j<16;j++){
+                float a=j*2.4f,life=elapsed/1.3f;
+                Round(new Rect(196+Mathf.Sin(a)*life*211,y+157+Mathf.Cos(a)*life*161+life*life*93,7,9),
+                    new Color(1,.75f,.21f,1-life),4);
+            }
+        }
+        if(pause){
+            if(Tile(new Rect(40,y+h-144,151,43),MobileProfile.All[preset].Label+" • ﺖﯿﻔﯿﮐ",15,sea)){
+                ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
+            }
+            if(Tile(new Rect(209,y+h-144,151,43),buzz?Labels.BuzzOn:Labels.BuzzOff,15,sea))ToggleBuzz();
+        }else Letter(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ    •    "+Digits(run.Near)+" ﯽﻟﺎﺧ ﺎﺟ",16,cream);
+        if(Tile(new Rect(39,y+h-80,187,57),pause?Labels.Resume:Labels.Retry,24,red)){Begin();return;}
+        if(Tile(new Rect(237,y+h-80,122,57),"ﻪﻧﺎﺧ",21,sea)){
+            SaveLocker();music.Stop();voice.Stop();run=new Run();ready=true;tracking=false;close=sparkle=-1;
+            yard.gameObject.SetActive(true);Present();
+        }
+    }
+    void Badge(Rect r,string value,int size){
+        Round(r,navy,17);Letter(r,value,size,cream);
+    }
+}
+}

@@ -468,3 +468,25 @@ for(int frame=-640;frame<=740;frame++){
     }
 }
 Console.WriteLine("Phase 16 district pools, lighting, roof alignment and avenue traffic passed");
+
+var account=new Locker();
+Require(account.Has(0)&&account.Equip(1,0)&&account.Balance==0,"free runners");
+Require(!account.Equip(0,1)&&account.Runner==1&&!account.Has(1),"failed purchase rollback");
+for(int i=1;i<Locker.Shirts;i++){
+    for(int coinIndex=0;coinIndex<30*i;coinIndex++)account.Earn();
+    Require(account.Equip(1,i)&&account.Has(i)&&account.Balance==0,"shirt purchase");
+    Require(account.Equip(0,i)&&account.Balance==0,"no repurchase");
+    account=new Locker(account.Balance,account.Owned,account.Runner,account.Shirt);
+    Require(account.Has(i)&&account.Shirt==i,"locker restore");
+}
+var ranks=new int[Run.PowerCount];
+for(int i=0;i<ranks.Length;i++){
+    Require(!account.Upgrade(ranks,i)&&ranks[i]==0,"no overdraft");
+    for(int coinIndex=0;coinIndex<135;coinIndex++)account.Earn();
+    Require(account.Upgrade(ranks,i)&&ranks[i]==3&&account.Balance==90,"tier two");
+    Require(account.Upgrade(ranks,i)&&ranks[i]==8&&account.Balance==0,"tier three");
+    Require(!account.Upgrade(ranks,i)&&new Run(0,ranks).Level((Power)i)==3,"max level");
+}
+Require(!account.Equip(0,6)&&new Locker(-1,0,9,7).Shirt==0,"stored values");
+Require(Locker.Reveal(0)==0&&Locker.Reveal(.1f)>0&&Locker.Reveal(.3f)==1,"reward reveal");
+Console.WriteLine("Phase 17 runners, wardrobe, ownership restore, spend limits, seven upgrades and reveal passed");

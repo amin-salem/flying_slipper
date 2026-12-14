@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 16")]
+    [MenuItem("Flying Slipper/Prepare Phase 17")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -77,8 +77,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.16.0";
-        PlayerSettings.Android.bundleVersionCode=1600;
+        PlayerSettings.bundleVersion="0.17.0";
+        PlayerSettings.Android.bundleVersionCode=1700;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -180,7 +180,18 @@ public static class ChaseSetup {
                     if(renderer.sharedMesh.blendShapeCount<7)continue;
                     var map=renderer.sharedMaterial.GetTexture("_MainTex");
                     valid=map&&map.width>1&&map.height>1;
-                    if(name=="Ali")valid=valid&&map.width==1774&&map.height==887;
+                    if(name=="Ali"){
+                        valid=valid&&map.width==1774&&map.height==887;
+                        var mat=renderer.sharedMaterial;
+                        for(int style=0;style<Locker.Shirts;style++){
+                            actor.Dress(Color.cyan,style,1);
+                            if(!mat.HasProperty("_Jersey")||mat.GetFloat("_Style")!=style||
+                               mat.GetFloat("_Runner")!=1||mat.GetTexture("_MainTex")!=map)
+                                throw new IOException("Wardrobe binding failed");
+                        }
+                        actor.Dress(Color.white,0,0);
+                        Debug.Log("Phase 17 wardrobe shader and original atlas binding validated");
+                    }
                     if(valid)break;
                 }
                 if(!valid)throw new IOException(name+" character binding failed");
@@ -190,7 +201,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.16.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.17.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

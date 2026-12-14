@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Assets/Chase/Run.cs" />
+    <Compile Include="../Assets/Chase/Locker.cs" />
     <Compile Include="../Assets/Chase/FamilyChase.cs" />
     <Compile Include="../Assets/Chase/Powers.cs" />
     <Compile Include="../Assets/Chase/Course.cs" />

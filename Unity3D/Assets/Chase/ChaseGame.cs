@@ -29,6 +29,10 @@ public sealed partial class ChaseGame : MonoBehaviour {
     readonly float[] dialogue=new float[256];
     float speech;
     void Speak(Line line){
+        if(locker.Runner==1&&(line==Line.Wait||line==Line.Pause||line==Line.Dinner)){
+            line=line==Line.Pause?Line.Breath:Line.Quick;
+            run.SetCaption(line);
+        }
         speech=0;
         voice.Stop();voice.clip=phrases[line];
         if(!voice.clip)return;
@@ -134,7 +138,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         pot.gameObject.SetActive(false);
         LoadMarket();
         DressMarket();
-        BuildMarket();BuildDistricts();BuildPowers();
+        BuildMarket();BuildDistricts();BuildPowers();LoadLocker();
         run=new Run();
         for(int j=0;j<items.Length;j++)
             if(run.Items[j].Kind==Kind.Coin)items[j]=Instantiate(coin,transform);
@@ -152,6 +156,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void Feedback(Cue cue){
         if(clips[cue])sounds.PlayOneShot(clips[cue],cue==Cue.Coin?.4f:.74f);
         if(cue==Cue.Coin){
+            locker.Earn();PlayerPrefs.SetInt("purse",locker.Balance);
             int slot=run.Coins%coinTimes.Length;
             coinTimes[slot]=run.Time;
             coinOrigins[slot]=V(run.X,run.Ground+.85f+run.Height,.24f);
@@ -159,6 +164,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(cue==Cue.Land){dustAt=run.Time;landingSpot=V(run.X,run.Ground,0);}
         if(cue==Cue.Close)close=run.Time;
         if(cue==Cue.Lost){
+            newRecord=run.Score>best;finished=Time.unscaledTime;
             best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();music.Stop();
         }
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -173,7 +179,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     }
     void Begin(){
         if(launch>=0)return;
-        if(ready){options=records=false;launch=0;tracking=false;return;}
+        if(ready){if(Panel)return;noticeUntil=0;launch=0;tracking=false;return;}
         StartRun();
     }
     void StartRun(){
@@ -201,7 +207,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             if(launch>=1)launch=-1;
             Present();return;
         }
-        if(ready&&(options||records)&&Input.GetKeyDown(KeyCode.Escape)){options=records=false;return;}
+        if(ready&&Panel&&Input.GetKeyDown(KeyCode.Escape)){ClosePanel();return;}
         if(run.Capturing){run.Advance(Mathf.Min(.1f,Time.deltaTime));Present();return;}
         if(Input.GetKeyDown(KeyCode.Escape)&&(ready||!run.Alive)){Application.Quit();return;}
         if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.P)){
@@ -508,7 +514,12 @@ public sealed partial class ChaseGame : MonoBehaviour {
             GUI.DrawTexture(new Rect(0,0,400,Screen.height/w),Texture2D.whiteTexture);
             GUI.color=Color.white;return;
         }
-        if(ready){DrawMenu(top,bottom);return;}
+        if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
+        if(ready){
+            DrawMenu(top,bottom);
+            if(Time.unscaledTime<noticeUntil)Badge(new Rect(92,top+54,216,40),notice,18);
+            return;
+        }
         if(!run.Paused&&run.Caption>0&&(run.Alive||run.Capturing)){
             int id=(int)run.Reaction;
             var rect=new Rect(76,bottom-103,248,37);
@@ -516,36 +527,22 @@ public sealed partial class ChaseGame : MonoBehaviour {
             GUI.Label(rect,subtitles[id]+(id%2==0?"  •  ﻥﺎﻣﺎﻣ":"  •  ﺎﺑﺎﺑ"),text);
         }
         if(run.Capturing)return;
-        if(run.Paused||!run.Alive){
-            GUI.Box(new Rect(60,top+55,280,52),run.Paused?Labels.Pause:Labels.Lost,text);
-            GUI.Box(new Rect(42,top+112,316,44),Labels.Score+" "+run.Score+"   "+Labels.Best+" "+best,text);
-            if(GUI.Button(new Rect(100,bottom-160,200,42),MobileProfile.All[preset].Label+"  •  ﺖﯿﻔﯿﮐ",button)){
-                ApplyProfile((preset+1)%MobileProfile.All.Length);
-                PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
-            }
-            if(GUI.Button(new Rect(100,bottom-110,200,58),run.Paused?Labels.Resume:Labels.Retry,button))Begin();
-            if(GUI.Button(new Rect(108,bottom-48,184,39),buzz?Labels.BuzzOn:Labels.BuzzOff,button))ToggleBuzz();
-            if(GUI.Button(new Rect(12,top,87,44),"ﻪﻧﺎﺧ",button)){
-                PlayerPrefs.Save();music.Stop();voice.Stop();run=new Run();ready=true;tracking=false;close=sparkle=-1;
-                yard.gameObject.SetActive(true);Present();
-            }
-            return;
-        }
-        if(GUI.Button(new Rect(12,top,54,48),"II",button))Pause();
-        GUI.Box(new Rect(70,top,116,48),Labels.Lives+" "+run.Hearts,text);
-        GUI.Box(new Rect(266,top,122,48),Labels.Coins+" "+run.Coins,text);
+        if(run.Paused||!run.Alive){Results(top,bottom);return;}
+        if(Tile(new Rect(12,top,48,42),"II",19,red))Pause();
+        Badge(new Rect(70,top,92,42),Digits(run.Hearts)+" "+Labels.Lives,18);
+        Badge(new Rect(255,top,133,42),Digits(run.Coins)+" "+Labels.Coins,18);
         if(warning!=null||run.Time-close<.5f)
-            GUI.Box(new Rect(153,top+61,234,42),warning??Labels.Close,text);
+            Badge(new Rect(153,top+61,234,42),warning??Labels.Close,19);
         Timers(top);
-        GUI.Box(new Rect(12,bottom-51,126,40),run.Score.ToString(),text);
+        Badge(new Rect(12,bottom-51,126,40),Digits(run.Score),19);
         if(run.Chain>0){
             Color previous=GUI.color;
             GUI.color=Color.Lerp(new Color(1,.79f,.26f),Color.white,Cinematics.Pulse(run.Time-coinTimes[run.Coins%5],.18f));
-            GUI.Box(new Rect(148,bottom-51,90,40),"×"+run.Multiplier,text);
+            Badge(new Rect(148,bottom-51,90,40),"×"+Digits(run.Multiplier),19);
             GUI.DrawTexture(new Rect(150,bottom-15,86*run.ChainTime/Run.ChainWindow,3),Texture2D.whiteTexture);
             GUI.color=previous;
         }
-        GUI.Box(new Rect(248,bottom-51,140,40),((int)run.Distance)+" m",text);
+        Badge(new Rect(248,bottom-51,140,40),Digits((int)run.Distance)+" ﺮﺘﻣ",19);
     }
 }
 }

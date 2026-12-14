@@ -43,6 +43,7 @@ public sealed partial class Run {
     public Line Reaction {get;private set;}
     public float Caption {get;private set;}
     public event Action<Line> Speak;
+    internal void SetCaption(Line line)=>Reaction=line;
     uint familySeed;
     double nextVisit;
     float focusCooldown,slow,quiet;

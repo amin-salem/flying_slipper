@@ -12,6 +12,11 @@ public sealed class Cast {
     SkinnedMeshRenderer portrait;
     Material facePaint;
     readonly List<(Transform bone,Quaternion rest,float weight,int side,int digit)> fingers=new List<(Transform,Quaternion,float,int,int)>();
+    public void Dress(Color shirt,int style,int runner){
+        facePaint.SetColor("_Jersey",shirt);
+        facePaint.SetFloat("_Style",style);
+        facePaint.SetFloat("_Runner",runner);
+    }
     public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0,bool tethered=false){
         if(!portrait)return;
         float blink=CharacterMotion.Blink(time,actor);
