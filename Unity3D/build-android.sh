@@ -13,7 +13,7 @@ for tool in apksigner aapt; do
     [[ -x "$tools/$tool" ]] || { echo "Missing $tool in $tools" >&2; exit 2; }
 done
 mkdir -p Builds
-apk=Builds/Flying-Slipper-0.11.0.apk
+apk=Builds/Flying-Slipper-0.12.0.apk
 if [[ -f "$apk" ]]; then mv "$apk" "$apk.previous"; fi
 "$editor" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile Builds/android.log || {
     tail -80 Builds/android.log; exit 1;
@@ -21,5 +21,5 @@ if [[ -f "$apk" ]]; then mv "$apk" "$apk.previous"; fi
 python3 Checks/verify_native.py "$apk"
 "$tools/apksigner" verify --verbose "$apk"
 "$tools/aapt" dump badging "$apk" > Builds/badging.txt
-grep -E "^package: name='ir.flyingslipper.urp.playtest' versionCode='1100' versionName='0.11.0'" Builds/badging.txt
+grep -E "^package: name='ir.flyingslipper.urp.playtest' versionCode='1200' versionName='0.12.0'" Builds/badging.txt
 sha256sum "$apk" | tee "$apk.sha256"

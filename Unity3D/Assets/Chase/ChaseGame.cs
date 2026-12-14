@@ -13,7 +13,16 @@ public sealed partial class ChaseGame : MonoBehaviour {
     readonly Transform[] props=new Transform[2], shots=new Transform[2];
     readonly string[] legs={"Leg-1","Leg1"}, arms={"Upper-1","Upper1"}, calves={"Calf-1","Calf1"};
     public Camera view;
-    AudioSource sounds, music;
+    AudioSource sounds, music, voice;
+    readonly Dictionary<Line,AudioClip> phrases=new Dictionary<Line,AudioClip>();
+    static readonly string[] subtitles={
+        "!ﺎﺴﯾﺍﻭ ،ﯽﻠﻋ","؟ﻮﮐ ﻝﺮﺘﻨﮐ","!ﯽﮕﻧﺭﺯ ﻪﭼ","!ﺩﻮﺑ ﮏﯾﺩﺰﻧ",
+        "؟ﻮﮐ ﻦﻣ ﯽﯾﺎﭙﻣﺩ","!ﻒﻗﻮﺗ ﯼﻭﺭ ﻥﺰﺑ","!ﻩﺩﺮﺳ ﻡﺎﺷ","!ﻡﺭﺍﺪﻧ ﺲﻔﻧ"
+    };
+    void Speak(Line line){
+        voice.Stop();voice.clip=phrases[line];
+        if(voice.clip)voice.Play();
+    }
     readonly Dictionary<Cue,AudioClip> clips=new Dictionary<Cue,AudioClip>();
     bool ready=true, tracking, buzz=true;
     Vector2 origin;
@@ -37,7 +46,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void ApplyProfile(int index){
         var profile=MobileProfile.All[index];
         var pipeline=Resources.Load<RenderPipelineAsset>("Staged/"+profile.Name);
-        if(!pipeline)throw new System.InvalidOperationException("Run Prepare Phase 11 to generate "+profile.Name);
+        if(!pipeline)throw new System.InvalidOperationException("Run Prepare Phase 12 to generate "+profile.Name);
         preset=index;
         if(grading)grading.SetActive(index>0);
         view.allowHDR=index>0;
@@ -122,6 +131,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
         coin.gameObject.SetActive(false);
         for(int i=0;i<stars.Length;i++)stars[i]=Box(transform,gold,Vector3.zero,Vector3.one*.06f);
         sounds=gameObject.AddComponent<AudioSource>();music=gameObject.AddComponent<AudioSource>();
+        voice=gameObject.AddComponent<AudioSource>();voice.volume=.92f;
+        foreach(Line line in System.Enum.GetValues(typeof(Line)))
+            phrases[line]=Resources.Load<AudioClip>("Staged/family-"+line);
         music.clip=Resources.Load<AudioClip>("Staged/music");music.loop=true;music.volume=.21f;
         string[] names={"jump","whoosh","land","coin","hit","nearmiss","whoosh","windup","gameover"};
         for(int i=0;i<names.Length;i++)clips[(Cue)i]=Resources.Load<AudioClip>("Staged/sfx-"+names[i]);
@@ -152,14 +164,14 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void StartRun(){
         yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
-            run=new Run(Random.Range(1,int.MaxValue),progress);run.Picked+=CollectFeedback;run.Signal+=Feedback;ready=false;
+            run=new Run(Random.Range(1,int.MaxValue),progress);run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
             sparkle=close=-1;music.Play();
-        }else{run.Pause(false);music.UnPause();}
+        }else{run.Pause(false);music.UnPause();voice.UnPause();}
         tracking=false;
     }
     void Pause(){
         if(ready||run==null||!run.Alive)return;
-        PlayerPrefs.Save();run.Pause(true);tracking=false;music.Pause();
+        PlayerPrefs.Save();run.Pause(true);tracking=false;music.Pause();voice.Pause();
     }
     void OnApplicationPause(bool paused){if(paused)Pause();}
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
@@ -216,45 +228,66 @@ public sealed partial class ChaseGame : MonoBehaviour {
         foreach(var m in run.Items)
             if((m.Kind==Kind.Low||m.Kind==Kind.High)&&m.Parent==i&&m.At>run.Distance-7&&(next==null||m.At<next.At))next=m;
         float dz=next==null?100:(float)(next.At-run.Distance),eta=dz/run.Speed;
-        bool visible=ready||run.Pursuit>0;
+        var parent=i==0?run.Mum:run.Dad;
+        float tired=1-parent.Energy;
+        bool visible=ready||parent.Pressure>0;
         actor.Root.gameObject.SetActive(visible);shot.gameObject.SetActive(false);
         if(!visible&&eta>.62f)return;
         int s=i==0?1:-1;
-        float phase=run.Pace*2*Mathf.PI+i*1.35f, step=Mathf.Sin(phase);
+        float phase=parent.Cycle*2*Mathf.PI+i*1.35f, step=Mathf.Sin(phase);
         float stop=Ease(run.Caught,.1f,.82f), stride=1-stop;
-        float x=Mathf.Lerp(run.Follow*.74f+s*(.91f+.045f*step),run.X*.55f+s*.79f,stop);
-        float gap=Mathf.Lerp(1.65f+5.25f*(1-run.Pursuit)+i*.22f,-.38f,stop);
+        float x=Mathf.Lerp(parent.Track*.74f+s*(.91f+.045f*step),run.X*.55f+s*.79f,stop);
+        float gap=Mathf.Lerp(1.65f+5.25f*(1-parent.Pressure)+i*.22f,-.38f,stop);
         actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,Course.Floor(run.Distance-gap)+stride*(.066f*step*step+.21f*run.Hop),-gap);
         float yaw=Mathf.Lerp(180+11*(run.X-x),(s>0?0:360)+s*39,stop);
-        actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,yaw,2*step);
+        actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,yaw,(i==0?2:4)*step*stride);
         float wind=run.Alive?Mathf.Clamp01((1.38f-eta)/.76f)*Mathf.Clamp01((eta+.27f)/.6f):0;
         foreach(var entry in basePose[i])entry.Key.localRotation=entry.Value;
         actor.Sample(ready?1.13f+.13f*Mathf.Sin(Time.time*2+i):.12f+wind*1.13f);
-        void Pitch(string name,float radians){
+        void Pitch(string name,float radians,float gag=0){
             Transform bone=actor[name];
             basePose[i][bone]=bone.localRotation;
-            bone.Rotate(actor.Root.right,-radians*stride*Mathf.Rad2Deg,Space.World);
+            bone.Rotate(actor.Root.right,-(radians*stride+gag*stop)*Mathf.Rad2Deg,Space.World);
         }
         if(!ready){
-            Pitch("Chest",.16f+run.Duck*.38f+run.Stumble*.17f+.04f*Mathf.Cos(phase*2));Pitch("Head",-.08f);
+            float beat=Mathf.Sin(Mathf.PI*Ease(run.Caught,.32f,.99f));
+            bool search=run.Ending==Finale.LostSlipper;
+            bool freeze=run.Ending==Finale.FreezeFrame;
+            float laugh=Mathf.Abs(Mathf.Sin(run.Caught*16))*beat;
+            Pitch("Chest",.13f+tired*.19f+run.Duck*.38f+run.Stumble*.17f+.04f*Mathf.Cos(phase*2),
+                search&&i==0?.58f*beat:freeze?.04f:-.22f*laugh);
+            Pitch("Head",-.08f+.09f*tired,search?.44f*beat:-.14f*laugh);
             for(int j=-1;j<=1;j+=2){
                 float swing=j*step,recovery=Mathf.Max(0,j*Mathf.Cos(phase)),effort=1-.88f*wind;
                 Pitch("Leg"+j,-.45f*swing-.13f);
                 Pitch("Shin"+j,.15f+.72f*recovery);
                 Pitch("Foot"+j,-.09f-.25f*recovery);
-                Pitch("Arm"+j,(.46f*swing+.09f)*effort);
-                Pitch("Elbow"+j,-.72f*effort);
+                bool holding=j==(i==0?-1:1);
+                float gesture=freeze?(i==1&&holding?-1.35f:0):
+                    search?(holding?-.27f*beat:-.67f*beat):-(.82f+.5f*laugh);
+                Pitch("Arm"+j,((i==0?.55f:.38f)*swing+.09f)*effort,gesture);
+                Pitch("Elbow"+j,-.72f*effort,freeze?-.12f:-.55f);
             }
         }
         float clock=ready?Time.time:run.Time;
-        actor.Express(clock,wind*.72f+stop*.5f,ready?clock*1.7f:phase,0);
+        float speaking=run.Caption>0&&(int)run.Reaction%2==i?.28f*Mathf.Abs(Mathf.Sin(16*clock)):0;
+        actor.Express(clock,wind*.72f+stop*.5f+speaking,ready?clock*1.7f:phase,0);
         actor["Head"].Rotate(0,ready?5*Mathf.Sin(clock*1.7f+i):Mathf.Clamp((run.X-x)*7,-11,11)*stride,0,Space.Self);
+        // Mum searches the pavement while the slipper balances on Ali's head.
+        if(!ready&&!run.Alive&&run.Ending==Finale.LostSlipper&&i==0&&run.Caught>.25f){
+            float f=Ease(run.Caught,.25f,.76f);
+            prop.gameObject.SetActive(false);shot.gameObject.SetActive(true);
+            shot.position=Vector3.Lerp(prop.position,ali["Head"].position+V(0,.39f,0),f)+Vector3.up*(.86f*Mathf.Sin(f*Mathf.PI));
+            shot.rotation=Quaternion.Slerp(prop.rotation,Quaternion.Euler(0,20,9),f)*Quaternion.Euler(360*f,0,0);
+            shot.localScale=prop.lossyScale;return;
+        }
         prop.gameObject.SetActive(!run.Alive||ready||eta>.62f||eta<-.18f);
         if(!run.Alive||ready||eta>.62f||eta<-.18f)return;
         float u=1-eta/.62f;
+        float arc=i==0?.59f:.19f;
         shot.gameObject.SetActive(true);
-        shot.position=Vector3.LerpUnclamped(prop.position,V(run.X,run.Ground+(next.Kind==Kind.High?2.03f:.31f),0),u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*.43f);
-        shot.rotation=prop.rotation*Quaternion.Euler(-360*u,0,360*u);
+        shot.position=Vector3.LerpUnclamped(prop.position,V(run.X,run.Ground+(next.Kind==Kind.High?2.03f:.31f),0),u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*arc);
+        shot.rotation=prop.rotation*Quaternion.Euler(i==0?-360*u:-55*u,0,i==0?360*u:90*u);
         shot.localScale=prop.lossyScale*(1+u*.85f);
     }
     // The source clip covers 1.2 m per stride. Narrow the stance interval at
@@ -344,7 +377,20 @@ public sealed partial class ChaseGame : MonoBehaviour {
             var hand=ali[j==0?"Hand-1":"Hand1"];
             hand.Rotate((ready?breath*3:Mathf.Sin(run.Stride*3*Mathf.PI-.42f)*side*5)*(1-tuck),0,side*(air*8+trip*11));
         }
-        view.fieldOfView=ready?48:57+15*(run.Boost-1)+6*Mathf.Clamp01((run.Speed-7.6f)/5.1f)+Mathf.Abs(run.Lean)*1.25f-trip*2-caught*6;
+        if(!run.Alive){
+            float gag=Ease(run.Caught,.32f,.77f);
+            if(run.Ending==Finale.FreezeFrame){
+                // Dad presses pause. Ali holds a lopsided one-legged pose.
+                Aim(ali[legs[1]],V(.2f,.25f,-1),gag);
+                Aim(ali[arms[0]],V(-1,1,0),gag);
+                ali["Chest"].Rotate(0,0,-13*gag);
+            }else if(run.Ending==Finale.DinnerBell){
+                float bounce=Mathf.Abs(Mathf.Sin(run.Caught*16))*gag;
+                ali.Root.position+=Vector3.up*(.15f*bounce);
+                for(int j=0;j<2;j++)Aim(ali[arms[j]],V(j==0?-1:1,1.3f,0),gag);
+            }else ali["Head"].Rotate(-16*gag,0,11*gag);
+        }
+        view.fieldOfView=ready?48:57-4*run.Focus+15*(run.Boost-1)+6*Mathf.Clamp01((run.Speed-7.6f)/5.1f)+Mathf.Abs(run.Lean)*1.25f-trip*2-caught*6;
         float bump=run.Flash*Mathf.Sin(run.Time*90)*.07f;
         float chase=Mathf.SmoothStep(0,1,run.Pursuit/.7f);
         view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught)+bump,run.Ground+run.Altitude+2.55f+1.55f*chase+run.CameraY*.18f-.082f*land-2.21f*caught-.08f*trip,-4.66f-1.95f*chase+.89f*caught);
@@ -391,7 +437,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
     }
     void OnGUI(){
-        if(run==null||run.Capturing)return;
+        if(run==null)return;
         if(text==null){
             Font font=Resources.Load<Font>("Staged/Vazirmatn-Bold");
             text=new GUIStyle(GUI.skin.box){font=font,fontSize=20,alignment=TextAnchor.MiddleCenter};
@@ -407,6 +453,13 @@ public sealed partial class ChaseGame : MonoBehaviour {
             GUI.color=Color.white;return;
         }
         if(ready){DrawMenu(top,bottom);return;}
+        if(!run.Paused&&run.Caption>0&&(run.Alive||run.Capturing)){
+            int id=(int)run.Reaction;
+            var rect=new Rect(76,bottom-103,248,37);
+            Round(rect,navy,14);
+            GUI.Label(rect,subtitles[id]+(id%2==0?"  •  ﻥﺎﻣﺎﻣ":"  •  ﺎﺑﺎﺑ"),text);
+        }
+        if(run.Capturing)return;
         if(run.Paused||!run.Alive){
             GUI.Box(new Rect(60,top+55,280,52),run.Paused?Labels.Pause:Labels.Lost,text);
             GUI.Box(new Rect(42,top+112,316,44),Labels.Score+" "+run.Score+"   "+Labels.Best+" "+best,text);
@@ -417,7 +470,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             if(GUI.Button(new Rect(100,bottom-110,200,58),run.Paused?Labels.Resume:Labels.Retry,button))Begin();
             if(GUI.Button(new Rect(108,bottom-48,184,39),buzz?Labels.BuzzOn:Labels.BuzzOff,button))ToggleBuzz();
             if(GUI.Button(new Rect(12,top,87,44),"ﻪﻧﺎﺧ",button)){
-                PlayerPrefs.Save();music.Stop();run=new Run();ready=true;tracking=false;close=sparkle=-1;
+                PlayerPrefs.Save();music.Stop();voice.Stop();run=new Run();ready=true;tracking=false;close=sparkle=-1;
                 yard.gameObject.SetActive(true);Present();
             }
             return;

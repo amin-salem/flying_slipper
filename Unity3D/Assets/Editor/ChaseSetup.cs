@@ -13,7 +13,7 @@ public static class ChaseSetup {
     [InitializeOnLoadMethod]
     static void Boot(){
         EditorApplication.delayCall+=()=>{
-            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Scene)||!File.Exists(Stage+"ball.bytes"))
+            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Scene)||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"family-Wait.ogg"))
                 &&!UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) Prepare();
         };
     }
@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 11")]
+    [MenuItem("Flying Slipper/Prepare Phase 12")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -36,6 +36,8 @@ public static class ChaseSetup {
         Copy("Art/Alley/sky.png","sky.png");
         foreach(string name in new[]{"coin","jump","land","whoosh","hit","nearmiss","windup","gameover"})
             Copy("assets/sfx/"+name+".ogg","sfx-"+name+".ogg");
+        foreach(string name in System.Enum.GetNames(typeof(Tehran.Line)))
+            Copy("assets/sfx/family/"+name+".ogg","family-"+name+".ogg");
         Copy("assets/fonts/Vazirmatn-Bold.ttf","Vazirmatn-Bold.ttf");
         Copy("assets/fonts/OFL.txt","OFL.txt");
         Copy("assets/music/chase.ogg","music.ogg");
@@ -74,8 +76,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.11.0";
-        PlayerSettings.Android.bundleVersionCode=1100;
+        PlayerSettings.bundleVersion="0.12.0";
+        PlayerSettings.Android.bundleVersionCode=1200;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -120,7 +122,7 @@ public static class ChaseSetup {
         Prepare();
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.11.0.apk",BuildTarget.Android,BuildOptions.None);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.12.0.apk",BuildTarget.Android,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
     }
 }

@@ -255,3 +255,60 @@ pull.Advance(7.7);Put(pull,0,Kind.Coin,pull.Distance+4,1);Put(pull,1,Kind.Coin,p
 pull.Advance(1.5);Require(pull.Coins==1&&!pull.Active(Power.Magnet),"finish only existing pulls");
 var skipped=new Run();skipped.Advance(2);Require(skipped.Drops[0].Done&&skipped.Collected(Power.Magnet)==0,"missed pickup");
 Console.WriteLine("Overlapping protection, late magnet pulls and missed pickups passed");
+
+// Phase 12. Replay independent family decisions at both frame-rate extremes.
+static Run EmptyStreet(int seed){
+    var r=new Run(seed,powers:false);
+    foreach(var item in r.Items)item.Done=true;
+    return r;
+}
+var family=EmptyStreet(42);
+var said=new List<Line>();family.Speak+=said.Add;
+family.Input(Move.Right);family.Advance(.1);
+Require(family.Mum.Track>family.Dad.Track&&said.SequenceEqual(new[]{Line.Wait}),"opening reaction and tracking");
+family.Advance(3);
+Require(family.Mum.Energy<family.Dad.Energy&&family.Mum.Pressure<family.Dad.Pressure,"independent pursuit");
+float drained=family.Mum.Energy;
+family.Advance(3);
+Require(family.Pursuit==0&&family.Mum.Energy>drained&&said.Contains(Line.Breath),"rest and recover");
+Put(family,0,Kind.Low,family.Distance+.3);
+family.Advance(.32);
+Require(family.Mum.Pressure>family.Dad.Pressure&&family.Dad.Pressure>0,"sprint after stumble");
+var visits=new HashSet<Visit>();var endings=new HashSet<Finale>();
+for(int seed=0;seed<48;seed++){
+    var a=EmptyStreet(seed);var b=EmptyStreet(seed);
+    foreach(var r in new[]{a,b}){
+        double dt=r==a?1d/12:1d/120;
+        while(r.Visits==0&&r.Distance<160)r.Advance(dt);
+        Require(r.Visits==1&&r.Hearts==3,"first random encounter");
+        var caption=r.Caption;
+        r.Pause(true);r.Advance(5);r.Pause(false);
+        Require(r.Caption==caption,"paused caption");
+        r.Advance(1.1);
+        Require(r.Encounter==Visit.Dad?r.Dad.Pressure>.9f:r.Mum.Pressure>.9f,"encounter leader");
+        if(r.Encounter==Visit.Relay){
+            r.Advance(1.7);
+            Require(r.Dad.Pressure>.9f&&r.Mum.Pressure==0,"relay handoff");
+        }
+        visits.Add(r.Encounter);
+        r.Hearts=1;
+        Put(r,0,Kind.Low,r.Distance+.25);
+        int lost=0;r.Signal+=cue=>{if(cue==Cue.Lost)lost++;};
+        r.Advance(.1);
+        Require(r.Capturing&&r.VisitTime==0&&r.Caption>0,"encounter capture");
+        Require(r.Reaction==(r.Ending==Finale.LostSlipper?Line.Shoes:r.Ending==Finale.FreezeFrame?Line.Pause:Line.Dinner),"final line");
+        endings.Add(r.Ending);
+        r.Advance(2);Require(lost==1&&r.Pursuit==1,"capture resolves once");
+    }
+    Require(a.Encounter==b.Encounter&&a.Ending==b.Ending,"frame-rate independent family choices");
+}
+Require(visits.Count==3&&endings.Count==3,"family variants");
+Require(close.ClockRate<.6f,"near miss slow motion");
+float frozen=close.ClockRate;close.Pause(true);close.Advance(2);
+Require(close.ClockRate==frozen,"paused focus");close.Pause(false);
+close.Advance(.4);Require(close.ClockRate==1&&calls==1,"normal speed restored");
+foreach(var line in Enum.GetNames<Line>()){
+    var bytes=File.ReadAllBytes("../assets/sfx/family/"+line+".ogg");
+    Require(bytes.Length>4000&&System.Text.Encoding.ASCII.GetString(bytes,0,4)=="OggS","missing line "+line);
+}
+Console.WriteLine("48 seeds at 12 and 120 Hz, 3 encounters, 3 finales, stamina, recovery, slow motion and 8 voice files passed");

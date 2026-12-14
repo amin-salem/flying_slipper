@@ -22,7 +22,7 @@ public sealed partial class Run {
     public bool Capturing => !Alive && Capture<1.35f;
     public float Stumble => immune>.35f?(float)Math.Sin(Math.PI*(.88f-immune)/.53f):0;
     public float Speed => (float)(Math.Min(11.5,7.6+Distance*.014)+1.2*Math.Clamp((Distance-300)/600,0,1))*(1-.26f*Stumble)*Boost;
-    public float Pursuit=1, Clean, Follow, Pace;
+    public float Clean;
     public float X, Y, CameraX, CameraY, Lean, Slide, Landing, Flash, JumpTime, Stride, Time;
     public int Lane, Coins, Near, Clears, Hearts=3;
     public int Score=>BaseScore+bonus;
@@ -37,7 +37,7 @@ public sealed partial class Run {
     public Run(int seed=0,int[] progress=null,bool powers=true){
         PowersEnabled=powers;
         if(progress!=null)for(int j=0;j<Math.Min(PowerCount,progress.Length);j++)collected[j]=Math.Clamp(progress[j],0,8);
-        Seed=seed;
+        Seed=seed;InitFamily();
         for(int i=0;i<Items.Length;i++) Items[i]=new Marker();
         for(int i=0;i<3;i++) Fill(i);
     }
@@ -91,14 +91,17 @@ public sealed partial class Run {
     public void Advance(double seconds){
         while(seconds>1e-8&&!Paused&&(Alive||Capturing)){
             double dt=Math.Min(seconds,1.0/120);seconds-=dt;int before=BaseScore;bool twice=Alive&&Active(Power.Star);
-            Step((float)dt);
+            // Slow the entire simulation together. The envelope uses real, unpaused time.
+            float scale=ClockRate;
+            slow=Math.Max(0,slow-(float)dt);focusCooldown=Math.Max(0,focusCooldown-(float)dt);
+            Step((float)dt*scale);
             if(twice)bonus+=BaseScore-before;
         }
     }
     void Step(float dt){
         if(Capturing){
             Capture+=dt;Time+=dt;Flash=Math.Max(0,Flash-dt);immune-=dt;
-            Pursuit=Math.Min(1,Pursuit+dt*2.6f);Pace+=dt*2*(1-Caught);
+            FamilyTick(dt);
             Y=Math.Max(0,Y-dt*5);CameraX+=(X-CameraX)*dt*8;CameraY*=1-dt*9;
             if(!Capturing)Signal?.Invoke(Cue.Lost);
             return;
@@ -106,10 +109,6 @@ public sealed partial class Run {
         Time+=dt;Distance+=Speed*dt;
         Slip=Math.Max(0,Slip-dt);
         Clean+=dt;
-        float k=Math.Clamp((Clean-2.25f)/2.55f,0f,1f);
-        Pursuit=Math.Min(1-k*k*(3-2*k),Pursuit+dt*1.7f);
-        Pace+=dt*(1.59f+.047f*Speed);
-        Follow+=(CameraX-Follow)*dt*8;
         if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
         turn=Math.Min(1,turn+dt/(.13f+.02f*Math.Max(0,Math.Abs(Lane-startX/Width)-1)));
         X=startX+(Lane*Width-startX)*turn*turn*(3-2*turn);
@@ -117,7 +116,7 @@ public sealed partial class Run {
         CameraX+=(X-CameraX)*dt*11;
         Slide=Math.Max(0,Slide-dt);Landing=Math.Max(0,Landing-dt);
         Flash=Math.Max(0,Flash-dt);immune-=dt;buffer-=dt;
-        TickPowers(dt);
+        TickPowers(dt);FamilyTick(dt);
         if(JumpTime>0){
             JumpTime+=dt;
             Y=6*JumpTime*(Flight-JumpTime)/(Flight*Flight);
@@ -174,11 +173,11 @@ public sealed partial class Run {
             if(hit){
                 if(Absorb()){if(!obstacle)Clears++;continue;}
                 if(m.Kind==Kind.Gap)Slip=.36f;
-                Hearts--;Clean=0;immune=.88f;Flash=.32f;Signal?.Invoke(Cue.Hit);
+                Hearts--;Clean=0;immune=.88f;Flash=.32f;FamilyHit();Signal?.Invoke(Cue.Hit);
                 if(!Alive){buffer=0;return;}
             }else{
                 if(!obstacle)Clears++;
-                if(near){Near++;Signal?.Invoke(Cue.Close);}
+                if(near){Near++;CloseCall();Signal?.Invoke(Cue.Close);}
                 else if(!obstacle)Signal?.Invoke(Cue.Clear);
             }
         }
