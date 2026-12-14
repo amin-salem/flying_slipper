@@ -13,7 +13,7 @@ public static class ChaseSetup {
     [InitializeOnLoadMethod]
     static void Boot(){
         EditorApplication.delayCall+=()=>{
-            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Scene)||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"family-Wait.ogg"))
+            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"family-Wait.ogg"))
                 &&!UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) Prepare();
         };
     }
@@ -33,6 +33,7 @@ public static class ChaseSetup {
         foreach(string name in new[]{"Ali/Ali","Family/Mum","Family/Dad","Family/Slipper","Alley/Tehran"})
             Copy("Art/"+name+".glb",Path.GetFileName(name)+".bytes");
         foreach(string name in new[]{"coin","pot","ball"})Copy("Unity3D/Assets/Resources/"+name+".glb",name+".bytes");
+        Copy("Unity3D/Assets/Resources/AliPaint.png","AliAtlas.bytes");
         Copy("Art/Alley/sky.png","sky.png");
         foreach(string name in new[]{"coin","jump","land","whoosh","hit","nearmiss","windup","gameover"})
             Copy("assets/sfx/"+name+".ogg","sfx-"+name+".ogg");
@@ -76,8 +77,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.12.2";
-        PlayerSettings.Android.bundleVersionCode=1202;
+        PlayerSettings.bundleVersion="0.12.3";
+        PlayerSettings.Android.bundleVersionCode=1203;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
@@ -120,9 +121,25 @@ public static class ChaseSetup {
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
             throw new System.InvalidOperationException("Switch to Android before building.");
         Prepare();
+        var source=File.ReadAllBytes("Assets/Resources/AliPaint.png");
+        var staged=Resources.Load<TextAsset>("Staged/AliAtlas");
+        if(!staged||!System.Linq.Enumerable.SequenceEqual(source,staged.bytes))
+            throw new IOException("Ali atlas staging mismatch");
+        var atlas=Cast.LoadAliPaint();
+        var paint=Cast.Paint(Color.white,atlas);
+        if(paint.GetTexture("_MainTex")!=atlas)
+            throw new IOException("Ali texture binding failed");
+        UnityEngine.Object.DestroyImmediate(paint);
+        UnityEngine.Object.DestroyImmediate(atlas);
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.12.2.apk",BuildTarget.Android,BuildOptions.None);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.12.3.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
+        bool included=false;
+        foreach(var pack in report.packedAssets)
+            foreach(var entry in pack.contents)
+                if(string.Equals(entry.sourceAssetPath,Stage+"AliAtlas.bytes",System.StringComparison.OrdinalIgnoreCase)&&entry.packedSize>0)included=true;
+        if(!included)throw new IOException("Ali atlas missing from player data");
+        Debug.Log("Ali atlas decoded, bound and packed");
     }
 }

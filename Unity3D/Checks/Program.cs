@@ -25,6 +25,9 @@ Require(game.Y>0&&game.JumpTime<.1,"landing buffer");
 game.Pause(true);double at=game.Distance;game.Advance(20);Require(at==game.Distance,"pause");
 game.Pause(false);game.Input(Move.Slide);game.Advance(.18);Require(game.Y==0&&game.Slide>0,"drop");
 game.Advance(90);Require(!game.Alive,"unattended run should end");
+var aliPNG=File.ReadAllBytes("Assets/Resources/AliPaint.png");
+Require(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(aliPNG))==
+    "C0979BEB5AA230AB768C79BD3E6E4739F2B0B3EC391BA75367E871F655AD622B","Ali artwork changed");
 foreach(string path in new[]{"Art/Ali/Ali","Art/Family/Mum","Art/Family/Dad","Art/Family/Slipper","Art/Alley/Tehran","Unity3D/Assets/Resources/pot","Unity3D/Assets/Resources/coin","Unity3D/Assets/Resources/ball"}){
     string file="../"+path+".glb";
     byte[] bytes;

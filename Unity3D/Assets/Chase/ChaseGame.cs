@@ -16,12 +16,20 @@ public sealed partial class ChaseGame : MonoBehaviour {
     AudioSource sounds, music, voice;
     readonly Dictionary<Line,AudioClip> phrases=new Dictionary<Line,AudioClip>();
     static readonly string[] subtitles={
-        "!ﺎﺴﯾﺍﻭ ،ﯽﻠﻋ","؟ﻮﮐ ﻝﺮﺘﻨﮐ","!ﯽﮕﻧﺭﺯ ﻪﭼ","!ﺩﻮﺑ ﮏﯾﺩﺰﻧ",
-        "؟ﻮﮐ ﻦﻣ ﯽﯾﺎﭙﻣﺩ","!ﻒﻗﻮﺗ ﯼﻭﺭ ﻥﺰﺑ","!ﻩﺩﺮﺳ ﻡﺎﺷ","!ﻡﺭﺍﺪﻧ ﺲﻔﻧ"
+        "!ﻢﻨﯿﺒﺑ ﺎﺴﯾﺍﻭ !ﯽﻠﻋ",
+        "؟ﻮﮐ ﻝﺮﺘﻨﮐ !ﯽﻠﻋ",
+        "!ﻥﻮﻄﯿﺷ ﯼﺍ",
+        "!ﺩﻮﺑ ﮏﯾﺩﺰﻧ !ﺥﺁ",
+        "؟ﻮﮐ ﻢﯿﯾﺎﭙﻣﺩ",
+        "!ﻒﻗﻮﺗ ﻭﺭ ﻥﺰﺑ",
+        "!ﺪﺷ ﺩﺮﺳ ﻡﺎﺷ !ﯽﻠﻋ",
+        "!ﻡﺭﺍﺪﻧ ﺲﻔﻧ !ﯼﺍﻭ"
     };
     void Speak(Line line){
         voice.Stop();voice.clip=phrases[line];
-        if(voice.clip)voice.Play();
+        if(!voice.clip)return;
+        voice.panStereo=(int)line%2==0?-.12f:.12f;
+        voice.Play();
     }
     readonly Dictionary<Cue,AudioClip> clips=new Dictionary<Cue,AudioClip>();
     bool ready=true, tracking, buzz=true;
@@ -167,6 +175,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void OnApplicationPause(bool paused){if(paused)Pause();}
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
     void Update(){
+        if(music&&voice)
+            music.volume=Mathf.MoveTowards(music.volume,voice.isPlaying?.105f:.21f,
+                Time.unscaledDeltaTime*(voice.isPlaying?1.6f:.35f));
         if(launch>=0){
             launch+=Time.unscaledDeltaTime/LaunchTime;
             if(ready&&launch>=.5f)StartRun();

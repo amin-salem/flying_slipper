@@ -58,8 +58,20 @@ public sealed class Cast {
     }
     public static Material Paint(Color color,Texture map=null){
         var m=new Material(Resources.Load<Shader>("Street"));
-        m.SetColor("_Tint",color);if(map)m.mainTexture=map;
+        m.SetColor("_Tint",color);if(map)m.SetTexture("_MainTex",map);
         return m;
+    }
+    // Keep the original non-power-of-two UV layout and bypass platform texture overrides.
+    public static Texture2D LoadAliPaint(){
+        var png=Resources.Load<TextAsset>("Staged/AliAtlas");
+        if(!png)throw new FormatException("Missing AliAtlas.bytes");
+        var map=new Texture2D(2,2,TextureFormat.RGBA32,true,false);
+        if(!map.LoadImage(png.bytes,true)||map.width!=1774||map.height!=887)
+            throw new FormatException("Ali atlas decode failed");
+        map.name="Ali portrait and clothing";
+        map.wrapMode=TextureWrapMode.Clamp;
+        map.filterMode=FilterMode.Trilinear;
+        return map;
     }
     public Cast(string key,Transform parent){
         actor=key=="Ali"?0:key=="Mum"?1:key=="Dad"?2:-1;
@@ -67,7 +79,7 @@ public sealed class Cast {
         var data=new Glb(Resources.Load<TextAsset>("Staged/"+key).bytes);
         var d=data.Doc;
         Texture2D texture=null;
-        if(key=="Ali")texture=Resources.Load<Texture2D>("AliPaint");
+        if(key=="Ali")texture=LoadAliPaint();
         else if(d["images"]!=null){
             texture=new Texture2D(2,2,TextureFormat.RGBA32,true);
             if(!texture.LoadImage(data.Picture(),true))throw new FormatException(key+" image");
@@ -77,7 +89,7 @@ public sealed class Cast {
             var p=m["pbrMetallicRoughness"];
             var c=p["baseColorFactor"]?.ToObject<float[]>();
             materials.Add(Paint(c==null?Color.white:new Color(c[0],c[1],c[2],c[3]).gamma,
-                p["baseColorTexture"]==null?null:texture));
+                (key=="Ali"&&(string)m["name"]=="Paint")||p["baseColorTexture"]!=null?texture:null));
         }
         nodes=new Transform[((JArray)d["nodes"]).Count];
         for(int i=0;i<nodes.Length;i++){
