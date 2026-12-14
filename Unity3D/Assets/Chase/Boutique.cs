@@ -5,7 +5,7 @@ public sealed partial class ChaseGame {
     Transform cap;
     int previewRunner,previewShirt;
     bool dressing,upgrades,newRecord;
-    bool Panel=>dressing||upgrades||options||records;
+    bool Panel=>book||dressing||upgrades||options||records;
     float entered,finished,noticeUntil;
     string notice;
     static readonly Color[] dyes={new Color32(246,102,19,255),new Color32(12,169,160,255),
@@ -16,7 +16,7 @@ public sealed partial class ChaseGame {
             PlayerPrefs.GetInt("runner"),PlayerPrefs.GetInt("shirt"));
         // Arash shares the running skeleton. His cap is anchored to the head joint.
         cap=Group("Arash",ali["Head"],Vector3.zero);
-        var blue=Cast.Paint(navy);
+        var blue=hat=Cast.Paint(navy);
         Oval(cap,blue,V(-.04f,.465f,.035f),V(.658f,.394f,.647f));
         Oval(cap,teal,V(-.04f,.394f,-.21f),V(.6f,.054f,.44f));
         Oval(cap,gold,V(-.04f,.666f,.035f),Vector3.one*.052f);
@@ -24,6 +24,7 @@ public sealed partial class ChaseGame {
         RestoreLook();
     }
     void SaveLocker(){
+        PlayerPrefs.SetString("season.v1",JsonUtility.ToJson(journal));
         PlayerPrefs.SetInt("purse",locker.Balance);PlayerPrefs.SetInt("owned",locker.Owned);
         PlayerPrefs.SetInt("runner",locker.Runner);PlayerPrefs.SetInt("shirt",locker.Shirt);
         PlayerPrefs.Save();
@@ -32,10 +33,12 @@ public sealed partial class ChaseGame {
         previewRunner=locker.Runner;previewShirt=locker.Shirt;Preview();
     }
     void Preview(){
-        cap.gameObject.SetActive(previewRunner==1);
+        cap.gameObject.SetActive(previewRunner!=0);
+        hat.SetColor("_Tint",previewRunner==2?red:navy);
         ali.Dress(dyes[previewShirt],previewShirt,previewRunner);
     }
     void ClosePanel(){
+        book=false;pass=confirm="";
         options=records=dressing=upgrades=false;
         noticeUntil=0;RestoreLook();
     }
@@ -61,8 +64,10 @@ public sealed partial class ChaseGame {
         float y=bottom-193+lift;
         if(dressing){
             Card(new Rect(13,y,374,182));
-            for(int i=0;i<2;i++){
-                if(Tile(new Rect(27+i*180,y+10,166,40),i==0?"ﯽﻠﻋ":"ﺵﺭﺁ",19,previewRunner==i?red:sea)){
+            for(int i=0;i<3;i++){
+                bool locked=i==2&&journal.Level<3;
+                if(Tile(new Rect(26+i*119,y+10,110,40),i==0?"ﯽﻠﻋ":i==1?"ﺵﺭﺁ":locked?"ﻪﺳ ﺢﻄﺳ":"ﺎﻤﯿﻧ",16,previewRunner==i?red:sea)){
+                    if(locked)continue;
                     previewRunner=i;Preview();noticeUntil=0;
                 }
             }
@@ -150,10 +155,11 @@ public sealed partial class ChaseGame {
                 ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
             }
             if(Tile(new Rect(209,y+h-144,151,43),buzz?Labels.BuzzOn:Labels.BuzzOff,15,sea))ToggleBuzz();
-        }else Letter(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ    •    "+Digits(run.Near)+" ﯽﻟﺎﺧ ﺎﺟ",16,cream);
+        }else if(lastBonus>0)Letter(new Rect(35,y+h-146,330,46),Digits(journal.Level)+" ﺪﯾﺪﺟ ﺢﻄﺳ   •   ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ",17,honey);
+        else Letter(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ    •    "+Digits(run.Near)+" ﯽﻟﺎﺧ ﺎﺟ",16,cream);
         if(Tile(new Rect(39,y+h-80,187,57),pause?Labels.Resume:Labels.Retry,24,red)){Begin();return;}
         if(Tile(new Rect(237,y+h-80,122,57),"ﻪﻧﺎﺧ",21,sea)){
-            SaveLocker();StopAudio();run=new Run();ready=true;tracking=false;close=sparkle=-1;
+            SaveLocker();StopAudio();race=null;sessionTicket=null;run=new Run();ready=true;tracking=false;close=sparkle=-1;
             yard.gameObject.SetActive(true);Present();
         }
     }

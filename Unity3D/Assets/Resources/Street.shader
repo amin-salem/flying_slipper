@@ -12,6 +12,7 @@ Shader "Tehran/Street"
         _Metal("Glazed", Float) = 0
         _Jewel("Pickup", Float) = 0
         _Street("Alley", Float) = 0
+        _Ghost("Ghost", Float) = 0
         _Sky("Unlit", Float) = 0
     }
     SubShader {
@@ -33,7 +34,7 @@ Shader "Tehran/Street"
             float4 _TehranLight;
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _Jersey;
-                half _Style, _Runner;
+                half _Style, _Runner, _Ghost;
                 half _Sky, _Character, _Lid, _Water, _Metal, _Street, _Jewel;
             CBUFFER_END
             half _ChaseDetail, _Sprint;
@@ -57,6 +58,10 @@ Shader "Tehran/Street"
                 return o;
             }
             half4 frag(Data i):SV_Target {
+                if(_Ghost>.5){
+                    clip(frac((i.clip.x+i.clip.y*2)*.25)-.48);
+                    return half4(.06,.85,1.3,1);
+                }
                 half3 albedo=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb*i.color;
                 half dusk=_TehranLight.x, night=_TehranLight.y;
                 half3 haze=lerp(lerp(half3(1,.84,.68),half3(.98,.42,.23),dusk),half3(.065,.092,.21),night);

@@ -203,3 +203,22 @@ class OtpCode(Base):
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ChaseProfile(Base):
+    __tablename__ = "chase_profiles"
+    player_id: Mapped[str] = mapped_column(ForeignKey("players.id", ondelete="CASCADE"), primary_key=True)
+    revision: Mapped[int] = mapped_column(default=0)
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    follows: Mapped[list] = mapped_column(JSON, default=list)
+    ticket: Mapped[str] = mapped_column(String(32), default="")
+    opened: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class ChaseBest(Base):
+    __tablename__ = "chase_bests"
+    player_id: Mapped[str] = mapped_column(ForeignKey("players.id", ondelete="CASCADE"), primary_key=True)
+    period: Mapped[int] = mapped_column(primary_key=True)
+    meters: Mapped[int]
+    trace: Mapped[list] = mapped_column(JSON)
+    __table_args__ = (Index("ix_chase_board", "period", "meters"),)

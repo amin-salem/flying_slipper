@@ -1,6 +1,20 @@
-# Flying Slipper · Phase 18
+# Flying Slipper · Phases 19 and 20
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## Phases 19 and 20 playtest
+
+Tap باشگاه in the courtyard. Daily gifts follow Tehran midnight. Complete runs to accumulate XP, coins, distance and obstacle clears. Claim the three daily objectives and login gift for a box. A level or milestone also earns a box. The seasonal track rotates every quarter, starting around March 21. A box unlocks one missing slipper colour and five coins. After completing the collection each box gives 10–25 coins. Select a colour for the courtyard slipper and Mum’s throws. Nima unlocks at level three as a red-cap variant of the existing rig.
+
+Under رقابت, select مسابقه با رکورد خودم twice, finishing a run each time. The second run replays the best trace on the same course. Ghosts fade out of the way when overlapping. The local race and all progression work without signing in.
+
+### Optional online competition
+
+The existing API host is https://flyingslippers.liara.run. The new /v1/chase routes require the matching server revision and migration 0004. A GitHub Android release does not deploy the API. Test on a staging database before rollout. Keep production credentials outside the repository. The server start script runs alembic upgrade head. To test offline from server, install requirements-dev.txt and use python -m pytest.
+
+Choose a username starting with a Latin letter, 3–16 letters, numbers or underscores, and a 6–64 character password. Credentials are sent over HTTPS only on explicit sign-up or sign-in. Session tokens stay in memory. Signing out leaves on-device progress in place. Account saves and restores are explicit, confirmed snapshots with stale-write protection. These saves are separate from legacy game data. Local ghost recordings stay on the device.
+
+Weekly runs use a common Saturday Tehran seed and disable boosts. Only starting a ranked run submits gameplay samples to the server. Other players can see the public player code, ranked distance and weekly ghost. Follow another code to compare weekly scores, then tap their row to challenge their recorded run. Global and weekly lists show the top ten. Traces sample five times per second, with a 40-minute limit. Distance uses the last sample, rounded down to metres. Server tickets are single-use. Time, speed and missed-gate checks are basic plausibility filters, not authoritative physics. Keep prizes non-monetary. Failed uploads require another ranked run.
 
 ## Phase 18 playtest
 
@@ -79,7 +93,7 @@ The build validates the three skinned characters and original texture. On a devi
 
 1. Clone the full feature/flying-slipper-3d branch. Keep Art, assets and Unity3D together.
 2. Open Unity3D in Unity Hub with 6000.0.62f1 and allow package resolution. The manifest selects URP 17.0.4. Use the classic Input Manager or Both for Active Input Handling.
-3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 18. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
+3. On a clean first launch, the editor setup creates Assets/Generated/Chase.unity and the URP assets. If the scene is absent, use Flying Slipper → Prepare Phase 20. Running that command regenerates the scene and stages assets again. Make scene edits in a copy.
 4. Choose portrait 9:19.5 in Game view, press Play and select شروع. Use arrows, Space, taps or swipes. P pauses. Change the vibration toggle at the menu or during pause.
 
 The startup script loads the existing GLBs, including the compressed model exports, from this checkout. The editor stages the original Art/Ali/AliPaint.png as AliAtlas.bytes. The native loader decodes the original 1774 × 887 PNG directly and binds it to the character material. The Android build checks both material binding and packed asset inclusion. The editor stages meshes, sound effects, music, font and skyline as local Resources. The static Persian labels use pre-shaped presentation forms for IMGUI. The original AlleyTrial component is retained separately and is not placed in the generated chase scene.
@@ -92,13 +106,13 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.18.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.20.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 
 ## Phase 9A and 9B
 
-The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 18.
+The Android player targets 60 FPS. Change quality at the menu or while paused. An explicit choice overrides the memory-based default on subsequent starts. The editor generates these URP assets during Prepare Phase 20.
 
 | Preset | Render scale | MSAA | Main shadow map | Distance |
 |---|---|---|---|---|
@@ -112,7 +126,7 @@ For device acceptance, check the family in the menu and capture close-up, check 
 
 ## Phases 9C, 9D and 9E
 
-Prepare Phase 18 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
+Prepare Phase 20 stages the football, creates the camera and saves the warm afternoon volume. Regenerate an earlier scene before using it. In the courtyard, شروع starts the chase, تنظیمات changes graphics and vibration, and رکورد shows the local best score. خانه returns from pause or the results screen. The warm transition covers the switch between the courtyard pose and the first running frame.
 
 The three pooled 64 m sections rearrange the original eight house fronts per side. The first stretch keeps its approved order. Different arrangements reuse the same brickwork, turquoise doors, window boxes, coolers, cables and skyline. Trees and hanging fabric move on separate pivots. Low quality shortens the drawing distance, shows one laundry line per block and skips the HDR volume. Medium and High add bloom, grading and a soft vignette. The shader adds ground contact shading, sprint edge shading, tile highlights and rippling water.
 
@@ -150,7 +164,7 @@ Mum follows lane changes quickly and sprints with the slipper. Dad carries the r
 
 An unprotected close call briefly slows simulation to 45% over a 380 ms effect with a three-second cooldown. Pause freezes this clock. On capture, look for the misplaced slipper, Dad freezing Ali with the remote or the family's dinner celebration.
 
-The eight Iranian Persian reactions in `assets/sfx/family` are offline neural speech. Piper fa_IR-amir-medium and fa_IR-ganji-medium were used with custom phonemes, prosody, Praat pitch and formant changes and loudness normalization. The voices remain synthetic. Source model cards are at https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR. Replace the mono Ogg files with voiced takes under the same names and rerun Flying Slipper → Prepare Phase 18. Check the mix with music, captions, arm poses, slipper placement and chase camera on Android. The رکورد screen and upgrade progress remain available.
+The eight Iranian Persian reactions in `assets/sfx/family` are offline neural speech. Piper fa_IR-amir-medium and fa_IR-ganji-medium were used with custom phonemes, prosody, Praat pitch and formant changes and loudness normalization. The voices remain synthetic. Source model cards are at https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR. Replace the mono Ogg files with voiced takes under the same names and rerun Flying Slipper → Prepare Phase 20. Check the mix with music, captions, arm poses, slipper placement and chase camera on Android. The رکورد screen and upgrade progress remain available.
 
 ## Checks and limitations
 

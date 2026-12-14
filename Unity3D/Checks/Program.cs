@@ -515,3 +515,38 @@ foreach(int hz in new[]{12,30,60,120}){
 }
 Require(Run.Intensity(1,14,0)>Run.Intensity(0,14,0)&&Run.Intensity(1,14,1)<Run.Intensity(1,14,0),"adaptive score");
 Console.WriteLine("Phase 18 waveform levels, synchronized music, speech, steps and chase intensity passed");
+
+var quest=new Season();
+var startDay=new DateTime(2026,12,14,20,29,59,DateTimeKind.Utc);
+quest.Refresh(startDay);
+Require(quest.Claim(0)==5&&quest.Claim(0)==0&&quest.Claim(1)==0,"daily claim guard");
+quest.Refresh(startDay.AddSeconds(1));
+Require(quest.Claim(0)==7,"Tehran rollover");
+quest.Refresh(startDay);
+Require(quest.Claim(0)==0,"clock rollback");
+quest.Finish(2500,100,80);
+Require(quest.Claim(6)==0,"level gate");
+quest.Finish(1200,100,40);
+int boxesBefore=quest.boxes;
+foreach(int id in new[]{3,2,1,7,5,6})Require(quest.Claim(id)>0&&quest.Claim(id)==0,"mission claim "+id);
+Require(quest.boxes==boxesBefore+4,"daily and milestone chests");
+for(int j=0;j<4;j++)Require(quest.Open(0)==5,"unique pair");
+Require(quest.pairs==31&&quest.Open(95)==25,"collection complete");
+quest.Refresh(startDay.AddDays(100));
+Require(quest.streak==0&&quest.eventMeters==0&&quest.Taken(5),"season change");
+Require(new Locker(0,1,2,0).Runner==2,"Nima");
+foreach(int hz in new[]{12,30,60,120}){
+    var r=EmptyStreet(42);
+    r.Track=new RaceTrack();
+    r.Input(Move.Right);
+    for(int j=0;j<hz*5;j++)r.Advance(1d/hz);
+    Require(r.Track.Samples.Count==25,"ghost frequency "+hz);
+    r.Pause(true);r.Advance(3);Require(r.Track.Samples.Count==25,"ghost pause");
+    int last=0;
+    foreach(int v in r.Track.Samples){
+        int dm=v/1000;
+        Require(dm-last>=1&&dm-last<=29&&dm-last<=16+dm*.003&&v%1000<=269,"race bounds");
+        Require(Math.Abs(RaceTrack.X(v)-r.X)<.06&&RaceTrack.Y(v)==0,"ghost pose");last=dm;
+    }
+}
+Console.WriteLine("Phase 19 and 20 daily rollover, rewards, collection, race trace and pause passed");

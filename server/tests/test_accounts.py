@@ -84,10 +84,10 @@ async def test_username_password(client):
                               headers=other["headers"])
     assert taken.status_code == 409
     bad = await client.post("/v1/account/login/password",
-                            json={"username": "shaitoon_1", "password": "abc123", "device_id": "d2"})
+                            json={"username": "shaitoon_1", "password": "abc123", "device_id": "device-2"})
     assert bad.status_code == 401
     ok = await client.post("/v1/account/login/password",
-                           json={"username": "SHAITOON_1", "password": "newpass1", "device_id": "d2"})
+                           json={"username": "SHAITOON_1", "password": "newpass1", "device_id": "device-2"})
     assert ok.status_code == 200 and ok.json()["player_id"] == p["player_id"]
 
 
@@ -105,10 +105,10 @@ async def test_email_password(client):
                               headers=other["headers"])
     assert taken.status_code == 409
     wrong = await client.post("/v1/account/login/email",
-                              json={"email": "amin@gmail.com", "password": "nope99", "device_id": "x1"})
+                              json={"email": "amin@gmail.com", "password": "nope99", "device_id": "device-1"})
     assert wrong.status_code == 401
     ok = await client.post("/v1/account/login/email",
-                           json={"email": "AMIN@gmail.com", "password": "secret1", "device_id": "x1"})
+                           json={"email": "AMIN@gmail.com", "password": "secret1", "device_id": "device-1"})
     assert ok.status_code == 200 and ok.json()["player_id"] == p["player_id"]
     cfg = (await client.get("/v1/config")).json()
     assert cfg["sms_enabled"] is True  # dev + fake provider

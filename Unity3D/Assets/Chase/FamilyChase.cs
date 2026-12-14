@@ -104,7 +104,7 @@ public sealed partial class Run {
             .009f*(take%3-1);
     }
     public static Line Address(Line line,int runner){
-        if(runner!=1)return line;
+        if(runner==0)return line;
         return line switch{Line.Wait or Line.Dinner=>Line.Quick,Line.Remote=>Line.Close,_=>line};
     }
 }

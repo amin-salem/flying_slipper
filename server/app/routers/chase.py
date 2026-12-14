@@ -1,0 +1,204 @@
+"""Opt-in Unity competition. Only timed runs feed the boards, never cloud snapshots."""
+from datetime import timedelta
+from typing import Annotated
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..config import get_settings
+from ..db import get_session
+from ..models import ChaseBest, ChaseProfile, Player, new_id, utcnow
+from ..security import current_player
+
+router = APIRouter(prefix="/v1/chase")
+DB = Annotated[AsyncSession, Depends(get_session)]
+User = Annotated[Player, Depends(current_player)]
+
+
+def week(now):
+    # Saturday in Tehran starts a fresh course.
+    return ((now + timedelta(hours=3, minutes=30)).date().toordinal() + 1) // 7
+
+
+async def profile(db, user):
+    row = await db.scalar(select(ChaseProfile).where(ChaseProfile.player_id == user.id).with_for_update())
+    if not row:
+        row = ChaseProfile(player_id=user.id)
+        db.add(row)
+        await db.flush()
+    return row
+
+
+class Change(BaseModel):
+    revision: int = Field(ge=0)
+    save: str = Field(min_length=2, max_length=16000)
+
+
+@router.post("/save")
+async def save(body: Change, db: DB, user: User):
+    result = await db.execute(update(ChaseProfile).where(
+        ChaseProfile.player_id == user.id, ChaseProfile.revision == body.revision
+    ).values(snapshot={"save": body.save}, revision=body.revision+1))
+    if result.rowcount != 1:
+        raise HTTPException(409, "refresh_before_save")
+    await db.commit()
+    return {"revision": body.revision+1}
+
+
+class Friend(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+
+@router.post("/friend")
+async def friend(body: Friend, db: DB, user: User):
+    code = body.code.strip().upper()
+    other = await db.scalar(select(Player).join(ChaseProfile).where(
+        Player.invite_code == code, Player.banned.is_(False)))
+    if not other or other.id == user.id:
+        raise HTTPException(404, "no_rival")
+    row = await profile(db, user)
+    if code not in row.follows:
+        if len(row.follows) >= 50:
+            raise HTTPException(409, "full")
+        row.follows = row.follows + [code]
+    await db.commit()
+    return {"code": code}
+
+
+def visible():
+    return (Player.banned.is_(False), Player.suspicious < get_settings().suspicious_threshold)
+
+
+@router.get("/hub")
+async def hub(db: DB, user: User):
+    row = await profile(db, user)
+    period = week(utcnow())
+
+    async def board(key, friends=False):
+        q = select(Player.invite_code, ChaseBest.meters).join(
+            ChaseBest, Player.id == ChaseBest.player_id).where(ChaseBest.period == key, *visible())
+        if friends:
+            q = q.where(Player.invite_code.in_([user.invite_code] + row.follows))
+        rows = await db.execute(q.order_by(ChaseBest.meters.desc(), Player.invite_code).limit(51 if friends else 10))
+        return [{"code": c, "meters": m} for c, m in rows]
+
+    data = dict(code=user.invite_code, revision=row.revision, save=row.snapshot.get("save", ""),
+                weekly=await board(period), overall=await board(0), friends=await board(period, True),
+                following=row.follows)
+    await db.commit()
+    return data
+
+
+class Race(BaseModel):
+    code: str = Field(default="", max_length=12)
+
+
+@router.post("/start")
+async def start(body: Race, db: DB, user: User):
+    row = await profile(db, user)
+    row.opened, row.ticket = utcnow(), new_id()
+    period = week(row.opened)
+    ghost = []
+    if body.code:
+        ghost = await db.scalar(select(ChaseBest.trace).join(Player).where(
+            Player.invite_code == body.code, ChaseBest.period == period, *visible()))
+        if not ghost:
+            raise HTTPException(404, "no_weekly_ghost")
+    await db.commit()
+    return {"seed": period, "ticket": row.ticket, "trace": ghost}
+
+
+class Finish(BaseModel):
+    ticket: str = Field(min_length=32, max_length=32)
+    trace: list[Annotated[int, Field(strict=True, ge=0, le=500000000)]] = Field(min_length=5, max_length=12000)
+
+
+def distance(trace, seconds):
+    if len(trace) > (seconds+1)*5 or seconds > 3600:
+        raise HTTPException(422, "clock")
+    prev = misses = 0
+    gate = 210
+    cleared = False
+    for sample in trace:
+        dm, pose = divmod(sample, 1000)
+        # 200 ms steps, normal pace <=14.2 m/s, no boosts in ranked mode.
+        if not 1 <= dm-prev <= 29 or pose > 269 or dm-prev > 16+dm*.003:
+            raise HTTPException(422, "invalid_path")
+        # A player with three hearts cannot ignore three full-width gates.
+        # Use a wide sampling window to allow short slides and interpolated frames.
+        if abs(dm-gate) <= 42:
+            action = pose % 10
+            if (gate % 640 == 210 and 0 < action < 9) or (gate % 640 == 620 and action == 9):
+                cleared = True
+        if dm > gate + 42:
+            misses += int(not cleared)
+            if misses >= 3:
+                raise HTTPException(422, "missed_gates")
+            gate += 410 if gate % 640 == 210 else 230
+            cleared = False
+        prev = dm
+    return prev//10
+
+
+@router.post("/finish")
+async def finish(body: Finish, db: DB, user: User):
+    row = await profile(db, user)
+    now = utcnow()
+    period = week(now)
+    if row.ticket != body.ticket or week(row.opened) != period:
+        raise HTTPException(409, "stale_ticket")
+    meters = distance(body.trace, (now-row.opened).total_seconds())
+    result = await db.execute(update(ChaseProfile).where(
+        ChaseProfile.player_id == user.id, ChaseProfile.ticket == body.ticket).values(ticket=""))
+    if result.rowcount != 1:
+        raise HTTPException(409, "already_finished")
+    for key in (0, period):
+        best = await db.get(ChaseBest, (user.id, key))
+        if best is None:
+            best = ChaseBest(player_id=user.id, period=key)
+            db.add(best)
+        elif best.meters >= meters:
+            continue
+        best.meters, best.trace = meters, body.trace if key else []
+    await db.commit()
+    return {"meters": meters}
+
+
+class Credentials(BaseModel):
+    username: str = Field(min_length=3, max_length=16)
+    password: str = Field(min_length=6, max_length=64)
+    create: bool = False
+
+
+@router.post("/session")
+async def session(body: Credentials, db: DB):
+    """Issue a memory-only session without rotating another installation's device key."""
+    from sqlalchemy.exc import IntegrityError
+    from .. import accounts
+    from ..models import SaveSlot
+    from ..security import hash_secret, make_token, new_secret
+    from ..util import default_nickname, unique_invite_code
+    name = accounts.normalize_username(body.username)
+    if not name:
+        raise HTTPException(422, "invalid_name")
+    player = await db.scalar(select(Player).where(Player.username == name))
+    if body.create:
+        if player:
+            raise HTTPException(409, "taken")
+        player = Player(username=name, password_hash=accounts.hash_password(body.password),
+                        device_id=new_id(), secret_hash=hash_secret(new_secret()),
+                        nickname=default_nickname(), invite_code=await unique_invite_code(db))
+        db.add(player)
+        try:
+            await db.flush()
+            db.add(SaveSlot(player_id=player.id, data={}))
+            db.add(ChaseProfile(player_id=player.id))
+            await db.commit()
+        except IntegrityError:
+            raise HTTPException(409, "taken")
+    elif not player or not accounts.check_password(body.password, player.password_hash):
+        raise HTTPException(401, "invalid_login")
+    if player.banned:
+        raise HTTPException(403, "banned")
+    return {"token": make_token(player.id, player.token_gen)[0]}

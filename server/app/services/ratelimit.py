@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 
 # path prefix -> (max requests, per seconds)
 LIMITS = {
+    "/v1/chase/session": (20, 600),
     "/v1/auth/register": (10, 3600),
     "/v1/auth/login": (60, 600),
     "/v1/auth/transfer": (10, 600),

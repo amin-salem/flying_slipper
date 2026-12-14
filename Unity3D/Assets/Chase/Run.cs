@@ -57,6 +57,7 @@ public sealed partial class Run {
     public readonly int Seed;
     public float Ground=>Course.Floor(Distance);
     public float Slip {get; private set;}
+    public RaceTrack Track;
     public readonly Motion Body=new Motion();
     public Run(int seed=0,int[] progress=null,bool powers=true){
         Signal+=cue=>Body.CueAt(cue,this);
@@ -120,6 +121,7 @@ public sealed partial class Run {
             float scale=ClockRate;
             slow=Math.Max(0,slow-(float)dt);focusCooldown=Math.Max(0,focusCooldown-(float)dt);
             Step((float)dt*scale);
+            if(Alive)Track?.Tick(this,dt);
             Body.Tick(this,(float)dt*scale);
             if(twice)bonus+=BaseScore-before;
         }

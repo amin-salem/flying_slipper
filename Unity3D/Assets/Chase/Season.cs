@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+namespace Tehran {
+[Serializable]
+public class Season {
+    public int day,streak,daily,coins,meters,clears,total,plays,xp,awards,boxes,pairs=1,selected,season,eventMeters;
+    public int Level=>1+(int)Math.Sqrt(xp/100.0);
+    public static int Day(DateTime utc)=>(int)(utc.AddMinutes(210).Ticks/TimeSpan.TicksPerDay);
+    public void Refresh(DateTime utc){
+        int today=Day(utc);
+        if(today<=day)return;
+        if(today>day+1||(daily&1)==0)streak=0;
+        day=today;daily=coins=meters=clears=0;
+        var date=utc.AddMinutes(210).AddDays(-79);
+        int quarter=date.Year*4+(date.Month-1)/3;
+        if(quarter!=season){season=quarter;eventMeters=0;}
+    }
+    public int Current(int i)=>i switch{1=>coins,2=>meters,3=>clears,4=>plays,5=>total,6=>Level,7=>eventMeters,_=>1};
+    public int Goal(int i)=>i switch{1=>20+day%3*5,2=>120+day%4*30,3=>4+day%3,4=>5,5=>1500,6=>5,7=>2500,_=>1};
+    public bool Taken(int i)=>i<4?(daily&(1<<i))!=0:i==7?eventMeters<0:(awards&(1<<i))!=0;
+    public int Reward(int i)=>i==0?5+streak%7*2:i<4?5+i*3:20;
+    public int Claim(int i){
+        if(i<0||i>7||Taken(i)||Current(i)<Goal(i))return 0;
+        int value=Reward(i);
+        if(i==0)streak++;
+        if(i<4)daily|=1<<i;
+        else if(i==7)eventMeters=-1;
+        else awards|=1<<i;
+        if((i<=3&&daily==15)||i>=4)boxes++;
+        return value;
+    }
+    public void Finish(int distance,int gold,int passes){
+        int before=Level;
+        plays++;total+=distance;meters+=distance;coins+=gold;clears+=passes;
+        if(eventMeters>=0)eventMeters+=distance;
+        xp+=distance/3+gold+passes*4;
+        boxes+=Level-before;
+    }
+    public int Open(int roll){
+        if(boxes<=0||roll<0||roll>=100)return 0;
+        boxes--;
+        for(int j=0;j<4;j++){
+            int index=1+(roll+j)%4;
+            if((pairs&(1<<index))!=0)continue;
+            pairs|=1<<index;selected=index;return 5;
+        }
+        return 10+roll%16;
+    }
+}
+public sealed class RaceTrack {
+    public readonly List<int> Samples=new List<int>();
+    public double Elapsed;
+    public const int Limit=12000;
+    public void Tick(Run r,double dt){
+        Elapsed+=dt;
+        if(Samples.Count>=Limit||Elapsed+1e-8<(Samples.Count+1)*.2)return;
+        int pose=(int)Math.Round((r.X+Run.Width)*10)*10+(r.Slide>0?9:(int)Math.Round(r.Y*5));
+        Samples.Add((int)(r.Distance*10)*1000+pose);
+    }
+    public static float X(int sample)=>(sample%1000/10-13)*.1f;
+    public static float Y(int sample)=>sample%10==9?0:sample%10*.2f;
+}
+}

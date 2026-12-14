@@ -111,6 +111,7 @@ public sealed partial class ChaseGame {
         if(Panel){
             if(Tile(new Rect(14,top,111,41),"ﺖﺸﮔﺯﺎﺑ",17,sea)){ClosePanel();return;}
             Purse(267,top+2);
+            if(book){JournalView(top,bottom);return;}
             if(dressing||upgrades){Boutique(top,bottom);return;}
         }
         if(!Panel&&Event.current.type==EventType.Repaint){
@@ -151,6 +152,7 @@ public sealed partial class ChaseGame {
         }
         Purse(267,top+150*k);
         if(Tile(new Rect(12,top+148*k,100,39),"ﺕﺎﻤﯿﻈﻨﺗ",16,sea)){options=true;return;}
+        if(Tile(new Rect(127,top+148*k,126,39),"ﻩﺎﮕﺷﺎﺑ",17,red)){book=true;tab=0;return;}
         if(MenuKey(KeyRect(0,bottom,k),Labels.Play,(int)(40*k)))Begin();
         if(MenuKey(KeyRect(1,bottom,k),"",16)){dressing=true;entered=Time.unscaledTime;}
         Icon(KeyRect(1,bottom,k),false);Icon(KeyRect(2,bottom,k),true);

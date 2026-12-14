@@ -1,0 +1,87 @@
+using UnityEngine;
+namespace Tehran {
+public sealed partial class ChaseGame {
+    Season journal;
+    bool book;
+    int tab,lastBonus;
+    Material hat;
+    readonly System.Collections.Generic.List<Material> slipperPaint=new System.Collections.Generic.List<Material>();
+    static readonly string[] tasks={"ﻪﻧﺍﺯﻭﺭ ﻪﯾﺪﻫ","ﻪﮑﺳ ﻥﺩﺮﮐ ﻊﻤﺟ","ﺮﺘﻣ ﻪﺑ ﻥﺪﯾﻭﺩ","ﻊﻧﺎﻣ ﺯﺍ ﺭﻮﺒﻋ",
+        "ﻪﻘﺑﺎﺴﻣ ﺞﻨﭘ","ﺮﺘﻣ ﺪﺼﻧﺎﭘ ﻭ ﺭﺍﺰﻫ","ﺞﻨﭘ ﺢﻄﺳ","ﻞﺼﻓ ﺖﻓﺎﺴﻣ"};
+    static readonly string[] pages={"ﻪﻧﺍﺯﻭﺭ","ﺎﻫ‌ﻥﺎﺸﻧ","ﯽﯾﺎﭙﻣﺩ","ﺖﺑﺎﻗﺭ"};
+    static readonly string[] eventsFa={"ﺭﺎﻬﺑ ﻦﺸﺟ","ﻥﺎﺘﺴﺑﺎﺗ","ﻥﺍﺰﯾﺭ‌ﮒﺮﺑ","ﺍﺪﻠﯾ"};
+    void LoadJournal(){
+        journal=JsonUtility.FromJson<Season>(PlayerPrefs.GetString("season.v1","{}"))??new Season();
+        journal.pairs|=1;
+        journal.Refresh(System.DateTime.UtcNow);
+        foreach(var root in new[]{props[0],shots[0],emblem})
+            foreach(var surface in root.GetComponentsInChildren<Renderer>(true))
+                slipperPaint.Add(surface.material);
+        PaintPair();
+    }
+    void PaintPair(){
+        Color tint=journal.selected==0?Color.white:Color.Lerp(Color.white,dyes[journal.selected],.73f);
+        foreach(var material in slipperPaint)material.SetColor("_Tint",tint);
+    }
+    void Deposit(int amount){
+        for(int i=0;i<amount;i++)locker.Earn();
+        SaveLocker();
+        if(amount>0){sounds.PlayOneShot(bank["Chime"],.4f);notice="+"+Digits(amount)+" "+Labels.Coins;noticeUntil=Time.unscaledTime+1;}
+    }
+    void CompleteRun(){
+        journal.Refresh(System.DateTime.UtcNow);
+        int level=journal.Level;
+        journal.Finish((int)run.Distance,run.Coins,run.Clears);
+        lastBonus=journal.Level-level;
+        SaveLocker();
+        EndRace();
+    }
+    void JournalView(float top,float bottom){
+        float h=Mathf.Min(492,bottom-top-76),y=top+62+(bottom-top-h-76)*.5f;
+        Card(new Rect(10,y,380,h));
+        for(int i=0;i<4;i++)
+            if(Tile(new Rect(300-93*i,y+9,86,40),pages[i],15,tab==i?red:sea)){
+                tab=i;noticeUntil=0;
+            }
+        y+=62;h-=70;
+        if(tab==3){LeagueView(y,h);return;}
+        journal.Refresh(System.DateTime.UtcNow);
+        Letter(new Rect(23,y,354,32),Digits(journal.Level)+" ﺢﻄﺳ   •   "+Digits(journal.xp)+" ﻪﺑﺮﺠﺗ   •   "+Digits(journal.boxes)+" ﻕﻭﺪﻨﺻ",17,honey);
+        int floor=journal.Level-1;
+        Round(new Rect(35,y+36,330,6),sea,3);
+        Round(new Rect(35,y+36,330*Mathf.Clamp01((journal.xp-100*floor*floor)/(100f*(2*floor+1))),6),honey,3);
+        if(tab==2){
+            Letter(new Rect(21,y+55,358,48),"ﺎﻫ‌ﯽﯾﺎﭙﻣﺩ ﻪﻋﻮﻤﺠﻣ",23,cream);
+            for(int i=0;i<5;i++){
+                bool owned=(journal.pairs&(1<<i))!=0;
+                Rect r=new Rect(30+i*69,y+111,63,85);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)&&owned){journal.selected=i;PaintPair();SaveLocker();}
+                Round(r,journal.selected==i?honey:sea,14);
+                Round(new Rect(r.x+15,r.y+10,33,66),owned?(i==0?navy:dyes[i]):navy,16);
+                Round(new Rect(r.x+12,r.y+27,39,20),owned?cream:Color.gray,6);
+                if(!owned)Letter(r,"ﻞﻔﻗ",13,navy);
+            }
+            Letter(new Rect(20,y+195,360,34),"ﺩﺭﺍﺩ ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ ﮏﯾ ﺢﻄﺳ ﺮﻫ",16,cream);
+        }else{
+            float row=(h-108)/4;
+            for(int j=0;j<4;j++){
+                int i=j+tab*4;
+                float a=y+50+j*row;
+                bool taken=journal.Taken(i);
+                int goal=journal.Goal(i),n=Mathf.Min(goal,journal.Current(i));
+                Letter(new Rect(217,a,155,row),i==7?eventsFa[journal.season%4]:tasks[i],16,cream);
+                Letter(new Rect(120,a,98,row),i==0?Digits(journal.streak)+" ﺯﻭﺭ":Digits(taken?goal:n)+" / "+Digits(goal),15,honey);
+                if(taken)Letter(new Rect(22,a,95,row),"ﺪﺷ ﺖﻓﺎﯾﺭﺩ",15,cream);
+                else if(n>=goal){
+                    if(Tile(new Rect(25,a+3,88,row-11),"+"+Digits(journal.Reward(i)),16,red))Deposit(journal.Claim(i));
+                }else Letter(new Rect(22,a,95,row),Digits(journal.Reward(i))+" "+Labels.Coins,14,honey);
+            }
+        }
+        if(journal.boxes>0){
+            if(Tile(new Rect(73,y+h-51,254,39),"ﻕﻭﺪﻨﺻ ﻥﺩﺮﮐ ﺯﺎﺑ",17,red)){
+                int amount=journal.Open(Random.Range(0,100));PaintPair();Deposit(amount);tab=2;
+            }
+        }else Letter(new Rect(20,y+h-51,360,42),"ﺮﯿﮕﺑ ﺍﺭ ﻪﯾﺪﻫ ﻭ ﺖﯾﺭﻮﻣﺄﻣ ﻪﺳ ،ﻕﻭﺪﻨﺻ ﯼﺍﺮﺑ",15,cream);
+    }
+}
+}

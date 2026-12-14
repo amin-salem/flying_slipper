@@ -138,7 +138,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         pot.gameObject.SetActive(false);
         LoadMarket();
         DressMarket();
-        BuildMarket();BuildDistricts();BuildPowers();LoadLocker();
+        BuildMarket();BuildDistricts();BuildPowers();LoadLocker();LoadJournal();
         run=new Run();
         for(int j=0;j<items.Length;j++)
             if(run.Items[j].Kind==Kind.Coin)items[j]=Instantiate(coin,transform);
@@ -165,6 +165,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(cue==Cue.Lost){
             newRecord=run.Score>best;finished=Time.unscaledTime;
             best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();
+            CompleteRun();
             foreach(var layer in layers)if(layer.loop)layer.Stop();
             if(newRecord)sounds.PlayOneShot(bank["Chime"],.5f);
         }
@@ -186,7 +187,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void StartRun(){
         yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
-            run=new Run(Random.Range(1,int.MaxValue),progress);run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
+            sessionTicket=race?.ticket;
+            run=race==null?new Run(Random.Range(1,int.MaxValue),progress):new Run(race.seed,powers:false){Track=new RaceTrack()};
+            run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
             for(int i=0;i<coinTimes.Length;i++)coinTimes[i]=-1;
             dustAt=sparkle=close=-1;StartAudio();
         }else{run.Pause(false);PauseAudio(false);}
@@ -490,6 +493,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
                     m.Kind==Kind.Gap?Labels.Roof:eta>.67f?Labels.Ready:Labels.Jump;
             }
         }
+        Rival();
         DrawPowers();
         Family(0);Family(1);
         if(ready)MenuPose(animTime);
@@ -526,6 +530,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
             GUI.Label(rect,subtitles[id]+(id%2==0?"  •  ﻥﺎﻣﺎﻣ":"  •  ﺎﺑﺎﺑ"),text);
         }
         if(run.Capturing)return;
+        if(!run.Paused&&run.Alive&&race?.trace!=null&&race.trace.Length>0)
+            Badge(new Rect(115,bottom-147,170,32),Digits(race.trace[race.trace.Length-1]/10000)+" ﻑﺪﻫ ﺮﺘﻣ",15);
         if(run.Paused||!run.Alive){Results(top,bottom);return;}
         if(Tile(new Rect(12,top,48,42),"II",19,red))Pause();
         Badge(new Rect(70,top,92,42),Digits(run.Hearts)+" "+Labels.Lives,18);
