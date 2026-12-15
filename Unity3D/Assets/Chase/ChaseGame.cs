@@ -421,7 +421,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         ali.Sample(ready?.122f:Motion.Phase(run.Stride,1)*(2f/3));
         float dip=run.Alive?.33f*Mathf.Sin(Mathf.PI*run.Slip/.36f):0;
         ali.Root.position=V((run.X+.22f*wall*run.WallSide)*(1-.45f*caught),run.Height+run.Ground-dip+skate*.083f,0);
-        ali.Root.rotation=Quaternion.Euler(0,ready?-7:(180+7*bank+5*lag)*(1-caught),11*bank+4*lag-4*recover+run.WallSide*wall*34);
+        ali.Root.rotation=Quaternion.Euler(0,ready?-7:(180+7*bank+5*lag)*(1-caught),11*bank+4*lag-4*recover-run.WallSide*wall*29);
         var hip=ali["Root"];
         var local=hip.localPosition;
         float compression=.068f*land+.068f*trip+.025f*recover+.024f*Mathf.Abs(bank);
@@ -523,7 +523,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float grade=Cinematics.Deck(run.Distance+3)-Cinematics.Deck(run.Distance);
         float deck=Mathf.Lerp(Cinematics.Deck(run.Distance),run.Ground,caught);
         float chase=Mathf.SmoothStep(0,1,run.Pursuit/.7f);
-        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught)+bump,deck+cameraBob+run.Altitude+2.55f+1.55f*chase+run.CameraY*.18f-.105f*land+.041f*rebound-2.21f*caught-.08f*trip,-4.66f-1.95f*chase+.89f*caught);
+        view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught+.19f*wall)+bump,deck+cameraBob+run.Altitude+2.55f+1.55f*chase+run.CameraY*.18f-.105f*land+.041f*rebound-2.21f*caught-.08f*trip,-4.66f-1.95f*chase+.89f*caught);
         view.transform.rotation=Quaternion.Euler(ready?3:8.1f-3.1f*grade*(1-caught)+7.05f*chase+run.CameraY*1.5f-7.45f*caught+.82f*land-.33f*rebound,-body.Trail*.78f,body.Bank*1.23f);
         warning=null;
         float soonest=1.32f;

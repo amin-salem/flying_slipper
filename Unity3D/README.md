@@ -2,7 +2,7 @@
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
 
-## 0.34.0 playtest
+## 0.34.1 playtest
 
 - Chain two lane changes to carry speed, reverse mid-turn to brake, or draw an L to jump or dive without lifting your finger.
 - At 126 m the blue truck occupies the middle lane. Swipe down around 123 m or switch lanes before the wheels. Stay in the chosen lane until the rear wheels clear.
@@ -132,7 +132,7 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.34.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.34.1.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 
