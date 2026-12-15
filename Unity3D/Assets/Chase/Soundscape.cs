@@ -52,7 +52,9 @@ public sealed partial class ChaseGame {
                 src==voice?!dialogueOn:src==music||src==drums||src==santur?!scoreOn:!fxOn;
     }
     void AudioToggle(float x,float y,string title,string key,ref bool flag){
-        if(!Tile(new Rect(x,y,94,44),title,15,flag?sea:navy))return;
+        bool toggle=GUI.Button(new Rect(x,y,94,44),GUIContent.none,GUIStyle.none);
+        Switch(x,y,title,flag);
+        if(!toggle)return;
         flag=!flag;PlayerPrefs.SetInt(key,flag?1:0);PlayerPrefs.Save();MixOptions();
     }
     void StopAudio(){
@@ -150,7 +152,7 @@ public sealed partial class ChaseGame {
         Fade(drums,.225f*intensity*(1-run.Caught),.75f);
         Fade(water,(place==District.Garden||place==District.Darband)?.28f:.025f,.34f);
         Fade(market,(place==District.Bazaar||place==District.Lalehzar)?.18f:0,.31f);
-        Fade(wind,run.Flying?.24f:place==District.Roofs?.14f:.045f,.27f);
+        Fade(wind,Journey.Rain(run.Distance)*.18f+(run.Flying?.24f:place==District.Roofs?.14f:.045f),.27f);
         sounds.volume=talking?.46f:.78f;
         if(!run.Alive)return;
         ParentStep(run.Mum,mumSteps,ref mumPlant,true);

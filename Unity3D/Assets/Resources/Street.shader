@@ -94,13 +94,14 @@ Shader "Tehran/Street"
                     half3 face=SAMPLE_TEXTURE2D(_ParentFaces,sampler_ParentFaces,float2(uv.x/1774,1-uv.y/887)).rgb;
                     albedo=lerp(albedo,face*i.color,coverage);
                 }
-                half dusk=_TehranLight.x, night=_TehranLight.y;
+                half dusk=_TehranLight.x, night=_TehranLight.y, rain=_TehranLight.z;
                 half3 haze=lerp(lerp(half3(1,.84,.68),half3(.98,.42,.23),dusk),half3(.065,.092,.21),night);
                 if(_Sky>.5){
                     half horizon=1-smoothstep(.35,.91,i.uv.y);
                     half3 evening=albedo*half3(1,.52,.45)+horizon*half3(.37,.105,.038);
                     half3 moonlit=albedo*half3(.055,.105,.28)+half3(.006,.011,.036);
-                    return half4(lerp(lerp(albedo,evening,dusk),moonlit,night),1);
+                    half3 skyColor=lerp(lerp(albedo,evening,dusk),moonlit,night);
+                    return half4(lerp(skyColor,half3(.13,.18,.27),rain*.46),1);
                 }
                 Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
                 half3 n=normalize(i.normal);
@@ -158,6 +159,15 @@ Shader "Tehran/Street"
                             float seam=_Style>5.5?diamond:chevron;
                             piping=max(1-smoothstep(3,5,seam),1-smoothstep(1,3,abs(seam-10)));
                         }
+                        // Woven identity marks survive a change of shirt colour.
+                        if(_Identity>.5){
+                            float x=atlas.x-(atlas.x>900?1410:373);
+                            float y=atlas.y-400;
+                            float stitch=_Identity<1.5?abs(abs(x)-45):
+                                _Identity<2.5?abs(abs(x)+abs(y)-35):
+                                _Identity<3.5?abs(abs(y+x*.58)-12):abs(abs(y)-48);
+                            piping=max(piping,1-smoothstep(2,4,stitch));
+                        }
                         half3 dye=lerp(_Jersey.rgb,half3(1,.86,.54),piping);
                         rgb=dye*albedo.r*1.35*(ambient+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation);
                     }
@@ -166,6 +176,11 @@ Shader "Tehran/Street"
                     else if(_Identity>1.5&&_Identity<2.5)rgb+=i.surface.x*half3(.055,.016,.005);
                     rgb=lerp(rgb,half3(.073,.026,.015),_Lid*i.surface.z);
 
+                    half sheen=saturate(dot(SafeNormalize(sun.direction+eye),n));
+                    half skinMask=saturate((albedo.r-albedo.g)*3)*(1-saturate(i.surface.x+i.surface.y));
+                    half wrap=saturate(.34+.66*dot(n,sun.direction));
+                    rgb+=skinMask*half3(.093,.029,.012)*wrap;
+                    rgb+=half3(.07,.084,.103)*pow(sheen,12)*i.surface.y;
                     half edge=1-saturate(dot(n,eye));
                     half light=saturate(dot(n,sun.direction))*sun.shadowAttenuation;
                     half gloss=pow(saturate(dot(n,SafeNormalize(eye+sun.direction))),24);
@@ -213,7 +228,18 @@ Shader "Tehran/Street"
                 }
                 if(abs(i.world.y-_ChaseFloor)<.17&&n.y>.65){
                     half ao=contactShade(i.world.xz,_AliContact)+contactShade(i.world.xz,_DadContact)+contactShade(i.world.xz,_MumContact);
-                    rgb*=1-saturate(ao+.17*smoothstep(2.15,3.04,abs(i.world.x)));
+                    if(rain>.01 && _ChaseDetail>.2 && _Character<.5){
+                        // Rain-darkened stone with a broken glancing reflection.
+                        float2 p=float2(i.world.x,i.world.z+_WorldOffset);
+                        half wet=rain*(.44+.56*smoothstep(.22,.69,SAMPLE_TEXTURE2D(_ShadeMap,sampler_ShadeMap,p/8).r));
+                        float2 ripple=.007*sin(p.yx*24+_AlleyTime*4);
+                        half3 skyLight=SAMPLE_TEXTURE2D(_Mountains,sampler_Mountains,float2(.5,.46)+reflection.xy*.39+ripple).rgb;
+                        half lampTrail=pow(saturate(1-abs(abs(p.x)-1.68)*2),3)*(.5+.5*sin(p.y*3.14159));
+                        rgb=lerp(rgb*.81,skyLight*lerp(half3(.65,.73,.85),half3(.19,.28,.52),night),
+                            wet*(.15+.46*fresnel*fresnel))+rgb*.19*(1-rain);
+                        rgb+=half3(.42,.22,.07)*wet*lampTrail*(.32+night);
+                    }
+                    rgb*=1-saturate(ao+.23*smoothstep(2.15,3.04,abs(i.world.x)));
                 }
                 float dist=distance(i.world,_WorldSpaceCameraPos);
                 float2 screen=GetNormalizedScreenSpaceUV(i.clip);
@@ -234,7 +260,8 @@ Shader "Tehran/Street"
                 half scatter=pow(saturate(dot(-eye,sun.direction)),8)*(1-night);
                 rgb+=half3(.16,.085,.025)*scatter*smoothstep(6,37,dist);
                 rgb*=1-.085*dot(screen-.5,screen-.5);
-                return half4(lerp(rgb,haze,.83*smoothstep(14,65,dist)),1);
+                haze=lerp(haze,half3(.19,.25,.37),rain*.54);
+                return half4(lerp(rgb,haze,.83*smoothstep(14,65-12*rain,dist)),1);
             }
             ENDHLSL
         }

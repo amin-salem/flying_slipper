@@ -141,6 +141,20 @@ public sealed partial class ChaseGame {
         right=view.transform.right;up=view.transform.up;
         fxVertices.Clear();fxIndices.Clear();fxUV.Clear();fxColors.Clear();
         Drift(t);
+        float rain=ready?0:Journey.Rain(run.Distance);
+        if(rain>.01f){
+            // Short oblique streaks leave the centre clear. The same rain feeds the paving shader.
+            int count=preset==0?34:preset==1?85:148;
+            for(int j=0;j<count;j++){
+                float age=Mathf.Repeat(j*.381966f+t*(1.12f+.09f*(j%5)),1);
+                float x=Mathf.Repeat(j*1.7183f,7)-3.5f+.28f*age;
+                float z=Mathf.Repeat(j*7.143f-(float)(run.Distance%64),16)-1;
+                float y=run.Ground+6*(1-age);
+                Stamp(V(x,y,z),right*.009f,V(-.016f,.141f,0),new Color(.75f,.89f,1),rain*.55f);
+                if(age>.85f)Stamp(V(x,run.Ground+.024f,z),Vector3.right*.13f,Vector3.forward*.13f,
+                    Color.white,rain*2*(age-.85f),2);
+            }
+        }
         if(!ready&&run.Alive){
             foreach(var pair in models)
                 for(int i=0;i<used[(int)pair.Key];i++)ObstacleEffects(pair.Key,pair.Value[i],t);

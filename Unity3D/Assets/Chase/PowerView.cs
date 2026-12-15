@@ -113,7 +113,8 @@ public sealed partial class ChaseGame {
             if(!run.Active(p))continue;
             float y=top+57+row++*36;
             Round(new Rect(6,y,142,33),navy,10);
-            Letter(new Rect(8,y,139,26),Digits(Mathf.CeilToInt(run.Left(p)))+"   "+powerNames[i]+"  • "+Digits(run.Level(p)),14,cream);
+            Prize(i,22,y+14,25);
+            Letter(new Rect(33,y,113,26),Digits(Mathf.CeilToInt(run.Left(p)))+"   "+powerNames[i]+"  • "+Digits(run.Level(p)),12,cream);
             Round(new Rect(14,y+26,126*run.Left(p)/run.Duration(p),4),run.Left(p)<1?red:tints[i],2);
         }
     }

@@ -120,8 +120,10 @@ public sealed partial class ChaseGame {
         view.fieldOfView=Mathf.Max(41,fit)-2*push;
         if(dressing){
             ali.Root.rotation=Quaternion.Euler(0,-8+Mathf.Sin(time*1.6f)*22,-3);
+            float turn=Locker.Reveal(Time.unscaledTime-pickedAt);
+            ali.Root.Rotate(0,42*(1-turn),0);
             view.transform.position=V(-.17f,1.58f,-4.65f);
-            view.transform.rotation=Quaternion.Euler(5,0,0);
+            view.transform.rotation=Quaternion.Euler(7.5f,0,0);
         }
         emblem.gameObject.SetActive(false);
     }

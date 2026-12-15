@@ -5,6 +5,9 @@ namespace Tehran {
 public sealed class Motion {
     public float Bank,Trail,Low,Touchdown,Recover,Look,LookSide,Impact;
     public int Lead=1;
+    public float Turn,RollWeight,Lift,ReachDown;
+    bool shoulderRoll;
+    public static float RollPhase(float age)=>Ease(.095f,.63f,age);
     public float Drive,WeightShift,FollowHair,FollowShirt,StartLean;
     float hairRate,shirtRate,previousPace=7.6f;
     // Critically damped response evaluated at simulation frequency. The two
@@ -28,7 +31,10 @@ public sealed class Motion {
     static float Follow(float a,float b,float rate,float dt)=>a+(b-a)*(1-(float)Math.Exp(-rate*dt));
     public void CueAt(Cue cue,Run r){
         if(cue==Cue.Land)landAge=0;
-        if(cue==Cue.Slide)slideAge=0;
+        if(cue==Cue.Slide){
+            slideAge=0;
+            shoulderRoll=r.Y<.08f&&!r.Active(Power.Skates)&&r.WallSide==0;
+        }
         if(cue==Cue.Jump&&!jumping){
             Lead=Phase(r.Stride,1)<.5f?-1:1;
             jumping=true;
@@ -47,6 +53,12 @@ public sealed class Motion {
         float speed=r.Alive?1:0;
         Bank=Follow(Bank,r.Lean*speed,24,dt);
         Trail=Follow(Trail,Bank,11,dt);
+        // Continue a committed rotation through an early jump, but release the
+        // arms and legs promptly. A dive from a jump keeps the feet-first slide.
+        Turn=shoulderRoll?RollPhase(slideAge):0;
+        RollWeight=shoulderRoll?Ease(.02f,.16f,slideAge)*(1-Ease(.54f,.72f,slideAge)):0;
+        Lift=jumping?Ease(0,.12f,r.JumpTime)*(1-Ease(.18f,.42f,r.JumpTime)):0;
+        ReachDown=jumping?Ease(.42f,.71f,r.JumpTime)*(1-Ease(.71f,.8f,r.JumpTime)):0;
         float down=r.Slide>0?Ease(0,.135f,slideAge)*Ease(0,.185f,r.Slide):0;
         Low=Follow(Low,down*speed,down>Low?45:32,dt);
         Touchdown=Cinematics.Pulse(landAge,.23f)*(1-Low);

@@ -7,11 +7,11 @@ for tool in apksigner aapt zipalign; do
     [[ -x "$tools/$tool" ]] || { echo "Missing $tool in $tools" >&2; exit 2; }
 done
 cd Builds
-apk=Flying-Slipper-0.39.2.apk
+apk=Flying-Slipper-0.44.0.apk
 source ../sign-test.sh
 python3 ../Checks/verify_native.py "$apk"
 "$tools/zipalign" -c 4 "$apk"
 "$tools/apksigner" verify --verbose --print-certs "$apk"
 "$tools/aapt" dump badging "$apk" > badging.txt
-grep -F "package: name='ir.flyingslipper.urp.playtest' versionCode='3902' versionName='0.39.2'" badging.txt
+grep -F "package: name='ir.flyingslipper.urp.playtest' versionCode='4400' versionName='0.44.0'" badging.txt
 sha256sum "$apk" | tee "$apk.sha256"

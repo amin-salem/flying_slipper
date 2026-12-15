@@ -91,6 +91,25 @@ public sealed partial class ChaseGame {
             }
         }
     }
+    static void Bookshop(StreetMesh m,int side,int variant){
+        // Recessed bookstalls, a canvas blind and warm globe lamps.
+        float x=side*6.37f;
+        m.Box(cedar,V(x,.97f,4),V(.29f,1.79f,3.54f));
+        for(int shelf=0;shelf<4;shelf++){
+            float y=.29f+shelf*.39f;
+            m.Box(sand,V(x-side*.15f,y,4),V(.33f,.045f,3.58f));
+            for(int j=0;j<20;j++){
+                float h=.21f+.035f*((shelf*7+j*3+variant)%5);
+                var color=((j+shelf+variant)%5) switch {0=>enamel,1=>lapis,2=>cherry.linear,3=>sand,_=>brass};
+                m.Box(color,V(x-side*.207f,y+h*.5f+.022f,2.47f+j*.16f),V(.174f,h,.132f));
+            }
+        }
+        for(int s=-1;s<=1;s+=2){
+            float z=4+s*1.72f;
+            m.Box(iron,V(x-.2f*side,1.04f,z),V(.065f,1.94f,.065f));
+            m.Orb(new Color(2.4f,1.53f,.49f),V(x-.31f*side,1.88f,z),Vector3.one*.234f);
+        }
+    }
     static void Boulevard(StreetMesh m,int variant){
         for(int s=-1;s<=1;s+=2){
             m.Box(Paint(0x434456).linear,V(s*4.4f,.02f,4),V(4.85f,.1f,8));
@@ -98,6 +117,7 @@ public sealed partial class ChaseGame {
                 m.Box(j%2==0?enamel:sand,V(2.07f*s,.15f,1+j*2),V(.23f,.31f,2));
                 m.Box(sand,V(4.36f*s,.081f,1+j*2),V(.078f,.015f,1));
             }
+            Bookshop(m,s,variant);
             Balcony(m,s,2.39f,2.15f+variant*3,variant);
             Balcony(m,s,6.39f,5.45f-variant*3,variant+1);
             for(int k=0;k<16;k++){
@@ -123,6 +143,16 @@ public sealed partial class ChaseGame {
         for(int s=-1;s<=1;s+=2){
             float x=4.32f*s,z=4+variant*s;
             RoofGarden(m,s,variant,z);
+            // Scalloped roof parapets, shaded blue vents and recessed lattice.
+            for(int k=0;k<8;k++){
+                float q=k+.5f;
+                m.Box(cedar,V(s*2.694f,1.36f,q),V(.084f,1.21f,.81f));
+                m.Box(lapis,V(s*2.638f,1.38f,q),V(.05f,1.08f,.69f));
+                for(int l=-1;l<=1;l++)
+                    m.Box(enamel,V(s*2.602f,1.38f,q+l*.2f),V(.055f,1.08f,.035f));
+                m.Box(sand,V(s*2.59f,1.39f,q),V(.05f,.044f,.71f));
+                m.Box(sand,V(s*2.68f,2.55f,q),V(.27f,.16f,.92f),0,0,.81f);
+            }
             m.Box(clay,V(x,1.23f,4),V(3.2f,2.4f,8));
             m.Box(sand,V(x,2.43f,4),V(3.36f,.18f,8));
             m.Box(tan.linear,V(x,4,z),V(1.34f,3.2f,1.34f));
@@ -153,6 +183,7 @@ public sealed partial class ChaseGame {
         var finish=Cast.Paint(Color.white);
         finish.SetFloat("_Street",1);finish.SetFloat("_Masonry",1);
         var water=Cast.Paint(Color.white);water.SetFloat("_Water",1);
+        BuildNeighbors(Cast.Paint(Color.white));
         var channel=new StreetMesh();
         for(int s=-1;s<=1;s+=2)channel.Box(mint,V(s*2.78f,.305f,32),V(1.21f,.018f,64));
         for(int i=1;i<districts.Length;i++){
@@ -178,11 +209,72 @@ public sealed partial class ChaseGame {
             if(node.name.StartsWith("Plane tree ")||node.name.StartsWith("Overhanging grapevine")||
                 node.name=="Street lamps and overhead services")blocks[i].fixtures.Add(node);
     }
+    sealed class Walker {
+        public Transform body;
+        public readonly Transform[] legs=new Transform[2],arms=new Transform[2];
+    }
+    readonly Walker[] neighbors=new Walker[7];
+    void BuildNeighbors(Material fabric){
+        // The walking strips are outside the three lane collision envelope.
+        var limb=new StreetMesh();
+        limb.Box(iron,V(0,-.31f,0),V(.136f,.62f,.16f),0,0,1.26f);
+        limb.Orb(cedar,V(0,-.65f,-.046f),V(.18f,.128f,.296f));
+        var leg=limb.Bake("Trouser");
+        limb=new StreetMesh();
+        limb.Box(sand,V(0,-.235f,0),V(.12f,.46f,.14f));
+        limb.Orb(skin.linear,V(0,-.502f,0),V(.118f,.178f,.132f));
+        var arm=limb.Bake("Sleeve");
+        for(int i=0;i<neighbors.Length;i++){
+            var pedestrian=neighbors[i]=new Walker();
+            var m=new StreetMesh();
+            Color coat=i%3==0?enamel:i%3==1?cherry.linear:brass;
+            m.Box(coat,V(0,.27f,0),V(.385f,.57f,.31f),0,0,1.09f);
+            m.Box(cedar,V(0,.063f,0),V(.4f,.063f,.32f));
+            m.Orb(skin.linear,V(0,.736f,0),V(.355f,.422f,.368f));
+            m.Orb(i%2==0?iron:cedar,V(0,.86f,.025f),V(.397f,.25f,.416f));
+            m.Orb(skin.linear,V(0,.726f,-.19f),V(.065f,.081f,.073f));
+            if(i%2==0)m.Orb(iron,V(0,.663f,-.17f),V(.18f,.045f,.055f));
+            else m.Orb(coat,V(0,.943f,-.061f),V(.435f,.14f,.506f));
+            for(int s=-1;s<=1;s+=2){
+                m.Orb(iron,V(.076f*s,.758f,-.171f),V(.032f,.041f,.029f));
+                m.Orb(skin.linear,V(.177f*s,.716f,0),V(.068f,.093f,.082f));
+            }
+            var root=pedestrian.body=ShowMesh(transform,m.Bake("Bookseller"),Vector3.zero,fabric);
+            for(int j=0;j<2;j++){
+                pedestrian.legs[j]=ShowMesh(root,leg,V(j==0?-.096f:.096f,0,0),fabric);
+                pedestrian.arms[j]=ShowMesh(root,arm,V(j==0?-.231f:.231f,.498f,0),fabric);
+            }
+            root.gameObject.SetActive(false);
+        }
+    }
+    void Neighbors(){
+        int section=(int)(run.Distance/64);
+        int next=Journey.Route(section,run.Festival)==District.Avenue?section:
+            Journey.Route(section+1,run.Festival)==District.Avenue?section+1:-1;
+        float progress=(float)(run.Distance-64*next);
+        for(int i=0;i<neighbors.Length;i++){
+            var w=neighbors[i];var root=w.body;
+            float z=Journey.Walk(i,progress)-progress;
+            root.gameObject.SetActive(!ready&&next>=0&&z> -6&&z<(preset==0?14:35));
+            if(!root.gameObject.activeSelf)continue;
+            float angle=run.Time*6.1f+i*1.89f;
+            int side=i%2==0?1:-1;
+            root.position=V(5.71f*side,.765f+.028f*Mathf.Cos(2*angle),z);
+            root.rotation=Quaternion.Euler(0,side==1?0:180,0);
+            for(int j=0;j<2;j++){
+                float phase=angle+j*Mathf.PI;
+                w.legs[j].localRotation=Quaternion.Euler(19*Mathf.Sin(phase),0,0);
+                w.arms[j].localRotation=Quaternion.Euler(-22*Mathf.Sin(phase-.28f),0,0);
+            }
+        }
+    }
     void MoveTraffic(float progress){
         for(int j=0;j<traffic.Length;j++){
             float z=Journey.Car(j,progress);
             var car=traffic[j];
-            car.localPosition=V((j%2==0?-1:1)*(j%3==0?5.39f:3.26f),.08f,z);
+            float lane=j%3==0?4.52f:3.14f;
+            car.localPosition=V((j%2==0?-1:1)*lane,.08f,z);
+            car.localRotation=Quaternion.Euler(0,Mathf.Sin(z*.32f)*1.25f,0);
             float dz=z-progress;
             car.gameObject.SetActive(dz>=-10&&dz<54);
             if(!car.gameObject.activeSelf)continue;
@@ -190,12 +282,14 @@ public sealed partial class ChaseGame {
         }
     }
     void Daylight(){
+        Neighbors();
         float t=ready?0:Journey.LightCycle(run.Distance);
+        float rain=ready?0:Journey.Rain(run.Distance);
         float night=Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.48f)*2));
         float dusk=4*t*(1-t);
-        Shader.SetGlobalVector("_TehranLight",new Vector4(dusk,night,0,0));
+        Shader.SetGlobalVector("_TehranLight",new Vector4(dusk,night,rain,0));
         sun.color=Color.Lerp(Color.Lerp(new Color(1,.875f,.71f),new Color(1,.49f,.24f),dusk),new Color(.49f,.66f,1),night);
-        sun.intensity=1.28f-.63f*night;
+        sun.intensity=(1.28f-.63f*night)*(1-.24f*rain);
         sun.transform.rotation=Quaternion.Euler(46-24*dusk,-26+39*t,0);
         view.backgroundColor=Color.Lerp(Color.Lerp(new Color(.36f,.75f,1),new Color(.93f,.51f,.37f),dusk),new Color(.06f,.11f,.27f),night);
     }

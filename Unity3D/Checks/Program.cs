@@ -133,6 +133,30 @@ Require(StreetPlan.Fade(0)==0&&StreetPlan.Fade(.5f)==1&&StreetPlan.Fade(1)==0,"s
 Console.WriteLine($"{layouts.Count} street orders, canopy bindings, football mesh and transition timing passed");
 
 // Discover the open lane from the actual spawned markers, independently of Course.
+foreach(int rate in new[]{12,30,60,120}){
+    var testRoll=new Run(powers:false);
+    testRoll.Input(Move.Slide);
+    float previous=0,peak=0;
+    for(int f=0;f<rate;f++){
+        testRoll.Advance(1d/rate);
+        Require(testRoll.Body.Turn>=previous&&testRoll.Body.Turn<=1,"roll reversal");
+        previous=testRoll.Body.Turn;
+        peak=Math.Max(peak,testRoll.Body.RollWeight);
+    }
+    Require(previous==1&&peak>.99f&&testRoll.Body.RollWeight==0,"roll recovery");
+    var dive=new Run(powers:false);
+    dive.Input(Move.Jump);dive.Advance(.31);dive.Input(Move.Slide);dive.Advance(.26);
+    Require(dive.Body.RollWeight==0,"airborne slide");
+}
+Console.WriteLine("Phase 41 shoulder roll and dive passed");
+for(int meter=0;meter<1536;meter++){
+    float weather=Journey.Rain(meter);
+    Require(weather>=0&&weather<=1&&Math.Abs(Journey.Rain(meter+1)-weather)<.05,"rain continuity");
+    if(Journey.At(meter/64)==District.Bazaar)Require(weather==0,"covered bazaar");
+}
+for(int i=0;i<7;i++)for(int z=-45;z<=64;z++)
+    Require(Journey.Walk(i,z)>0&&Journey.Walk(i,z)<64,"pedestrian crossing boundary");
+Console.WriteLine("Phase 42 weather and sidewalk paths passed");
 var seen=new HashSet<Kind>();
 var orders=new HashSet<string>();
 Require(Run.ActionSign(Kind.Low)==1&&Run.ActionSign(Kind.Gap)==1&&Run.ActionSign(Kind.High)==2&&

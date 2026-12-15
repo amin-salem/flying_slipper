@@ -42,6 +42,21 @@ public sealed partial class ChaseGame {
         for(int i=0;i<a.Length;i++)a[i]=(char)('۰'+a[i]-'0');
         return new string(a);
     }
+    float arrived,panelSince;
+    int panelKey;
+    void Prize(int index,float x,float y,float size){
+        if(Event.current.type==EventType.Repaint)
+            GUI.DrawTextureWithTexCoords(new Rect(x-size/2,y-size/2,size,size),prizes,
+                new Rect((index%3)/3f,(2-index/3)/3f,1f/3,1f/3));
+    }
+    void Switch(float x,float y,string title,bool active){
+        var r=new Rect(x,y,94,44);
+        Round(Shift(r,0,3),new Color(.01f,.03f,.07f,.8f),13);
+        Round(r,active?sea:lagoon,13);
+        Round(new Rect(x+6,y+14,29,17),active?honey:navy,9);
+        Round(new Rect(x+(active?20:8),y+16,13,13),cream,7);
+        Letter(new Rect(x+35,y,57,44),title,14,active?cream:Color.white);
+    }
     void Symbol(int index,float x,float y,float size){
         if(Event.current.type!=EventType.Repaint||size<=0)return;
         GUI.DrawTextureWithTexCoords(new Rect(x-size/2,y-size/2,size,size),symbolArt,
@@ -90,7 +105,8 @@ public sealed partial class ChaseGame {
         AudioToggle(257,y+181,"ﺎﻫ ﻩﻮﻠﺟ","fxOn",ref fxOn);
         AudioToggle(49,y+239,"ﻂﯿﺤﻣ","ambientOn",ref ambientOn);
         AudioToggle(153,y+239,"ﺎﻤﻨﻫﺍﺭ","guideOn",ref guideOn);
-        if(Tile(new Rect(257,y+239,94,44),"ﺵﺯﺮﻟ",15,buzz?sea:navy))ToggleBuzz();
+        if(GUI.Button(new Rect(257,y+239,94,44),GUIContent.none,GUIStyle.none))ToggleBuzz();
+        Switch(257,y+239,"ﺵﺯﺮﻟ",buzz);
         Round(new Rect(267,y+302,12,12),sea,6);
         Letter(new Rect(124,y+292,138,30),"ﻦﺷﻭﺭ ﯽﻨﻌﯾ ﯼﺍ ﻩﺯﻭﺮﯿﻓ",14,cream);
         Row(331,"ﯽﺻﻮﺼﺧ ﻢﯾﺮﺣ");
@@ -100,10 +116,14 @@ public sealed partial class ChaseGame {
     void DrawMenu(float top,float bottom){
         if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
         float k=Mathf.Clamp((bottom-top)/760,.68f,1);
+        int key=book?1:options?2:dressing?3:upgrades?4:records?5:0;
+        if(key!=panelKey){panelKey=key;panelSince=Time.unscaledTime;}
         if(Panel){
             if(!dressing)Round(new Rect(0,0,400,bottom+top),new Color(.01f,.025f,.09f,.43f),0);
             if(Tile(new Rect(14,top,111,41),"ﺖﺸﮔﺯﺎﺑ",17,sea)){ClosePanel();return;}
             Purse(267,top+2);
+            float reveal=Locker.Reveal(Time.unscaledTime-panelSince);
+            GUIUtility.ScaleAroundPivot(Vector2.one*(.92f+.08f*reveal),new Vector2(200,(bottom+top)/2));
             if(book){JournalView(top,bottom);return;}
             if(dressing||upgrades){Boutique(top,bottom);return;}
         }
@@ -117,7 +137,8 @@ public sealed partial class ChaseGame {
                 float y=start+53+i*row;
                 if(i%2==0)Round(new Rect(41,y+1,318,row-2),lagoon,12);
                 int n=progress[i],level=Run.Rank(n);
-                Letter(new Rect(191,y,168,row),powerNames[i],18,tints[i]);
+                Prize(i,334,y+row*.5f,Mathf.Min(43,row-2));
+                Letter(new Rect(188,y,129,row),powerNames[i],16,tints[i]);
                 Letter(new Rect(111,y,76,row),Digits(level)+"  ﺢﻄﺳ",16,cream);
                 Letter(new Rect(38,y,73,row),level==3?"ﻞﻣﺎﮐ":Digits(n)+" / "+Digits(n<3?3:8),16,honey);
             }
@@ -130,15 +151,26 @@ public sealed partial class ChaseGame {
         if(Medallion(0,32,top+23,45)){options=true;return;}
         if(Tile(new Rect(69,top+4,104,37),Digits(journal.Level)+"   ﺢﻄﺳ",15,sea)){book=true;tab=1;profileRunner=locker.Runner;profilePage=true;return;}
         Symbol(4,77,top+20,46);
+        float baseLevel=journal.Level-1;
+        float xp=Mathf.Clamp01((journal.xp-100*baseLevel*baseLevel)/(100*(2*baseLevel+1)));
+        Round(new Rect(98,top+34,62,4),navy,2);
+        if(xp>0)Round(new Rect(98,top+34,62*xp,4),honey,2);
+        if(Medallion(2,217,top+23,45)){upgrades=true;entered=clock;return;}
         // Keep the lower corners of the title between the two parents.
-        float width=Mathf.Clamp((bottom-top)*.34f,170,286);
+        float enter=Locker.Reveal(clock-arrived);
+        float width=Mathf.Clamp((bottom-top)*.34f,170,286)*(.8f+.2f*enter);
         if(Event.current.type==EventType.Repaint){
             var matrix=GUI.matrix;
             GUIUtility.RotateAroundPivot(-2+1.3f*Mathf.Sin(clock*1.65f),new Vector2(200,top+110*k));
-            GUI.DrawTexture(new Rect(200-width/2,top+41+2*Mathf.Sin(clock*2),width,width/2),titleArt);
+            GUI.DrawTexture(new Rect(200-width/2,top+47+2*Mathf.Sin(clock*2),width,width/2),titleArt);
             GUI.matrix=matrix;
         }
-        float low=bottom-53*k-16;
+        float low=bottom-53*k-16+32*(1-enter);
+        float badgeY=low-38*k-40;
+        Badge(new Rect(118,badgeY,164,34),runnerNames[locker.Runner],17);
+        Prize((int)Run.Signature(locker.Runner),138,badgeY+16,32);
+        Symbol(5,262,badgeY+16,31);
+        if(GUI.Button(new Rect(118,badgeY,164,34),GUIContent.none,GUIStyle.none)){dressing=true;entered=clock;return;}
         float middle=low-Mathf.Max(89,116*k);
         if(Medallion(3,40,middle,54,"ﻪﻧﺍﺯﻭﺭ")){book=true;tab=0;return;}
         if(journal.boxes>0||!journal.Taken(0)){

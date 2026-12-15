@@ -93,7 +93,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         QualitySettings.skinWeights=SkinWeights.FourBones;
         Shader.SetGlobalFloat("_ChaseDetail",index*.5f);
     }
-    Texture2D titleArt,symbolArt;
+    Texture2D titleArt,symbolArt,prizes,portraits;
     static Texture2D Artwork(string name){
         var file=Resources.Load<TextAsset>("Staged/"+name);
         var map=new Texture2D(2,2,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
@@ -109,7 +109,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void InitializeScene(){
         if(!titleArt)titleArt=Artwork("Title");
         symbolArt=Artwork("Symbols");
-        Shader.SetGlobalTexture("_RunnerFaces",Artwork("Runners"));
+        prizes=Artwork("Prizes");
+        portraits=Artwork("Runners");
+        Shader.SetGlobalTexture("_RunnerFaces",portraits);
         Shader.SetGlobalTexture("_ParentFaces",Artwork("Parents"));
         LoadStats();
         QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
@@ -119,7 +121,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         view.clearFlags=CameraClearFlags.SolidColor;view.backgroundColor=new Color(.36f,.75f,1);
         view.farClipPlane=95;view.nearClipPlane=.08f;
         sun=new GameObject("Afternoon").AddComponent<Light>();
-        sun.type=LightType.Directional;sun.intensity=1.28f;sun.color=new Color(1,.875f,.71f);sun.shadowStrength=.82f;sun.shadowNormalBias=.29f;
+        sun.type=LightType.Directional;sun.intensity=1.28f;sun.color=new Color(1,.875f,.71f);sun.shadowStrength=.82f;sun.shadowNormalBias=.21f;
         sun.transform.rotation=Quaternion.Euler(46,-26,0);sun.shadows=LightShadows.Soft;RenderSettings.sun=sun;
         ApplyProfile(MobileProfile.Select(PlayerPrefs.GetInt("graphics",-1),SystemInfo.systemMemorySize,SystemInfo.graphicsMemorySize));
         gold=Cast.Paint(new Color(1,.72f,.13f));scarlet=Cast.Paint(new Color(.79f,.18f,.1f));
@@ -190,6 +192,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
         string[] names={"jump","whoosh","land","coin","hit","nearmiss","whoosh","windup","gameover"};
         for(int i=0;i<names.Length;i++)clips[(Cue)i]=Resources.Load<AudioClip>("Staged/sfx-"+names[i]);
+        arrived=Time.unscaledTime;
         if(Application.isPlaying)HomeAudio();
         Present();
     }
@@ -393,6 +396,10 @@ public sealed partial class ChaseGame : MonoBehaviour {
             actor[i==0?"Arm-1":"Arm1"].Rotate(actor.Root.right,-24*follow,Space.World);
             actor[i==0?"Hand-1":"Hand1"].Rotate(9*follow,0,s*7*follow);
             actor[i==0?"Hand1":"Hand-1"].Rotate(7*Mathf.Sin(phase-.65f)*stride,0,free*9*wave);
+            float driveStep=Mathf.Sin(phase-.54f)*stride*(1-parent.Duck);
+            actor["Chest"].Rotate(-4*hop,driveStep*4,-driveStep*(i==0?3:5));
+            actor["Head"].Rotate(3*hop,-driveStep*4,driveStep*2);
+            actor["Elbow"+free].Rotate(actor.Root.right,free*(11*driveStep-16*hop),Space.World);
             float rate=((i==0?1.76f:1.47f)+run.Speed*.044f)*(.87f+.13f*parent.Energy);
             for(int j=0;j<2;j++){
                 float footPhase=Mathf.Repeat(phase/(2*Mathf.PI)+.17f+(j==0?.5f:0),1);
@@ -437,7 +444,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         Streets(z,ready?Time.time:run.Time);Decorations();
         var body=run.Body;
         float caught=Ease(run.Caught,.12f,.8f);
-        float tuck=body.Low*(1-caught);
+        float curl=body.RollWeight;
+        float tuck=Mathf.Max(body.Low,curl)*(1-caught);
         float wall=run.WallWeight*(1-caught);
         float air=Ease(run.Height,0,.91f)*(1-tuck);
         float descent=Ease(run.JumpTime,.39f,.78f);
@@ -460,7 +468,10 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float swingPhase=Motion.Phase(run.Stride,1);
         float counter=Motion.Arm(swingPhase,1)*body.Drive;
         local.x+=.033f*lag+.021f*trip+.016f*body.WeightShift;
-        local.y-=.018f*body.WeightShift*body.WeightShift;
+        float sprint=body.Drive*(1-air)*(1-tuck);
+        float style=locker.Runner==2?1.31f:locker.Runner==1?.69f:1;
+        local.y+=.014f*style*sprint*Mathf.Cos(2*cycle-1.08f)-.018f*body.WeightShift*body.WeightShift;
+        local.x+=.016f*style*sprint*Mathf.Sin(cycle-.45f);
         hip.localPosition=local;
         hip.Rotate(0,-5*bank+5*counter,2*body.WeightShift);
         ali["Chest"].Rotate(-7*body.StartLean-2.5f*body.Drive,-6*lag-10*counter,-4*bank+6*trip-3*body.WeightShift);
@@ -470,6 +481,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         Aim(ali["Chest"],V(0,1,.29f),prepare*.7f);
         Aim(ali["Chest"],V(.12f,.62f,-.93f),tuck);
         Aim(ali["Head"],V(0,1,.26f),tuck);
+        Aim(ali["Chest"],V(.18f,.44f,.92f),curl);
+        Aim(ali["Head"],V(0,-.58f,.81f),curl);
         Aim(ali["Chest"],Vector3.up,caught);
         Aim(ali["Head"],V(.22f*Mathf.Sin(8*run.Caught),1,-.12f),caught);
         for(int j=0;j<2;j++){
@@ -485,12 +498,18 @@ public sealed partial class ChaseGame : MonoBehaviour {
             float drive=leading?1:-1;
             Limb(V(.14f*side,leading?-.12f:-.9f,leading?1:.27f),V(0,-1,leading?-.4f:-1.6f),
                 V(side*.82f,-.55f,-drive*.75f),V(.23f*side,.09f,1),air);
+            Limb(V(.09f*side,leading?.11f:-1,leading?1:-.32f),V(0,-.54f,-1),
+                V(.4f*side,-.58f,-drive),V(-side*.2f,.77f-.5f*drive,1),body.Lift*.81f);
+            Limb(V(.11f*side,-1,.16f+drive*.31f),V(0,-1,-.28f),
+                V(.88f*side,-.81f,-.41f),V(.23f*side,-.78f,.51f),body.ReachDown);
             Limb(V(.17f*side,-1,.49f+.19f*drive),V(0,-1,-.46f),V(side*.9f,-.47f,-.4f),
                 V(side*.36f,-.7f,.28f),prepare);
             Limb(V(.19f*side,-1,.74f),V(0,-1,-.64f),V(side*.85f,-1,-.68f),V(side*.4f,-.78f,.5f),land*.72f);
             Limb(V(.26f*side,-1,.65f+side*.6f),V(0,-1,-.85f),V(side,-.18f,.4f),V(.45f*side,.43f,1),trip);
             Limb(V(.19f*side,-1,.35f),V(0,-1,-.49f),V(.68f*side,-1,side*.56f),V(0,-.14f,1),recover*.58f);
             Limb(V(.14f*side,.16f,1),V(0,-1,-.6f),V(.74f*side,-.58f,-.15f),V(.4f*side,-.72f,.55f),tuck);
+            Limb(V(.27f*side,1,.27f),V(.06f*side,-1,-.39f),
+                V(.55f*side,-.83f,.66f),V(-.22f*side,.7f,-.71f),curl);
             Limb(V(.15f*side,-1,.19f),V(0,-1,-.19f),V(.75f*side,-1,0),V(.35f*side,.85f,.67f),caught);
             if(wall>0){
                 float reach=side*Mathf.Sin(cycle);
@@ -506,7 +525,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
                 float kick=j==0&&run.Target!=null?Mathf.Sin(run.Kick*Mathf.PI):0;
                 float plant=(1-air)*(1-caught)*(1-kick)*(1-.55f*trip)*(1-Ease(dip,0,.12f));
                 feet[0,j].Track(run.Distance,Motion.Phase(run.Stride,side),run.Speed,Motion.Frequency(run.Speed),
-                    plant,run.Height+skate*.083f,tuck,skate);
+                    plant*(1-curl),run.Height+skate*.083f,tuck,skate);
                 float swing=Motion.Arm(swingPhase,side);
                 float pump=body.Drive*(1-skate)*(1-trip)*(1-land)*running;
                 // Aim the elbow independently so the forearm can lead the hand.
@@ -549,6 +568,15 @@ public sealed partial class ChaseGame : MonoBehaviour {
             ali["Head"].Rotate(-5*glance+8*trip-4*recover,0,-5*side*glance);
             ali["Head"].Rotate(Vector3.up,side*63*glance,Space.World);
             ali["Chest"].Rotate(Vector3.up,side*24*glance,Space.World);
+        }
+        if(!ready&&curl>0){
+            // Roll around the folded body's centre, keeping skull and pelvis clear of paving.
+            Vector3 pivot=Vector3.Lerp(hip.position,ali["Head"].position,.42f);
+            ali.Root.RotateAround(pivot,Vector3.right,360*body.Turn);
+            float floor=run.Ground+run.Height;
+            float lowest=Mathf.Min(hip.position.y-.15f,(ali["Head"].position+ali["Head"].up*.24f).y-.34f);
+            for(int j=0;j<2;j++)lowest=Mathf.Min(lowest,ali[j==0?"Foot-1":"Foot1"].position.y-.16f);
+            ali.Root.position+=Vector3.up*((floor-lowest)*curl);
         }
         view.fieldOfView=ready?48:Cinematics.Lens(run.CameraSpeed,run.SkateSpeed,body.Trail,run.Focus,trip,caught)-glance;
         float rebound=Cinematics.Pulse(run.Time-dustAt-.07f,.23f);
@@ -635,7 +663,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
         if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
         if(ready){
+            var prior=GUI.matrix;
             DrawMenu(top,bottom);
+            GUI.matrix=prior;
             if(Time.unscaledTime-rewardStart<1.72f)RewardToast(top);
             else if(Time.unscaledTime<noticeUntil)Badge(new Rect(92,top+54,216,40),notice,18);
             return;

@@ -34,6 +34,15 @@ public static class Journey {
         float t=(float)(1-System.Math.Abs(2*(phase-System.Math.Floor(phase))-1));
         return t*t*(3-2*t);
     }
+    // A passing cloudbank between the first two roof crossings. Fade before
+    // entering the covered bazaar and keep the first alley dry.
+    public static float Rain(double distance){
+        float section=(float)(distance/64%12);
+        return Motion.Ease(2.14f,2.77f,section)*(1-Motion.Ease(4.34f,4.96f,section));
+    }
+    public static float Walk(int slot,float progress){
+        return 6+slot*8.6f+System.Math.Clamp(progress-6-slot*8.6f,-45,15)*(slot%2==0?-.098f:.094f);
+    }
     public static float Car(int slot,float progress){
         // Each car approaches within its own stretch of road, without wrapping in view.
         return 15+slot*11.5f-12*System.Math.Clamp((progress+24)/100,0,1);

@@ -13,7 +13,7 @@ public static class ChaseSetup {
     [InitializeOnLoadMethod]
     static void Boot(){
         EditorApplication.delayCall+=()=>{
-            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Stage+"sfx-click.ogg")||!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"sound-Koocheh.wav")||!File.Exists(Stage+"Runners.bytes"))
+            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Stage+"sfx-click.ogg")||!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"sound-Koocheh.wav")||!File.Exists(Stage+"Friend4.asset"))
                 &&!UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) Prepare();
         };
     }
@@ -26,13 +26,14 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 39")]
+    [MenuItem("Flying Slipper/Prepare Phase 44")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
         foreach(string name in new[]{"Ali/Ali","Family/Mum","Family/Dad","Family/Slipper","Alley/Tehran"})
             Copy("Art/"+name+".glb",Path.GetFileName(name)+".bytes");
         foreach(string name in new[]{"coin","pot","ball"})Copy("Unity3D/Assets/Resources/"+name+".glb",name+".bytes");
+        Copy("Art/UI/Prizes.png","Prizes.bytes");
         Copy("Art/UI/Title.png","Title.bytes");
         Copy("Art/UI/Symbols.png","Symbols.bytes");
         Copy("Art/UI/Runners.jpg","Runners.bytes");
@@ -59,6 +60,21 @@ public static class ChaseSetup {
         TehranScore.Bake(Stage);
         if(File.Exists(Stage+"music.ogg"))AssetDatabase.DeleteAsset(Stage+"music.ogg");
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        var mannequin=new GameObject("Tailoring");
+        try{
+            var source=new Cast("Ali",mannequin.transform);
+            for(int i=1;i<Locker.Runners;i++){
+                string file=Stage+"Friend"+i+".asset";
+                Mesh mesh=source.BakeRunner(i);
+                var existing=AssetDatabase.LoadAssetAtPath<Mesh>(file);
+                if(existing){
+                    EditorUtility.CopySerialized(mesh,existing);
+                    EditorUtility.SetDirty(existing);
+                    UnityEngine.Object.DestroyImmediate(mesh);
+                }else AssetDatabase.CreateAsset(mesh,file);
+            }
+            AssetDatabase.SaveAssets();
+        }finally{UnityEngine.Object.DestroyImmediate(mannequin);}
         foreach(string track in new[]{"Koocheh","Pursuit","Santur"}){
             var importer=(AudioImporter)AssetImporter.GetAtPath(Stage+"sound-"+track+".wav");
             var audio=importer.defaultSampleSettings;
@@ -87,8 +103,9 @@ public static class ChaseSetup {
             asset.mainLightShadowmapResolution=profile.Map;
             asset.renderScale=profile.Scale;
             asset.supportsHDR=i>0;
-            asset.shadowCascadeCount=1;
+            asset.shadowCascadeCount=i==2?2:1;
             var settings=new SerializedObject(asset);
+            if(i==2&&settings.FindProperty("m_Cascade2Split") is SerializedProperty split)split.floatValue=.34f;
             settings.FindProperty("m_SoftShadowsSupported").boolValue=i>0;
             settings.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(asset);
@@ -102,8 +119,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.39.2";
-        PlayerSettings.Android.bundleVersionCode=3902;
+        PlayerSettings.bundleVersion="0.44.0";
+        PlayerSettings.Android.bundleVersionCode=4400;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -131,9 +148,9 @@ public static class ChaseSetup {
         var tonemap=Effect<Tonemapping>();
         tonemap.mode.Override(TonemappingMode.Neutral);
         var bloom=Effect<Bloom>();
-        bloom.threshold.Override(1.05f);bloom.intensity.Override(.21f);bloom.scatter.Override(.52f);
+        bloom.threshold.Override(1.14f);bloom.intensity.Override(.26f);bloom.scatter.Override(.59f);
         var color=Effect<ColorAdjustments>();
-        color.saturation.Override(9f);color.contrast.Override(6f);color.postExposure.Override(-.05f);
+        color.saturation.Override(6f);color.contrast.Override(8f);color.postExposure.Override(-.12f);
         var vignette=Effect<Vignette>();vignette.intensity.Override(.13f);vignette.smoothness.Override(.51f);
         foreach(var effect in profileAsset.components)EditorUtility.SetDirty(effect);
         EditorUtility.SetDirty(profileAsset);
@@ -223,7 +240,7 @@ public static class ChaseSetup {
                     var map=renderer.sharedMaterial.GetTexture("_MainTex");
                     valid=map&&map.width>1&&map.height>1;
                     if(name=="Ali"){
-                        valid=valid&&renderer.sharedMesh.blendShapeCount==11&&map.width==1774&&map.height==887;
+                        valid=valid&&renderer.sharedMesh.blendShapeCount==7&&map.width==1774&&map.height==887;
                         var mat=renderer.sharedMaterial;
                         for(int style=0;style<Locker.Shirts;style++){
                             actor.Dress(Color.cyan,style,1);
@@ -231,6 +248,15 @@ public static class ChaseSetup {
                                mat.GetFloat("_Runner")!=1||mat.GetTexture("_MainTex")!=map)
                                 throw new IOException("Wardrobe binding failed");
                         }
+                        var distinct=new System.Collections.Generic.HashSet<Mesh>();
+                        for(int i=0;i<Locker.Runners;i++){
+                            actor.Dress(Color.white,0,i);
+                            var rig=renderer.sharedMesh;
+                            if(!distinct.Add(rig)||rig.blendShapeCount!=7||rig.bindposes.Length!=renderer.bones.Length)
+                                throw new IOException("Invalid skinned roster "+i);
+                            CheckStride(actor,0);
+                        }
+                        Debug.Log("Five independent skinned meshes passed stride checks");
                         actor.Dress(Color.white,0,0);
                         Debug.Log("Phase 17 wardrobe shader and original atlas binding validated");
                     }
@@ -243,7 +269,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.39.2.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.44.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

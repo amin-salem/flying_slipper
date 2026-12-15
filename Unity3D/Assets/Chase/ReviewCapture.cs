@@ -62,6 +62,8 @@ public sealed partial class ChaseGame {
         for(int outfit=0;outfit<=4;outfit++){
             dressing=true;previewRunner=outfit;previewShirt=0;Preview();
             Present();Capture("wardrobe-"+outfit,true);
+            ali.Root.Rotate(0,180,0);
+            Capture("kit-"+outfit,true);
         }
         dressing=false;RestoreLook();
         yard.gameObject.SetActive(false);ready=false;
@@ -86,6 +88,9 @@ public sealed partial class ChaseGame {
                 run.Advance(1d/60);tick++;
                 if(tick%4!=0)continue;
                 Present();
+                if(!run.Festival&&run.Distance>=56&&run.Distance<72)
+                    Capture("roll-"+tick.ToString("D4"),false);
+                if(!run.Festival&&tick==1496)Capture("boulevard",true);
                 if(!run.Festival&&run.Distance>=118&&run.Distance<168)
                     Capture("parkour-"+(parkour++).ToString("D4"),false);
                 if(tick==72||tick==160||tick==480||tick==900||tick==1192||tick==1520||tick==1800)Capture((run.Festival?"festival-":"run-")+tick,true);
@@ -122,7 +127,7 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
-        Debug.Log("Phase 39 review frames "+index);
+        Debug.Log("Phase 44 review frames "+index);
     }
 }
 }
