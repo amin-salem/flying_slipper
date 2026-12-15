@@ -5,7 +5,7 @@ namespace Tehran {
 // Original six-eight piece "Koocheh". Rendered in the editor, never in the audio callback.
 public static class TehranScore {
     public const int Rate=24000;
-    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd"};
+    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd","Splash"};
     const double Tau=2*Math.PI;
     static double S(double cycles)=>Math.Sin(Tau*cycles);
     static double Env(double t,double d)=>Math.Min(1,t/.004)*Math.Min(1,(d-t)/.028);
@@ -21,7 +21,7 @@ public static class TehranScore {
         double Noise()=>2*rng.NextDouble()-1;
         double duration=name switch{
             "Koocheh" or "Pursuit"=>16,"Wind" or "Fountain" or "Crowd"=>4,
-            "Engine"=>1.65,"Bird"=>1.08,"Laugh"=>.69,"Breath"=>.55,"Effort"=>.26,
+            "Splash"=>.94,"Engine"=>1.65,"Bird"=>1.08,"Laugh"=>.69,"Breath"=>.55,"Effort"=>.26,
             "Horn"=>.44,"Chime"=>.85,"Wheel"=>.36,_=>.14};
         var a=new float[(int)(Rate*duration)];
         void Mix(double start,double length,double amp,Func<double,double> wave){
@@ -57,6 +57,16 @@ public static class TehranScore {
                     for(int j=0;j<2;j++)Mix(at+j/12.0,.068,j==0?.21:.11,t=>Noise()*Math.Exp(-40*t));
                     if(n>=0&&beat%3!=0)Pick(at+.078,n,.22,2);
                 }
+            }
+        }else if(name=="Splash"){
+            double low=0;
+            Mix(0,.64,.91,t=>{
+                low+=.35*(Noise()-low);
+                return (low+.24*S(170*t-91*t*t))*Math.Exp(-6*t);
+            });
+            for(int i=0;i<41;i++){
+                double hz=420+1500*rng.NextDouble();
+                Mix(.03+.72*rng.NextDouble(),.095,.13,t=>Math.Exp(-41*t)*S(hz*t*(1+3*t)));
             }
         }else if(name=="Laugh"||name=="Effort"){
             for(int j=0;j<(name=="Laugh"?3:1);j++){

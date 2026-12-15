@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace Tehran {
 public sealed partial class ChaseGame {
+    AudioEchoFilter courtyardEcho;
     AudioSource drums,wind,water,market,steps,runnerFx,streetFx;
     AudioSource[] layers;
     readonly Dictionary<string,AudioClip> bank=new Dictionary<string,AudioClip>();
@@ -20,11 +21,17 @@ public sealed partial class ChaseGame {
         foreach(string key in new[]{"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine",
             "Bird","Fountain","Wind","Chime","Laugh","Breath","Effort"})
             bank[key]=Resources.Load<AudioClip>("Staged/sound-"+key);
+        bank["Kick"]=Resources.Load<AudioClip>("Staged/sfx-kick");
+        bank["Splash"]=Resources.Load<AudioClip>("Staged/sound-Splash");
         bank["Crowd"]=Resources.Load<AudioClip>("Staged/sound-Crowd");
         music=Channel("Koocheh");drums=Channel("Pursuit");wind=Channel("Wind");
         water=Channel("Fountain");market=Channel("Crowd");
         steps=Channel();runnerFx=Channel();streetFx=Channel();
-        sounds=Channel();voice=Channel();voice.priority=8;voice.volume=.85f;
+        sounds=Channel();var calls=Group("Family calls",transform,Vector3.zero).gameObject;
+        voice=calls.AddComponent<AudioSource>();voice.playOnAwake=false;
+        courtyardEcho=calls.AddComponent<AudioEchoFilter>();
+        courtyardEcho.delay=78;courtyardEcho.decayRatio=.21f;courtyardEcho.wetMix=.055f;
+        voice.priority=8;voice.volume=.85f;
         layers=new[]{music,drums,wind,water,market,steps,runnerFx,streetFx,sounds,voice};
         scoreOn=PlayerPrefs.GetInt("scoreOn",1)!=0;
         dialogueOn=PlayerPrefs.GetInt("dialogueOn",1)!=0;
@@ -68,9 +75,12 @@ public sealed partial class ChaseGame {
         duck=Mathf.MoveTowards(duck,talking?.34f:1,dt*(talking?9:2));
         if(talking){
             float u=voice.time/voice.clip.length;
-            voice.pitch=Run.Inflection(run.Reaction,u,readings[(int)run.Reaction]);
-            voice.panStereo=((int)run.Reaction%2==0?-1:1)*(.08f+.16f*run.Pursuit);
-            voice.volume=.72f+.19f*run.Pursuit;
+            voice.pitch=recordedLines.Contains(run.Reaction)?1:Run.Inflection(run.Reaction,u,readings[(int)run.Reaction]);
+            bool mother=(int)run.Reaction%2==0;
+            float offset=(mother?run.Mum.Track:run.Dad.Track)-run.CameraX+(mother?.91f:-.91f);
+            voice.panStereo=Mathf.Clamp(offset*.21f,-.42f,.42f);
+            float edge=Mathf.Min(1,Mathf.Min(voice.time/.024f,(voice.clip.length-voice.time)/.074f));
+            voice.volume=(.69f+.21f*run.Pursuit)*Mathf.Clamp01(edge);
         }
         int section=(int)(run.Distance/Run.Span);
         float z=(float)(run.Distance%Run.Span);
@@ -79,6 +89,8 @@ public sealed partial class ChaseGame {
         void Fade(AudioSource src,float target,float rate){
             src.volume=Mathf.MoveTowards(src.volume,target*duck,dt*rate);
         }
+        float enclosure=place==District.Bazaar?.19f:place==District.Alley?.07f:0;
+        courtyardEcho.wetMix=Mathf.MoveTowards(courtyardEcho.wetMix,enclosure,dt*.57f);
         Fade(music,.25f*(1-.64f*run.Caught),1.6f);
         Fade(drums,.32f*intensity*(1-run.Caught),.75f);
         Fade(water,place==District.Garden?.19f:0,.34f);

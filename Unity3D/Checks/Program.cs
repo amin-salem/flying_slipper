@@ -618,6 +618,19 @@ Console.WriteLine("Phase 23 arm symmetry, jump, damping and pause passed");
     }
 }
 Console.WriteLine("Phase 25 swipe reversal, taps, swept contacts and camera damping passed");
+foreach(int hz in new[]{12,30,60,120}){
+    float fraction=0,peak=0;
+    for(int f=0;f<=hz*3;f++){
+        float t=(float)f/hz;
+        float u=Cinematics.BallFraction(t),bounce=Cinematics.BallRise(t);
+        Require(u>=fraction&&u<=1&&float.IsFinite(bounce),"kick continuity");
+        if(t<=Cinematics.KickAt)Require(u==0&&bounce==0,"windup");
+        if(t>Cinematics.SplashAt)Require(u==1&&Math.Abs(bounce)<.1f,"splash");
+        fraction=u;peak=Math.Max(peak,bounce);
+    }
+    Require(peak>.59f&&Math.Abs(Cinematics.BallRise(Cinematics.OpeningLength))<.001,"ball settles");
+}
+Console.WriteLine("Phase 26 courtyard trajectory and splash timing passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

@@ -1,6 +1,12 @@
-# Flying Slipper · Phases 23 and 24
+# Flying Slipper · Phases 25 and 26
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## 0.26.0 playtest
+
+Tap شروع for the courtyard opening. Tap again to skip it. The scene plays once per session on an ordinary start. Retries and ghost races go straight to gameplay. Try reversing a long swipe with a short flick, jumping across a ramp and ducking straight out of a jump. Long presses no longer count as taps.
+
+Family speech follows the speaker across the stereo field and picks up a short echo inside the bazaar. The included fallback calls are synthesized. To use authorized actors, add the Ogg takes listed under Phase 18. Optional second takes such as Wait-2.ogg alternate with the first recording. Recordings play at their original pitch. No voice service or microphone access is needed.
 
 ## 0.24.1 playtest
 

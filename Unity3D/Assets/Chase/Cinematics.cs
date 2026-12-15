@@ -2,6 +2,12 @@ using System;
 
 namespace Tehran {
 public static class Cinematics {
+    public const float KickAt=.52f,SplashAt=1.14f,OpeningLength=2.7f;
+    public static float BallFraction(float t)=>Math.Clamp((t-KickAt)/(SplashAt-KickAt),0,1);
+    public static float BallRise(float t){
+        float u=BallFraction(t),wet=Math.Max(0,t-SplashAt);
+        return 2.45f*u*(1-u)-.093f*(float)(Math.Sin(wet*18)*Math.Exp(-4*wet));
+    }
     public static void Follow(ref float value,ref float velocity,float target,float rate,float dt){
         float offset=value-target,impulse=velocity+rate*offset;
         float decay=(float)Math.Exp(-rate*dt);

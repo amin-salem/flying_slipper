@@ -28,13 +28,16 @@ public sealed partial class ChaseGame : MonoBehaviour {
     };
     readonly float[] dialogue=new float[256];
     float speech;
+    readonly HashSet<Line> recordedLines=new HashSet<Line>();
+    readonly Dictionary<Line,AudioClip> alternateLines=new Dictionary<Line,AudioClip>();
     void Speak(Line line){
         line=Run.Address(line,locker.Runner);
         run.SetCaption(line);
         readings[(int)line]++;
-        voice.pitch=Run.Inflection(line,0,readings[(int)line]);
+        voice.pitch=recordedLines.Contains(line)?1:Run.Inflection(line,0,readings[(int)line]);
         speech=0;
-        voice.Stop();voice.clip=phrases[line];
+        voice.Stop();
+        voice.clip=(readings[(int)line]%2==0&&alternateLines.TryGetValue(line,out var take))?take:phrases[line];
         if(!voice.clip)return;
         voice.panStereo=(int)line%2==0?-.12f:.12f;
         voice.Play();
@@ -65,7 +68,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset activePipeline;
     static void Discard(UnityEngine.Object target){if(Application.isPlaying)Destroy(target);else DestroyImmediate(target);}
     void Pace(){
-        bool running=launch>=0||(!ready&&!run.Paused&&(run.Alive||run.Capturing));
+        bool running=opening>=0||launch>=0||(!ready&&!run.Paused&&(run.Alive||run.Capturing));
         if(!ready&&run.Alive&&!run.Paused)stats?.Frame(Time.unscaledDeltaTime);
         int target=running?60:30;
         if(Application.targetFrameRate!=target)Application.targetFrameRate=target;
@@ -162,8 +165,12 @@ public sealed partial class ChaseGame : MonoBehaviour {
         coin.gameObject.SetActive(false);
         PrepareEffects();
         BuildAudio();
-        foreach(Line line in System.Enum.GetValues(typeof(Line)))
+        foreach(Line line in System.Enum.GetValues(typeof(Line))){
             phrases[line]=Resources.Load<AudioClip>("Staged/family-"+line);
+            if(Resources.Load<TextAsset>("Staged/recorded-"+line))recordedLines.Add(line);
+            var alternate=Resources.Load<AudioClip>("Staged/alternate-"+line);
+            if(alternate)alternateLines[line]=alternate;
+        }
         string[] names={"jump","whoosh","land","coin","hit","nearmiss","whoosh","windup","gameover"};
         for(int i=0;i<names.Length;i++)clips[(Cue)i]=Resources.Load<AudioClip>("Staged/sfx-"+names[i]);
         Present();
@@ -199,11 +206,16 @@ public sealed partial class ChaseGame : MonoBehaviour {
     }
     void Begin(){
         if(launch>=0)return;
-        if(ready){if(Panel)return;noticeUntil=0;launch=0;tracking=false;return;}
+        if(ready){
+            if(Panel||opening>=0)return;
+            noticeUntil=0;tracking=false;
+            if(!seenOpening&&race==null)RollOpening();else launch=0;
+            return;
+        }
         StartRun();
     }
     void StartRun(){
-        yard.gameObject.SetActive(false);
+        lastOpening=-1;yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
             if(stats!=null)stats.runs++;
             sessionTicket=race?.ticket;
@@ -222,6 +234,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
     void Update(){
         Pace();
+        if(opening>=0){OpeningTick();Present();return;}
         MixStreet();
         if(launch>=0){
             launch+=Time.unscaledDeltaTime/LaunchTime;
@@ -327,6 +340,12 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float effortLevel=Mathf.Clamp01(tired*.7f+wind*.85f);
         float call=run.Caption>0&&(int)run.Reaction%2==i?Cinematics.Pulse(1.6f-run.Caption,1.35f):0;
         if(!ready){
+            // The parents exchange a delayed sideways glance during a relay.
+            if(run.Encounter==Visit.Relay&&run.VisitTime>0){
+                float glance=Cinematics.Pulse(2.37f-run.VisitTime-.16f*i,.87f);
+                actor["Head"].Rotate(-6*glance,-s*34*glance,s*9*glance);
+                actor["Chest"].Rotate(0,-s*12*glance,0);
+            }
             // Free arm cups the call. The other hand keeps the slipper or remote.
             int free=i==0?1:-1;
             float wave=call*(1-wind)*(1-stop);
@@ -527,7 +546,12 @@ public sealed partial class ChaseGame : MonoBehaviour {
         Rival();
         DrawPowers();
         Family(0);Family(1);
-        if(ready)MenuPose(animTime);
+        if(ready){
+            ball.localPosition=BallStart;
+            MenuPose(animTime);
+            if(opening>=0)OpeningPose(opening);
+            else if(launch>=0&&lastOpening>=0)OpeningPose(lastOpening);
+        }
         Atmosphere(animTime);
         FinishEffects(animTime);
         RecycleHazards();
@@ -543,6 +567,11 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float w=Screen.width/400f;
         GUI.matrix=Matrix4x4.Scale(V(w,w,1));
         float top=(Screen.height-Screen.safeArea.yMax)/w+12,bottom=Screen.height/w-Screen.safeArea.y/w;
+        if(opening>=0){
+            if(opening>=1.37f)GUI.Label(new Rect(60,bottom-110,280,42),subtitles[(int)Line.Close]+"  •  ﺎﺑﺎﺑ",text);
+            GUI.Label(new Rect(12,top,103,36),"ﺭﻮﺒﻋ",text);
+            return;
+        }
         if(launch>=0){
             GUI.color=new Color(1,.89f,.65f,StreetPlan.Fade(launch));
             GUI.DrawTexture(new Rect(0,0,400,Screen.height/w),Texture2D.whiteTexture);

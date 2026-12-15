@@ -51,6 +51,15 @@ public sealed partial class ChaseGame {
         view.Render();
         var warm=view.targetTexture;view.targetTexture=null;RenderTexture.ReleaseTemporary(warm);
         Capture("family",true);
+        for(int frame=0;frame<41;frame++){
+            opening=frame/15f;
+            Present();
+            Capture("opening-"+frame.ToString("D4"),false);
+            if(frame==13||frame==20||frame==29)Capture("courtyard-"+frame,true);
+        }
+        opening=-1;
+        foreach(string fx in new[]{"sound-Splash.wav","sound-Laugh.wav","sfx-kick.ogg","family-Close.ogg"})
+            File.Copy("Assets/Resources/Staged/"+fx,dir+fx,true);
         yard.gameObject.SetActive(false);ready=false;
         run=new Run(42,powers:false);
         int tick=0,index=0;
@@ -75,7 +84,7 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
-        Debug.Log("Phase 24 review frames "+index);
+        Debug.Log("Phase 26 review frames "+index);
     }
 }
 }
