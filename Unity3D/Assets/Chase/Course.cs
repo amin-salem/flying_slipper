@@ -55,6 +55,19 @@ public readonly struct Course {
         Kind.Pot=>.41f,Kind.Vendor=>.46f,Kind.Bike=>.43f,Kind.Motorcycle=>.51f,
         Kind.Paykan=>.64f,Kind.Pride=>.61f,Kind.Cart=>.58f,_=>.60f
     };
+    // Clip the player's swept segment to the obstacle's depth and lateral slab.
+    public static bool Sweep(Kind k,float x0,float x1,float y0,float y1,float enter,float exit){
+        float width=HalfWidth(k),delta=x1-x0;
+        if(Math.Abs(delta)<.000001f){
+            if(Math.Abs(x0)>=width)return false;
+        }else{
+            float left=(-width-x0)/delta,right=(width-x0)/delta;
+            enter=Math.Max(enter,Math.Min(left,right));
+            exit=Math.Min(exit,Math.Max(left,right));
+        }
+        if(exit<=enter)return false;
+        return Impact(k,0,y0+(y1-y0)*(y1<y0?exit:enter));
+    }
     public static bool Impact(Kind k,float dx,float height){
         float clearance=k switch{Kind.Pot=>.82f,Kind.Barrier=>.93f,Kind.Cart=>1.23f,_=>2f};
         return dx<HalfWidth(k)&&height<clearance;

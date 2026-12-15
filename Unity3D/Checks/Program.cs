@@ -599,6 +599,25 @@ foreach(int hz in new[]{12,30,60,120}){
     Require(held==rehearsal.Body.FollowHair,"freeze secondary motion");
 }
 Console.WriteLine("Phase 23 arm symmetry, jump, damping and pause passed");
+{
+    float ox=50,oy=50;
+    Require(Run.Drag(ref ox,ref oy,400,50,1000,Move.Right)==null&&ox==400,"hold");
+    Require(Run.Drag(ref ox,ref oy,335,50,1000,Move.Right)==Move.Left,"reverse at fingertip");
+    Require(Run.Drag(ref ox,ref oy,430,81,1000,null)==null,"ambiguous diagonal");
+    Require(!Run.IsTap(.6f,1,1000)&&Run.IsTap(.18f,9,1000),"long press");
+    Require(Course.Sweep(Kind.Bike,-1,1,0,0,.2f,.8f),"swept crossing");
+    Require(!Course.Sweep(Kind.Bike,-1,1,0,0,.84f,1),"after rear bumper");
+    Require(!Course.Sweep(Kind.Pot,0,0,0,1,.9f,1),"takeoff before pot");
+    foreach(int hz in new[]{12,30,60,120}){
+        float x=0,v=0;
+        for(int i=0;i<hz;i++){
+            Cinematics.Follow(ref x,ref v,1,20,1f/hz);
+            Require(x>=0&&x<=1.00001f,"pan overshoot");
+        }
+        Require(Math.Abs(x-1)<.0001f,"pan convergence");
+    }
+}
+Console.WriteLine("Phase 25 swipe reversal, taps, swept contacts and camera damping passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

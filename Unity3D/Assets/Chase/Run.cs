@@ -21,7 +21,7 @@ public sealed partial class Run {
     public float Caught => Math.Min(1,Capture/1.35f);
     public bool Capturing => !Alive && Capture<1.35f;
     public float Stumble => immune>.35f?(float)Math.Sin(Math.PI*(.88f-immune)/.53f):0;
-    public static float Pace(double meters)=>(float)(7.6+6.6*(1-Math.Exp(-meters/460)));
+    public static float Pace(double meters)=>(float)(7.6+6.6*(1-Math.Exp(-(meters-9*(1-Math.Exp(-meters/32)))/450)));
     float pace=7.6f, skateSpeed=1;
     public float Speed=>pace*(1-.26f*Stumble)*skateSpeed;
     public float CameraSpeed {get;private set;}=7.6f;
@@ -35,6 +35,19 @@ public sealed partial class Run {
         if(previous==next)return null;
         return next;
     }
+    // Once a direction fires, follow the furthest point along that axis. A
+    // short reversal at the end of a long swipe can then change lanes immediately.
+    public static Move? Drag(ref float originX,ref float originY,float x,float y,float width,Move? previous){
+        if(previous==Move.Right)originX=Math.Max(originX,x);
+        if(previous==Move.Left)originX=Math.Min(originX,x);
+        if(previous==Move.Jump)originY=Math.Max(originY,y);
+        if(previous==Move.Slide)originY=Math.Min(originY,y);
+        float dx=x-originX,dy=y-originY;
+        float major=Math.Max(Math.Abs(dx),Math.Abs(dy));
+        if(major<width*.055f&&Math.Abs(Math.Abs(dx)-Math.Abs(dy))<major*.19f)return null;
+        return Swipe(dx,dy,width,previous);
+    }
+    public static bool IsTap(float age,float travel,float width)=>age<=.27f&&travel<Math.Max(12,width*.028f);
     public int Chain {get;private set;}
     public int Multiplier=>1+Math.Min(3,Chain/6);
     public float ChainTime {get;private set;}
@@ -52,6 +65,7 @@ public sealed partial class Run {
     int BaseScore => (int)(Distance*10)+Coins*25+chainScore+Clears*40+Near*15+Goals*40;
     public bool Paused;
     public bool Alive => Hearts>0;
+    float panVelocity,liftVelocity;
     float startX, turn=1, buffer, immune, fall;
     int block;
     public readonly int Seed;
@@ -134,6 +148,8 @@ public sealed partial class Run {
             if(!Capturing)Signal?.Invoke(Cue.Lost);
             return;
         }
+        double previousDistance=Distance;
+        float priorY=Y,priorX=X,priorSlide=Slide;
         pace=Pace(Distance);
         skateSpeed+=Math.Clamp(Boost-skateSpeed,-dt*.72f,dt*1.85f);
         CameraSpeed+=(Speed-CameraSpeed)*(1-(float)Math.Exp(-dt*9));
@@ -145,18 +161,19 @@ public sealed partial class Run {
         turn=Math.Min(1,turn+dt/(.115f-.015f*Math.Clamp((pace-8)/6,0,1)+.055f*Math.Max(0,Math.Abs(Lane-startX/Width)-1)));
         X=startX+(Lane*Width-startX)*turn*turn*(3-2*turn);
         Lean+=(Math.Sign(Lane*Width-startX)*(float)Math.Sin(turn*Math.PI)-Lean)*dt*18;
-        CameraX+=(X-CameraX)*dt*11;
+        Cinematics.Follow(ref CameraX,ref panVelocity,X,20,dt);
         Slide=Math.Max(0,Slide-dt);Landing=Math.Max(0,Landing-dt);
         Flash=Math.Max(0,Flash-dt);immune-=dt;buffer-=dt;
         TickPowers(dt);FamilyTick(dt);
         if(JumpTime>0){
             JumpTime+=dt;
-            Y=6*JumpTime*(Flight-JumpTime)/(Flight*Flight);
+            float u=JumpTime/Flight;
+            Y=6*u*(1-u)*(1+.065f*4*u*(1-u));
             if(Slide>0)Y=fall*Math.Max(0,(Slide-.64f)/.14f);
             if(Y<=0){JumpTime=Y=0;Landing=.14f;Signal?.Invoke(Cue.Land);if(buffer>0)Takeoff();}
         }
         Hop+=(Y-Hop)*dt*6;Duck+=((Slide>.1f?1:0)-Duck)*dt*7;
-        CameraY+=(Y-CameraY)*dt*9;
+        Cinematics.Follow(ref CameraY,ref liftVelocity,Y,17,dt);
         Stride+=dt*(1.38f+Speed*.076f)*(1-.59f*Y);
         foreach(var m in Items){
             if(m.Done)continue;
@@ -183,7 +200,10 @@ public sealed partial class Run {
             if(obstacle){
                 float at=Course.Relative(m.Kind,(float)dz),depth=Course.Depth(m.Kind);
                 if(at>depth)continue;
-                hit=Course.Impact(m.Kind,dx,Y);
+                float last=Course.Relative(m.Kind,(float)(m.At-previousDistance));
+                float a=Math.Clamp((last-depth)/(last-at),0,1);
+                float b=Math.Clamp((last+depth)/(last-at),0,1);
+                hit=Course.Sweep(m.Kind,priorX-m.Lane*Width,X-m.Lane*Width,priorY,Y,a,b);
                 if(!hit&&at>-depth)continue;
                 near=!hit&&dx<Course.HalfWidth(m.Kind)+.19f&&Y<1;
             }else if(m.Kind==Kind.Gap){
@@ -194,11 +214,14 @@ public sealed partial class Run {
                 near=!hit&&Y<.48f;
             }else{
                 if(dz>0)continue;
+                float fraction=Math.Clamp((float)((m.At-previousDistance)/(Distance-previousDistance)),0,1);
+                float height=priorY+(Y-priorY)*fraction;
+                float slide=priorSlide+(Slide-priorSlide)*fraction;
                 switch(m.Kind){
-                    case Kind.Low: hit=Y<.44f;near=!hit&&Y<.78f;break;
-                    case Kind.High: hit=Y>.38f;near=!hit&&Y>.14f;break;
+                    case Kind.Low: hit=height<.44f;near=!hit&&height<.78f;break;
+                    case Kind.High: hit=height>.38f;near=!hit&&height>.14f;break;
                     case Kind.Rug: case Kind.Laundry:
-                        hit=Slide<=0||Y>.18f;near=!hit&&Slide<.16f;break;
+                        hit=slide<=0||height>.18f;near=!hit&&slide<.16f;break;
                 }
             }
             m.Done=true;

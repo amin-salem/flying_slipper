@@ -2,6 +2,12 @@ using System;
 
 namespace Tehran {
 public static class Cinematics {
+    public static void Follow(ref float value,ref float velocity,float target,float rate,float dt){
+        float offset=value-target,impulse=velocity+rate*offset;
+        float decay=(float)Math.Exp(-rate*dt);
+        value=target+(offset+impulse*dt)*decay;
+        velocity=(velocity-rate*impulse*dt)*decay;
+    }
     public static float Pulse(float age,float duration){
         if(age<=0||age>=duration)return 0;
         float u=age/duration;
