@@ -39,7 +39,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         voice.Stop();
         voice.clip=(readings[(int)line]%2==0&&alternateLines.TryGetValue(line,out var take))?take:phrases[line];
         if(!voice.clip)return;
-        voice.panStereo=(int)line%2==0?-.12f:.12f;
+        voice.panStereo=(int)line%2==0?.12f:-.12f;
         voice.Play();
     }
     readonly Dictionary<Cue,AudioClip> clips=new Dictionary<Cue,AudioClip>();

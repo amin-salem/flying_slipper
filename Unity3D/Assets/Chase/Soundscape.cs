@@ -5,6 +5,8 @@ namespace Tehran {
 public sealed partial class ChaseGame {
     AudioEchoFilter courtyardEcho;
     AudioSource drums,wind,water,market,steps,runnerFx,streetFx;
+    AudioSource santur,mumSteps,dadSteps,turnFx,passFx;
+    int mumPlant,dadPlant,lastFeint,lastPass,lastBell;
     AudioSource[] layers;
     readonly Dictionary<string,AudioClip> bank=new Dictionary<string,AudioClip>();
     bool scoreOn,dialogueOn,fxOn;
@@ -19,20 +21,22 @@ public sealed partial class ChaseGame {
     }
     void BuildAudio(){
         foreach(string key in new[]{"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine",
-            "Bird","Fountain","Wind","Chime","Laugh","Breath","Effort"})
+            "Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Santur","Skid","Sandal","Heel","Tile","RemoteClick","Underpass","BazaarBell"})
             bank[key]=Resources.Load<AudioClip>("Staged/sound-"+key);
         bank["Kick"]=Resources.Load<AudioClip>("Staged/sfx-kick");
         bank["Splash"]=Resources.Load<AudioClip>("Staged/sound-Splash");
         bank["Crowd"]=Resources.Load<AudioClip>("Staged/sound-Crowd");
         music=Channel("Koocheh");drums=Channel("Pursuit");wind=Channel("Wind");
         water=Channel("Fountain");market=Channel("Crowd");
+        santur=Channel("Santur");mumSteps=Channel();dadSteps=Channel();
+        turnFx=Channel();passFx=Channel();
         steps=Channel();runnerFx=Channel();streetFx=Channel();
         sounds=Channel();var calls=Group("Family calls",transform,Vector3.zero).gameObject;
         voice=calls.AddComponent<AudioSource>();voice.playOnAwake=false;
         courtyardEcho=calls.AddComponent<AudioEchoFilter>();
         courtyardEcho.delay=78;courtyardEcho.decayRatio=.21f;courtyardEcho.wetMix=.055f;
         voice.priority=8;voice.volume=.85f;
-        layers=new[]{music,drums,wind,water,market,steps,runnerFx,streetFx,sounds,voice};
+        layers=new[]{music,drums,wind,water,market,steps,runnerFx,streetFx,sounds,voice,santur,mumSteps,dadSteps,turnFx,passFx};
         scoreOn=PlayerPrefs.GetInt("scoreOn",1)!=0;
         dialogueOn=PlayerPrefs.GetInt("dialogueOn",1)!=0;
         fxOn=PlayerPrefs.GetInt("fxOn",1)!=0;
@@ -40,7 +44,7 @@ public sealed partial class ChaseGame {
     }
     void MixOptions(){
         foreach(var src in layers)
-            src.mute=src==voice?!dialogueOn:src==music||src==drums?!scoreOn:!fxOn;
+            src.mute=src==voice?!dialogueOn:src==music||src==drums||src==santur?!scoreOn:!fxOn;
     }
     void AudioToggle(float x,float y,string title,string key,ref bool flag){
         if(!Tile(new Rect(x,y,94,44),title,15,flag?sea:navy))return;
@@ -54,11 +58,20 @@ public sealed partial class ChaseGame {
     }
     void StartAudio(){
         StopAudio();
+        mumPlant=dadPlant=lastFeint=0;lastPass=lastBell=-1;
         footIndex=0;carIndex=-1;birdSection=-1;nextBreath=6;nextLaugh=2;trafficTime=0;duck=1;
         double start=AudioSettings.dspTime+.08;
         foreach(var source in layers)if(source.loop){source.volume=0;source.PlayScheduled(start);}
     }
     void ReactionSound(Cue cue){
+        if(cue==Cue.Windup&&run.Alive){
+            foreach(var m in run.Items){
+                if(m.Kind!=Kind.Low&&m.Kind!=Kind.High||m.Parent!=1||m.Done||!m.Warned)continue;
+                if(m.At>run.Distance&&m.At-run.Distance<=run.Speed*1.35){
+                    turnFx.panStereo=-.31f;turnFx.PlayOneShot(bank["RemoteClick"],.27f*duck);break;
+                }
+            }
+        }
         if(!run.Alive||voice.isPlaying)return;
         if((cue==Cue.Clear||cue==Cue.Close)&&run.Time>nextLaugh&&run.Clean>3){
             nextLaugh=run.Time+11;
@@ -67,6 +80,16 @@ public sealed partial class ChaseGame {
         }else if(cue==Cue.Jump&&run.Speed>10&&!runnerFx.isPlaying){
             runnerFx.pitch=1.03f;runnerFx.PlayOneShot(bank["Effort"],.16f);
         }
+    }
+    void ParentStep(Pursuer parent,AudioSource source,ref int last,bool mother){
+        int plant=Mathf.FloorToInt(2*parent.Cycle+(mother?0:.43f));
+        if(plant==last)return;
+        last=plant;
+        float gain=Run.ParentGain(parent);
+        if(gain<.005f)return;
+        source.panStereo=Mathf.Clamp((parent.Position-run.CameraX)*.39f,-.79f,.79f);
+        source.pitch=.94f+.055f*(plant%2)+.04f*parent.Energy;
+        source.PlayOneShot(bank[mother?"Sandal":"Heel"],gain*duck);
     }
     void MixStreet(){
         if(ready||run.Paused||(!run.Alive&&!run.Capturing))return;
@@ -77,7 +100,7 @@ public sealed partial class ChaseGame {
             float u=voice.time/voice.clip.length;
             voice.pitch=recordedLines.Contains(run.Reaction)?1:Run.Inflection(run.Reaction,u,readings[(int)run.Reaction]);
             bool mother=(int)run.Reaction%2==0;
-            float offset=(mother?run.Mum.Track:run.Dad.Track)-run.CameraX+(mother?.91f:-.91f);
+            float offset=(mother?run.Mum.Position:run.Dad.Position)-run.CameraX;
             voice.panStereo=Mathf.Clamp(offset*.21f,-.42f,.42f);
             float edge=Mathf.Min(1,Mathf.Min(voice.time/.024f,(voice.clip.length-voice.time)/.074f));
             voice.volume=(.69f+.21f*run.Pursuit)*Mathf.Clamp01(edge);
@@ -91,6 +114,7 @@ public sealed partial class ChaseGame {
         }
         float enclosure=place==District.Bazaar?.19f:place==District.Alley?.07f:0;
         courtyardEcho.wetMix=Mathf.MoveTowards(courtyardEcho.wetMix,enclosure,dt*.57f);
+        Fade(santur,.21f*Run.Countermelody(run.Pursuit,run.Chain,run.WallWeight,run.Focus)*(1-run.Caught),.56f);
         Fade(music,.25f*(1-.64f*run.Caught),1.6f);
         Fade(drums,.32f*intensity*(1-run.Caught),.75f);
         Fade(water,(place==District.Garden||place==District.Darband)?.19f:0,.34f);
@@ -98,10 +122,26 @@ public sealed partial class ChaseGame {
         Fade(wind,run.Flying?.24f:place==District.Roofs?.14f:.045f,.27f);
         sounds.volume=talking?.46f:.78f;
         if(!run.Alive)return;
+        ParentStep(run.Mum,mumSteps,ref mumPlant,true);
+        ParentStep(run.Dad,dadSteps,ref dadPlant,false);
+        if(lastFeint!=run.Feints){
+            lastFeint=run.Feints;turnFx.panStereo=Mathf.Clamp(run.X*.42f,-.6f,.6f);
+            turnFx.PlayOneShot(bank["Skid"],.36f*duck);
+        }
+        if(section%3==1&&lastPass!=section&&z>=62-run.Speed*.35f&&z<62){
+            lastPass=section;passFx.panStereo=-run.X*.47f;
+            passFx.PlayOneShot(bank["Underpass"],(run.Lane==0?.42f:.17f)*duck);
+        }
+        if(place==District.Bazaar&&lastBell!=section&&z>8){
+            lastBell=section;passFx.panStereo=.46f;passFx.PlayOneShot(bank["BazaarBell"],.13f*duck);
+        }
         int foot=Run.Footfall(run.Stride);
         if(foot!=footIndex){
             footIndex=foot;
-            if(run.Y==0&&run.Altitude==0&&!run.Flying&&run.Slide==0&&run.Slip==0){
+            if(run.WallWeight>.55f){
+                steps.pitch=.96f+.06f*(foot%2);steps.panStereo=.63f*run.WallSide;
+                steps.PlayOneShot(bank["Tile"],.27f*duck);
+            }else if(run.Y==0&&run.Altitude==0&&!run.Flying&&run.Slide==0&&run.Slip==0){
                 bool skating=run.Active(Power.Skates);
                 if(!skating||foot%3==0){
                     string sound=skating?"Wheel":place==District.Roofs&&z>=26&&z<38?"Board":place==District.Garden?"Grass":"Stone";

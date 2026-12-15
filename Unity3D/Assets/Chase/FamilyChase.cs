@@ -159,6 +159,10 @@ namespace Tehran {
 public sealed partial class Run {
     public static float Intensity(float pursuit,float speed,float focus)=>
         Math.Clamp(.06f+.63f*pursuit+.31f*Math.Clamp((speed-8)/7,0,1)-.37f*focus,0,1);
+    public static float Countermelody(float pursuit,int chain,float wall,float focus)=>
+        Math.Clamp(.58f*pursuit+.42f*Motion.Ease(4,18,chain)+.61f*wall,0,1)*(1-.83f*focus);
+    public static float ParentGain(Pursuer parent)=>
+        .15f*Motion.Ease(.08f,.96f,parent.Pressure)*(1-Math.Clamp(parent.Vault,0,1))*(1-parent.Duck);
     // One impulse per alternating plant, independent of render rate.
     public static int Footfall(float stride)=>(int)Math.Floor(3*(stride+.122f)-.22f);
     public static float Inflection(Line line,float u,int take){

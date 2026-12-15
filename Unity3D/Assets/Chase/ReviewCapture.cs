@@ -67,6 +67,18 @@ public sealed partial class ChaseGame {
         dressing=false;RestoreLook();
         yard.gameObject.SetActive(false);ready=false;
         run=new Run(42,powers:false);
+        // Repeatable double-back and escape, rendered with the gameplay camera.
+        for(int frame=0;frame<90;frame++){
+            if(frame==2||frame==13)run.Input(Move.Right);
+            if(frame==6)run.Input(Move.Left);
+            if(frame==35)run.Input(Move.Jump);
+            if(frame==49){run.Input(Move.Left);run.Input(Move.Left);}
+            run.Advance(1d/15);Present();
+            Capture("pursuit-"+frame.ToString("D4"),false);
+        }
+        foreach(string name in new[]{"Pursuit","Santur","Skid","Heel","Sandal","Tile","Underpass"})
+            File.Copy("Assets/Resources/Staged/sound-"+name+".wav",dir+name+".wav",true);
+        run=new Run(42,powers:false);
         int tick=0,index=0;
         int parkour=0;
         void To(double distance){
@@ -107,7 +119,7 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
-        Debug.Log("Phase 34 review frames "+index);
+        Debug.Log("Phase 36 review frames "+index);
     }
 }
 }

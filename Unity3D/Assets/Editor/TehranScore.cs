@@ -5,7 +5,7 @@ namespace Tehran {
 // Original six-eight piece "Koocheh". Rendered in the editor, never in the audio callback.
 public static class TehranScore {
     public const int Rate=24000;
-    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd","Splash"};
+    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd","Splash","Santur","Skid","Sandal","Heel","Tile","RemoteClick","Underpass","BazaarBell"};
     const double Tau=2*Math.PI;
     static double S(double cycles)=>Math.Sin(Tau*cycles);
     static double Env(double t,double d)=>Math.Min(1,t/.004)*Math.Min(1,(d-t)/.028);
@@ -20,7 +20,7 @@ public static class TehranScore {
         var rng=new Random(731+Array.IndexOf(Names,name));
         double Noise()=>2*rng.NextDouble()-1;
         double duration=name switch{
-            "Koocheh" or "Pursuit"=>16,"Wind" or "Fountain" or "Crowd"=>4,
+            "Koocheh" or "Pursuit" or "Santur"=>16,"Skid"=>.43,"Underpass"=>.76,"BazaarBell"=>1.24,"Wind" or "Fountain" or "Crowd"=>4,
             "Splash"=>.94,"Engine"=>1.65,"Bird"=>1.08,"Laugh"=>.69,"Breath"=>.55,"Effort"=>.26,
             "Horn"=>.44,"Chime"=>.85,"Wheel"=>.36,_=>.14};
         var a=new float[(int)(Rate*duration)];
@@ -39,7 +39,25 @@ public static class TehranScore {
                     Math.Exp(-11*t)*(.34*S(3.008*x)+.15*S(5.015*x)+.14*Noise()));
             });
         }
-        if(name=="Koocheh"||name=="Pursuit"){
+        if(name=="Santur"){
+            // Paired hammered strings answer the lead in the second half of each bar.
+            for(int i=0;i<Tune.Length;i++){
+                int note=Tune[i];
+                if(note<0||i%6<3)continue;
+                double f=Scale[note]*2;
+                Mix(i/6.0+.036,.78,i%6==3?.47:.31,t=>{
+                    double x=t*f;
+                    return Math.Exp(-5*t)*(.48*S(x)+.4*S(1.0028*x)+.27*S(2.007*x)
+                        +Math.Exp(-30*t)*(.17*Noise()+.29*S(3.04*x)));
+                });
+            }
+        }else if(name=="BazaarBell"){
+            foreach(double onset in new[]{0,.29})
+                Mix(onset,.94,.46,t=>Math.Exp(-5*t)*(S(764*t)+.56*S(1605*t)+.16*S(2709*t)));
+        }else if(name=="RemoteClick"){
+            foreach(double onset in new[]{0,.068})
+                Mix(onset,.065,.63,t=>Math.Exp(-113*t)*(S(830*t)+.62*S(1178*t)+.6*Noise()));
+        }else if(name=="Koocheh"||name=="Pursuit"){
             for(int i=0;i<Tune.Length;i++){
                 double at=i/6.0;int beat=i%6,n=Tune[i];
                 if(name=="Koocheh"){
@@ -88,6 +106,11 @@ public static class TehranScore {
             Mix(0,duration,1,t=>{
                 double x=Noise();low+=.039*(x-low);mid+=.32*(x-mid);
                 switch(name){
+                    case "Skid":return (mid-low+.085*S(1120*t-490*t*t))*Math.Sin(Math.PI*t/duration)*Math.Exp(-2*t);
+                    case "Sandal":return .44*Math.Exp(-44*t)*S(128*t)+(t>.039?Math.Exp(-63*(t-.039))*(mid+.3*x):0);
+                    case "Heel":return Math.Exp(-31*t)*(.76*S(93*t)+.27*S(171*t)+.52*mid);
+                    case "Tile":return Math.Exp(-40*t)*(.36*S(364*t)+.19*S(998*t)+.57*x);
+                    case "Underpass":return Math.Sin(Math.PI*t/duration)*(low+.23*mid+.29*S(72*t-15*t*t)+.11*S(184*t));
                     case "Engine":
                         double p=96*t-14*t*t;
                         return (.52*S(p)+.22*S(2*p)+.16*S(4*p)+low+.22*mid)*Math.Sin(Math.PI*t/duration);

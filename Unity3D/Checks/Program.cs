@@ -495,7 +495,7 @@ foreach(string key in TehranScore.Names){
     var samples=TehranScore.Render(key);
     Require(samples.All(float.IsFinite)&&samples.Max(v=>Math.Abs(v))<.86,"clipping "+key);
     Require(samples.Average(v=>v*v)>.0001,"silent "+key);
-    if(key=="Koocheh"||key=="Pursuit")Require(samples.Length==16*TehranScore.Rate,"score synchronization");
+    if(key=="Koocheh"||key=="Pursuit"||key=="Santur")Require(samples.Length==16*TehranScore.Rate,"score synchronization");
 }
 foreach(var line in Enum.GetValues<Line>()){
     Require(Run.Address(line,0)==line,"Ali dialogue");
@@ -759,6 +759,15 @@ foreach(int hz in new[]{12,30,60,120}){
     Require(longRun.Difficulty==1&&longRun.Visits>=4&&longRun.Hearts==3,"late chase escalation");
 }
 Console.WriteLine("Phase 35 feints, cooldown, obstacle reactions and escalating pursuits passed");
+Require(Run.Countermelody(0,0,0,0)==0&&Run.Countermelody(1,18,1,0)==1,"layer endpoints");
+Require(Run.Countermelody(1,18,1,1)<.2f&&Run.Countermelody(0,0,1,0)>.5f,"focus and wall music");
+{
+    var footsteps=EmptyStreet(42);
+    Require(Run.ParentGain(footsteps.Mum)>.1f,"opening footsteps");
+    footsteps.Advance(6);
+    Require(Run.ParentGain(footsteps.Dad)==0&&Run.ParentGain(footsteps.Mum)==0,"distant footsteps silent");
+}
+Console.WriteLine("Phase 36 score layers and parent step levels passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

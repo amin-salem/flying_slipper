@@ -24,7 +24,7 @@ public sealed partial class ChaseGame {
         if(Cross(Cinematics.KickAt))sounds.PlayOneShot(bank["Kick"],.74f);
         if(Cross(Cinematics.SplashAt))streetFx.PlayOneShot(bank["Splash"],.69f);
         if(Cross(1.37f)){
-            voice.pitch=1;voice.panStereo=.18f;voice.volume=.89f;
+            voice.pitch=1;voice.panStereo=-.18f;voice.volume=.89f;
             voice.clip=phrases[Line.Close];voice.Play();music.volume=.08f;
         }
         if(Cross(2.15f))runnerFx.PlayOneShot(bank["Laugh"],.24f);
