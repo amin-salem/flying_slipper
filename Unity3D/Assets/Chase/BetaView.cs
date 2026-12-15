@@ -20,6 +20,7 @@ public sealed partial class ChaseGame {
         PlayerPrefs.Save();
     }
     void OnDestroy(){
+        foreach(var icon in new[]{coinStamp,heartStamp,flowerStamp,crestStamp})if(icon)Discard(icon);
         Application.logMessageReceived-=CountErrors;
         SaveStats();
         if(activePipeline){

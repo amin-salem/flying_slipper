@@ -164,7 +164,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             if(run.Items[j].Kind==Kind.Coin)items[j]=Instantiate(coin,transform);
         coin.gameObject.SetActive(false);
         PrepareEffects();
-        BuildAudio();
+        BuildAudio();BuildEnamel();
         foreach(Line line in System.Enum.GetValues(typeof(Line))){
             phrases[line]=Resources.Load<AudioClip>("Staged/family-"+line);
             if(Resources.Load<TextAsset>("Staged/recorded-"+line))recordedLines.Add(line);
@@ -580,7 +580,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
         if(ready){
             DrawMenu(top,bottom);
-            if(Time.unscaledTime<noticeUntil)Badge(new Rect(92,top+54,216,40),notice,18);
+            if(Time.unscaledTime-rewardStart<1.72f)RewardToast(top);
+            else if(Time.unscaledTime<noticeUntil)Badge(new Rect(92,top+54,216,40),notice,18);
             return;
         }
         if(!run.Paused&&run.Caption>0&&(run.Alive||run.Capturing)){
@@ -593,9 +594,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(!run.Paused&&run.Alive&&race?.trace!=null&&race.trace.Length>0)
             Badge(new Rect(115,bottom-147,170,32),Digits(race.trace[race.trace.Length-1]/10000)+" ﻑﺪﻫ ﺮﺘﻣ",15);
         if(run.Paused||!run.Alive){Results(top,bottom);return;}
-        if(Tile(new Rect(12,top,48,42),"II",19,red))Pause();
-        Badge(new Rect(70,top,92,42),Digits(run.Hearts)+" "+Labels.Lives,18);
-        Badge(new Rect(255,top,133,42),Digits(run.Coins)+" "+Labels.Coins,18);
+        RunHeader(top);
         if(warning!=null||run.Time-close<.5f)
             Badge(new Rect(153,top+61,234,42),warning??Labels.Close,19);
         Timers(top);
@@ -604,7 +603,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             Color previous=GUI.color;
             GUI.color=Color.Lerp(new Color(1,.79f,.26f),Color.white,Cinematics.Pulse(run.Time-coinTimes[run.Coins%5],.18f));
             Badge(new Rect(148,bottom-51,90,40),"×"+Digits(run.Multiplier),19);
-            GUI.DrawTexture(new Rect(150,bottom-15,86*run.ChainTime/Run.ChainWindow,3),Texture2D.whiteTexture);
+            Round(new Rect(158,bottom-20,70*Mathf.Clamp01(run.ChainTime/Run.ChainWindow),3),honey,1.5f);
             GUI.color=previous;
         }
         Badge(new Rect(248,bottom-51,140,40),Digits((int)run.Distance)+" ﺮﺘﻣ",19);

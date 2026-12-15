@@ -38,7 +38,7 @@ public sealed partial class ChaseGame {
     void Deposit(int amount){
         for(int i=0;i<amount;i++)locker.Earn();
         SaveLocker();
-        if(amount>0){sounds.PlayOneShot(bank["Chime"],.4f);notice="+"+Digits(amount)+" "+Labels.Coins;noticeUntil=Time.unscaledTime+1;}
+        if(amount>0){sounds.PlayOneShot(bank["Chime"],.4f);notice="+"+Digits(amount)+" "+Labels.Coins;noticeUntil=Time.unscaledTime+1;Award(notice);}
     }
     void CompleteRun(){
         journal.Refresh(System.DateTime.UtcNow);
@@ -81,6 +81,11 @@ public sealed partial class ChaseGame {
                 float a=y+50+j*row;
                 bool taken=journal.Taken(i);
                 int goal=journal.Goal(i),n=Mathf.Min(goal,journal.Current(i));
+                if(j%2==0)Round(new Rect(19,a,362,row-2),lagoon,12);
+                if(i!=0){
+                    Round(new Rect(125,a+row-10,81,4),sea,2);
+                    if(n>0||taken)Round(new Rect(125,a+row-10,taken?81:81f*n/goal,4),honey,2);
+                }
                 Letter(new Rect(217,a,155,row),i==7?eventsFa[journal.season%4]:tasks[i],16,cream);
                 Letter(new Rect(120,a,98,row),i==0?Digits(journal.streak)+" ﺯﻭﺭ":Digits(taken?goal:n)+" / "+Digits(goal),15,honey);
                 if(taken)Letter(new Rect(22,a,95,row),"ﺪﺷ ﺖﻓﺎﯾﺭﺩ",15,cream);

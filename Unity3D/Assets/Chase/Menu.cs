@@ -22,12 +22,17 @@ public sealed partial class ChaseGame {
     }
     bool Tile(Rect r,string label,int size,Color color){
         bool clicked=GUI.Button(r,GUIContent.none,GUIStyle.none);
+        if(clicked&&tap&&fxOn)sounds.PlayOneShot(tap,.22f);
         if(Event.current.type!=EventType.Repaint)return clicked;
+        bool pressed=GUIUtility.hotControl!=0&&r.Contains(Event.current.mousePosition);
+        if(pressed)r=Shift(r,0,3);
         float radius=r.height*.38f;
-        Round(Shift(r,0,6),navy,radius);
+        Round(Shift(r,0,pressed?2:6),navy,radius);
         Round(r,honey,radius);
         var face=new Rect(r.x+3,r.y+3,r.width-6,r.height-6);
-        Round(face,color,radius-2);
+        Round(face,Color.Lerp(color,navy,.43f),radius-2);
+        face.height-=pressed?1:4;
+        Round(face,pressed?Color.Lerp(color,navy,.16f):color,radius-2);
         Round(new Rect(face.x+6,face.y+2,face.width-12,face.height*.3f),new Color(1,1,1,.13f),radius*.5f);
         Letter(Shift(r,0,2),label,size,new Color(0,0,0,.4f));Letter(r,label,size,cream);
         return clicked;
@@ -99,6 +104,7 @@ public sealed partial class ChaseGame {
     }
     bool MenuKey(Rect r,string value,int size){
         bool clicked=GUI.Button(r,GUIContent.none,GUIStyle.none);
+        if(clicked&&tap&&fxOn)sounds.PlayOneShot(tap,.22f);
         if(Event.current.type==EventType.Repaint){
             Letter(Shift(r,0,2),value,size,navy);
             Letter(r,value,size,cream);
@@ -109,6 +115,7 @@ public sealed partial class ChaseGame {
         if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
         float k=Mathf.Clamp((bottom-top)/760,.68f,1);
         if(Panel){
+            if(!dressing)Round(new Rect(0,0,400,bottom+top),new Color(.01f,.025f,.09f,.43f),0);
             if(Tile(new Rect(14,top,111,41),"ﺖﺸﮔﺯﺎﺑ",17,sea)){ClosePanel();return;}
             Purse(267,top+2);
             if(book){JournalView(top,bottom);return;}
@@ -117,8 +124,11 @@ public sealed partial class ChaseGame {
         if(!Panel&&Event.current.type==EventType.Repaint){
             var matrix=GUI.matrix;
             GUIUtility.RotateAroundPivot(-5+1.6f*Mathf.Sin(Time.time*2),new Vector2(200,top+74*k));
-            Relief(new Rect(45,top,340,81*k),"ﯽﯾﺎﭙﻣﺩ",(int)(65*k),cream);
-            Relief(new Rect(12,top+58*k,340,80*k),"ﻩﺪﻧﺮﭘ",(int)(69*k),honey);
+            GUI.DrawTexture(new Rect(41,top,326,145*k),crestStamp);
+            EmblemAt(flowerStamp,75,top+71*k,28*k);
+            EmblemAt(flowerStamp,332,top+71*k,28*k);
+            Relief(new Rect(34,top+8*k,340,69*k),"ﯽﯾﺎﭙﻣﺩ",(int)(49*k),cream);
+            Relief(new Rect(30,top+61*k,340,69*k),"ﻩﺪﻧﺮﭘ",(int)(53*k),honey);
             GUI.matrix=matrix;
         }
         if(records){
@@ -138,7 +148,7 @@ public sealed partial class ChaseGame {
         }
         if(options){
             float y=(bottom+top)*.5f-148;
-            Round(new Rect(36,y,328,296),navy,27);
+            Card(new Rect(36,y,328,296));
             Letter(new Rect(48,y+7,304,42),"ﺕﺎﻤﯿﻈﻨﺗ",25,honey);
             if(Tile(new Rect(52,y+58,142,55),MobileProfile.All[preset].Label+" • ﺖﯿﻔﯿﮐ",16,sea)){
                 ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
@@ -154,6 +164,7 @@ public sealed partial class ChaseGame {
         Purse(267,top+150*k);
         if(Tile(new Rect(12,top+148*k,100,39),"ﺕﺎﻤﯿﻈﻨﺗ",16,sea)){options=true;return;}
         if(Tile(new Rect(127,top+148*k,126,39),"ﻩﺎﮕﺷﺎﺑ",17,red)){book=true;tab=0;return;}
+        if(journal.boxes>0||!journal.Taken(0))EmblemAt(flowerStamp,247,top+149*k,22+2*Mathf.Sin(Time.time*4));
         if(MenuKey(KeyRect(0,bottom,k),Labels.Play,(int)(40*k)))Begin();
         if(MenuKey(KeyRect(1,bottom,k),"",16)){dressing=true;entered=Time.unscaledTime;}
         Icon(KeyRect(1,bottom,k),false);Icon(KeyRect(2,bottom,k),true);

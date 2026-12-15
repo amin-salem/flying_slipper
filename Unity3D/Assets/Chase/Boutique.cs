@@ -49,15 +49,12 @@ public sealed partial class ChaseGame {
     }
     static void Card(Rect r){
         Round(Shift(r,0,6),new Color(.025f,.045f,.11f,.86f),24);
-        Round(r,honey,24);Round(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),navy,22);
+        Round(r,honey,24);Round(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),lagoon,22);
+        Round(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),navy,19);
+        Round(new Rect(r.center.x-33,r.y+2,66,3),cream,1.5f);
     }
     void Purse(float x,float y){
-        Round(new Rect(x,y,119,38),honey,19);
-        Round(new Rect(x+2,y+2,115,34),navy,17);
-        Round(new Rect(x+7,y+6,26,26),honey,13);
-        Round(new Rect(x+11,y+10,18,18),new Color(.91f,.52f,.06f),9);
-        Round(new Rect(x+14,y+12,9,8),cream,5);
-        Letter(new Rect(x+33,y,82,38),Digits(locker.Balance),19,cream);
+        Wallet(new Rect(x,y,119,38),locker.Balance,0);
     }
     void Boutique(float top,float bottom){
         float lift=26*(1-Locker.Reveal(Time.unscaledTime-entered));
@@ -76,7 +73,9 @@ public sealed partial class ChaseGame {
                 if(GUI.Button(swatch,GUIContent.none,GUIStyle.none)){previewShirt=i;Preview();noticeUntil=0;}
                 Round(swatch,previewShirt==i?honey:sea,15);
                 Round(new Rect(swatch.x+3,swatch.y+3,54,34),dyes[i],13);
+                Letter(Shift(swatch,0,1),styles[i],13,navy);
                 Letter(swatch,styles[i],13,Color.white);
+                if(!locker.Has(i))EmblemAt(coinStamp,swatch.xMax-4,swatch.y+3,16);
             }
             int cost=locker.Price(previewShirt);
             string label=cost==0?"ﺏﺎﺨﺘﻧﺍ":Digits(cost)+"  "+Labels.Coins+"  •  ﺪﯾﺮﺧ";
@@ -138,6 +137,9 @@ public sealed partial class ChaseGame {
         Round(new Rect(0,0,400,bottom+top),new Color(.01f,.03f,.12f,.4f*u),0);
         Card(new Rect(25,y,350,h));
         Letter(new Rect(33,y+9,334,47),pause?Labels.Pause:newRecord?"ﺪﯾﺪﺟ ﺩﺭﻮﮐﺭ":Labels.Lost,28,honey);
+        EmblemAt(flowerStamp,64,y+32,26*u);
+        EmblemAt(flowerStamp,336,y+32,26*u);
+        Round(new Rect(51,y+57,298,55),lagoon,18);
         float count=pause?1:Locker.Reveal(elapsed*.44f);
         Letter(new Rect(36,y+54,328,58),Digits(Mathf.RoundToInt(run.Score*count)),42,cream);
         Letter(new Rect(35,y+111,330,31),Digits(best)+" "+Labels.Best+"    •    "+Digits((int)run.Distance)+" ﺮﺘﻣ",17,cream);
@@ -164,7 +166,10 @@ public sealed partial class ChaseGame {
         }
     }
     void Badge(Rect r,string value,int size){
-        Round(r,navy,17);Letter(r,value,size,cream);
+        Round(Shift(r,0,3),new Color(.01f,.03f,.08f,.55f),17);
+        Round(r,honey,17);
+        Round(new Rect(r.x+1.6f,r.y+1.6f,r.width-3.2f,r.height-3.2f),navy,16);
+        if(!string.IsNullOrEmpty(value))Letter(r,value,size,cream);
     }
 }
 }
