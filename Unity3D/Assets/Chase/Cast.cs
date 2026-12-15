@@ -15,7 +15,7 @@ public sealed class Cast {
     public void Dress(Color shirt,int style,int runner){
         facePaint.SetColor("_Jersey",shirt);
         facePaint.SetFloat("_Style",style);
-        facePaint.SetFloat("_Runner",runner==2?.4f:runner);
+        facePaint.SetFloat("_Runner",runner==2?.4f:runner==3?.76f:runner==4?.24f:runner);
     }
     public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0,bool tethered=false,Motion body=null){
         if(!portrait)return;

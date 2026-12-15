@@ -5,18 +5,18 @@ public sealed class Locker {
     public int Owned {get;private set;}
     public int Runner {get;private set;}
     public int Shirt {get;private set;}
-    public const int Shirts=5;
+    public const int Shirts=7,Runners=5;
     public Locker(int balance=0,int owned=1,int runner=0,int shirt=0){
         Balance=Math.Max(0,balance);
-        Owned=(owned&31)|1;
-        Runner=runner>=0&&runner<=2?runner:0;
+        Owned=(owned&((1<<Shirts)-1))|1;
+        Runner=runner>=0&&runner<Runners?runner:0;
         Shirt=Has(shirt)?shirt:0;
     }
     public bool Has(int i)=>i>=0&&i<Shirts&&(Owned&(1<<i))!=0;
     public void Earn(){if(Balance<int.MaxValue)Balance++;}
     public int Price(int i)=>Has(i)?0:30*i;
     public bool Equip(int runner,int shirt){
-        if(runner<0||runner>2||shirt<0||shirt>=Shirts||Balance<Price(shirt))return false;
+        if(runner<0||runner>=Runners||shirt<0||shirt>=Shirts||Balance<Price(shirt))return false;
         Balance-=Price(shirt);
         Owned|=1<<shirt;Runner=runner;Shirt=shirt;
         return true;

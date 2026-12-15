@@ -59,7 +59,7 @@ public sealed partial class ChaseGame {
             }
         }else if(ride){
             VehicleLight(obj.TransformPoint(V(0,.686f,-.65f)),kind==Kind.Motorcycle?.32f:.16f,.78f);
-        }else if(kind==Kind.Barrier){
+        }else if(kind==Kind.Barrier||kind==Kind.Drums){
             for(int s=-1;s<=1;s+=2)
                 VehicleLight(p+V(s*.392f,.84f,-.084f),.26f,.18f+.71f*Mathf.Pow(Mathf.Cos(t*5),4));
         }

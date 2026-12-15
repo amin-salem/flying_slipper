@@ -2,7 +2,7 @@ using System;
 
 namespace Tehran {
 public enum Move { Left, Right, Jump, Slide }
-public enum Kind { Coin, Pot, Low, High, Rug, Laundry, Gap, Paykan, Pride, Motorcycle, Bike, Cart, Vendor, Barrier }
+public enum Kind { Coin, Pot, Low, High, Rug, Laundry, Gap, Paykan, Pride, Motorcycle, Bike, Cart, Vendor, Barrier, Crate, Drums }
 public enum Cue { Jump, Slide, Land, Coin, Hit, Close, Clear, Windup, Lost }
 public sealed class Marker {
     public Kind Kind;
@@ -48,12 +48,13 @@ public sealed partial class Run {
         return Swipe(dx,dy,width,previous);
     }
     public static bool IsTap(float age,float travel,float width)=>age<=.27f&&travel<Math.Max(12,width*.028f);
+    public int LongestChain {get;private set;}
     public int Chain {get;private set;}
     public int Multiplier=>1+Math.Min(3,Chain/6);
     public float ChainTime {get;private set;}
     int chainScore;
     void Coin(){
-        Chain++;ChainTime=ChainWindow;
+        Chain++;LongestChain=Math.Max(Chain,LongestChain);ChainTime=ChainWindow;
         chainScore+=25*(Multiplier-1);
         Coins++;Signal?.Invoke(Cue.Coin);
     }
@@ -69,13 +70,15 @@ public sealed partial class Run {
     float startX, turn=1, buffer, immune, fall;
     int block;
     public readonly int Seed;
+    public readonly bool Festival;
     public float Ground=>Course.Floor(Distance);
     public float Slip {get; private set;}
     public RaceTrack Track;
     public readonly Motion Body=new Motion();
-    public Run(int seed=0,int[] progress=null,bool powers=true){
+    public Run(int seed=0,int[] progress=null,bool powers=true,bool festival=false){
+        Festival=festival;
         Signal+=cue=>Body.CueAt(cue,this);
-        PowersEnabled=powers;
+        PowersEnabled=powers&&!festival;
         if(progress!=null)for(int j=0;j<Math.Min(PowerCount,progress.Length);j++)collected[j]=Math.Clamp(progress[j],0,8);
         Seed=seed;InitFamily();
         for(int i=0;i<Items.Length;i++) Items[i]=new Marker();
@@ -90,11 +93,18 @@ public sealed partial class Run {
             var m=Items[n++];m.At=origin+z;m.Kind=k;m.Lane=lane;
             m.Parent=parent;m.Lift=lift;m.Attraction=0;m.Done=m.Warned=m.Removed=false;
         }
+        var district=Journey.Route(i,Festival);
         int slot=0;
         void Pair(int at,int open){
             for(int lane=-1;lane<=1;lane++){
                 if(lane==open)continue;
-                Add(i==0?Kind.Pot:route.Hazard(slot),at,lane);
+                Kind kind=i==0?Kind.Pot:route.Hazard(slot);
+                if(district==District.Darband){
+                    if(i==0)kind=slot%2==0?Kind.Crate:Kind.Drums;
+                    else if(kind==Kind.Cart)kind=Kind.Crate;
+                }
+                if(district==District.Lalehzar&&kind==Kind.Vendor)kind=Kind.Drums;
+                Add(kind,at,lane);
                 slot++;
             }
         }

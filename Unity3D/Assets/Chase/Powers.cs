@@ -67,7 +67,7 @@ public sealed partial class Run {
         foreach(var m in Items){
             double z=m.At-Distance;
             if(m.Done||z<Speed*.4f+2||z>19||
-                !(m.Kind is Kind.Pot or Kind.Barrier or Kind.Cart or Kind.Paykan or Kind.Pride))continue;
+                !(m.Kind is Kind.Crate or Kind.Drums or Kind.Pot or Kind.Barrier or Kind.Cart or Kind.Paykan or Kind.Pride))continue;
             if(Target==null||m.At<Target.At||(m.At==Target.At&&Math.Abs(m.Lane-Lane)<Math.Abs(Target.Lane-Lane)))Target=m;
         }
         if(Target!=null){Kick=0;KickX=X;KickY=Ground+Height+.18f;}

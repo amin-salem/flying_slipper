@@ -192,7 +192,7 @@ foreach(var kind in seen.Where(k=>Course.LaneHazard(k)||k==Kind.Gap||Course.Over
     var fail=Probe(kind);fail.Advance(.75);
     Require(fail.Hearts==2,"missed collision "+kind);
     var pass=Probe(kind);
-    pass.Input(Course.Overhead(kind)?Move.Slide:kind is Kind.Gap or Kind.Cart or Kind.Barrier or Kind.Pot?Move.Jump:Move.Right);
+    pass.Input(Course.Overhead(kind)?Move.Slide:kind is Kind.Gap or Kind.Cart or Kind.Barrier or Kind.Pot or Kind.Crate or Kind.Drums?Move.Jump:Move.Right);
     pass.Advance(.75);
     Require(pass.Hearts==3,"false positive "+kind);
 }
@@ -487,7 +487,7 @@ for(int i=0;i<ranks.Length;i++){
     Require(account.Upgrade(ranks,i)&&ranks[i]==8&&account.Balance==0,"tier three");
     Require(!account.Upgrade(ranks,i)&&new Run(0,ranks).Level((Power)i)==3,"max level");
 }
-Require(!account.Equip(0,6)&&new Locker(-1,0,9,7).Shirt==0,"stored values");
+Require(!account.Equip(0,Locker.Shirts)&&new Locker(-1,0,9,7).Shirt==0,"stored values");
 Require(Locker.Reveal(0)==0&&Locker.Reveal(.1f)>0&&Locker.Reveal(.3f)==1,"reward reveal");
 Console.WriteLine("Phase 17 runners, wardrobe, ownership restore, spend limits, seven upgrades and reveal passed");
 
@@ -631,6 +631,48 @@ foreach(int hz in new[]{12,30,60,120}){
     Require(peak>.59f&&Math.Abs(Cinematics.BallRise(Cinematics.OpeningLength))<.001,"ball settles");
 }
 Console.WriteLine("Phase 26 courtyard trajectory and splash timing passed");
+foreach(bool festival in new[]{true,false}){
+    var places=new HashSet<District>();
+    for(int i=0;i<120;i++){
+        var district=Journey.Route(i,festival);
+        places.Add(district);
+        Require(Journey.Route(i+12,festival)==district,"12 section scenery cycle");
+        Require(i%3==(district switch{District.Garden or District.Alley or District.Darband=>0,District.Roofs=>2,_=>1}),"district pool");
+    }
+    Require(places.Contains(District.Darband)&&places.Contains(District.Lalehzar),"festival districts");
+}
+for(int theme=0;theme<4;theme++){
+    var s=new Season{day=42,season=theme};
+    Require(s.FestivalReward(41,999)==0&&s.FestivalReward(42,s.FestivalGoal-1)==0,"wrong day or short run");
+    Require(s.FestivalReward(42,s.FestivalGoal)==25&&s.boxes==1,"prize");
+    Require(s.FestivalReward(42,999)==0&&s.boxes==1&&s.festivalBest==999,"no repeat prize");
+    s.Refresh(startDay);
+    Require(s.festivalBest==0&&s.FestivalReward(s.day,999)==25,"next day");
+}
+for(int seed=1;seed<=64;seed++){
+    var tour=new Run(seed,festival:true);
+    Require(!tour.PowersEnabled&&tour.Drops.All(d=>d.Done),"power-free festival");
+    void Reach(double at){while(tour.Distance<at){Require(tour.Alive,"festival route");tour.Advance(1d/60);}}
+    void Change(int target){while(tour.Lane!=target)tour.Input(tour.Lane<target?Move.Right:Move.Left);}
+    for(int block=0;block<3;block++){
+        int d=64*block;var route=new Course(seed,block);
+        Change(route.Entry);Reach(d+21-.4*tour.Speed);tour.Input(Move.Jump);Reach(d+24.5);
+        Change(route.Middle);Reach(d+36);Change(route.Exit);
+        if(route.JumpAgain){Reach(d+43-.4*tour.Speed);tour.Input(Move.Jump);}
+        Reach(d+47);Change(0);Reach(d+59);tour.Input(Move.Slide);Reach(d+64);
+    }
+    Require(tour.Hearts==3,"safe festival route");
+    for(int theme=0;theme<4;theme++)
+        Require(Season.EventValue(theme,(int)tour.Distance,tour.Coins,tour.Clears,tour.LongestChain)>=Season.EventGoal(theme),"unreachable festival challenge "+theme);
+}
+Require(new Locker(0,31,2,4).Owned==31,"previous save migration");
+foreach(int i in new[]{3,4}){
+    var costume=new Locker(400);
+    Require(costume.Equip(i,i+2),"new wardrobe");
+    var saved=new Locker(costume.Balance,costume.Owned,i,i+2);
+    Require(saved.Runner==i&&saved.Shirt==i+2,"new wardrobe restore");
+}
+Console.WriteLine("Phase 28 district pooling, 64 festival routes, four goals, daily claims and wardrobe passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

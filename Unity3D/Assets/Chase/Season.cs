@@ -4,13 +4,25 @@ namespace Tehran {
 [Serializable]
 public class Season {
     public int day,streak,daily,coins,meters,clears,total,plays,xp,awards,boxes,pairs=1,selected,season,eventMeters;
+    public int festivalPaid,festivalBest;
+    public int FestivalGoal=>EventGoal(season%4);
+    public static int EventGoal(int theme)=>theme switch{0=>35,1=>140,2=>6,_=>45};
+    public int FestivalProgress(int distance,int gold,int passes,int combo)=>EventValue(season%4,distance,gold,passes,combo);
+    public static int EventValue(int theme,int distance,int gold,int passes,int combo)=>theme switch{
+        0=>gold,1=>distance,2=>passes,_=>combo};
+    public int FestivalReward(int started,int value){
+        if(started!=day||day<=0)return 0;
+        festivalBest=Math.Max(festivalBest,value);
+        if(festivalPaid==day||value<FestivalGoal)return 0;
+        festivalPaid=day;boxes++;return 25;
+    }
     public int Level=>1+(int)Math.Sqrt(xp/100.0);
     public static int Day(DateTime utc)=>(int)(utc.AddMinutes(210).Ticks/TimeSpan.TicksPerDay);
     public void Refresh(DateTime utc){
         int today=Day(utc);
         if(today<=day)return;
         if(today>day+1||(daily&1)==0)streak=0;
-        day=today;daily=coins=meters=clears=0;
+        day=today;festivalBest=0;daily=coins=meters=clears=0;
         var date=utc.AddMinutes(210).AddDays(-79);
         int quarter=date.Year*4+(date.Month-1)/3;
         if(quarter!=season){season=quarter;eventMeters=0;}

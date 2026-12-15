@@ -122,6 +122,13 @@ Shader "Tehran/Street"
                        (abs(atlas.x-373)<95 || abs(atlas.x-1410)<64)){
                         half piping=1-smoothstep(2,3,abs(atlas.y-485));
                         if(_Style>2.5) piping=max(piping,1-smoothstep(4,5,abs(atlas.y-395)));
+                        if(_Style>4.5){
+                            float localX=atlas.x-(atlas.x>900?1410:373);
+                            float chevron=abs(atlas.y-390+abs(localX)*.53);
+                            float diamond=abs(abs(localX)+abs(atlas.y-403)-33);
+                            float seam=_Style>5.5?diamond:chevron;
+                            piping=max(1-smoothstep(3,5,seam),1-smoothstep(1,3,abs(seam-10)));
+                        }
                         half3 dye=lerp(_Jersey.rgb,half3(1,.86,.54),piping);
                         rgb=dye*albedo.r*1.35*(ambient+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation);
                     }

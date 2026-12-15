@@ -209,7 +209,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(ready){
             if(Panel||opening>=0)return;
             noticeUntil=0;tracking=false;
-            if(!seenOpening&&race==null)RollOpening();else launch=0;
+            if(!seenOpening&&race==null&&!festivalMode)RollOpening();else launch=0;
             return;
         }
         StartRun();
@@ -219,7 +219,11 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(ready||!run.Alive){
             if(stats!=null)stats.runs++;
             sessionTicket=race?.ticket;
-            run=race==null?new Run(Random.Range(1,int.MaxValue),progress):new Run(race.seed,powers:false){Track=new RaceTrack()};
+            festivalPrize=0;
+            journal.Refresh(System.DateTime.UtcNow);
+            festivalDay=journal.day;festivalTheme=journal.season%4;
+            run=festivalMode?new Run(festivalDay,festival:true):
+                race==null?new Run(Random.Range(1,int.MaxValue),progress):new Run(race.seed,powers:false){Track=new RaceTrack()};
             run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
             for(int i=0;i<coinTimes.Length;i++)coinTimes[i]=-1;
             dustAt=sparkle=close=-1;StartAudio();
@@ -595,6 +599,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             Badge(new Rect(115,bottom-147,170,32),Digits(race.trace[race.trace.Length-1]/10000)+" ﻑﺪﻫ ﺮﺘﻣ",15);
         if(run.Paused||!run.Alive){Results(top,bottom);return;}
         RunHeader(top);
+        if(run.Festival)Badge(new Rect(83,bottom-147,234,32),FestivalText(),15);
         if(warning!=null||run.Time-close<.5f)
             Badge(new Rect(153,top+61,234,42),warning??Labels.Close,19);
         Timers(top);

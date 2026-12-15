@@ -9,6 +9,7 @@ public sealed partial class ChaseGame {
         public readonly List<Transform> leaves=new List<Transform>();
         public readonly List<Transform> fixtures=new List<Transform>();
         public int number=int.MinValue;
+        public District district;
     }
     readonly Block[] blocks={new Block(),new Block(),new Block()};
     public GameObject grading;
@@ -97,11 +98,12 @@ public sealed partial class ChaseGame {
             root.position=V(0,0,64*relative-distance);
             root.gameObject.SetActive(relative>=0||distance<10);
             if(!root.gameObject.activeSelf)continue;
-            var district=number<0?District.Alley:Journey.At(number);
+            var district=number<0?District.Alley:Journey.Route(number,run.Festival);
             bool alley=district==District.Alley;
             if(district==District.Avenue)MoveTraffic(distance-64*relative);
             if(index==2)Roof.gameObject.SetActive(number>=0);
-            if(block.number!=number){
+            if(block.number!=number||block.district!=district){
+                block.district=district;
                 block.number=number;
                 foreach(var fixture in block.fixtures)fixture.gameObject.SetActive(alley);
                 for(int d=1;d<districts.Length;d++)

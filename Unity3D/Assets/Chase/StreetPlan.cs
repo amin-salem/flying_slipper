@@ -17,11 +17,17 @@ public static class StreetPlan {
 }
 
 namespace Tehran {
-public enum District { Alley, Bazaar, Roofs, Garden, Avenue }
+public enum District { Alley, Bazaar, Roofs, Garden, Avenue, Darband, Lalehzar }
 public static class Journey {
     public static District At(int section)=>((section%6+6)%6) switch{
         0=>District.Alley,1=>District.Bazaar,3=>District.Garden,4=>District.Avenue,_=>District.Roofs
     };
+    public static District Route(int section,bool festival){
+        int slot=section%12;
+        if(slot==6||(festival&&slot==0))return District.Darband;
+        if(slot==7||(festival&&slot==1))return District.Lalehzar;
+        return At(section);
+    }
     public static float LightCycle(double meters){
         // Ease the lighting at noon and midnight, including the loop boundary.
         double phase=meters/(Run.Span*6);

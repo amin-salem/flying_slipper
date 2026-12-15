@@ -8,7 +8,7 @@ public sealed partial class ChaseGame {
     readonly System.Collections.Generic.Dictionary<Material,Color> slipperPaint=new System.Collections.Generic.Dictionary<Material,Color>();
     static readonly string[] tasks={"ﻪﻧﺍﺯﻭﺭ ﻪﯾﺪﻫ","ﻪﮑﺳ ﻥﺩﺮﮐ ﻊﻤﺟ","ﺮﺘﻣ ﻪﺑ ﻥﺪﯾﻭﺩ","ﻊﻧﺎﻣ ﺯﺍ ﺭﻮﺒﻋ",
         "ﻪﻘﺑﺎﺴﻣ ﺞﻨﭘ","ﺮﺘﻣ ﺪﺼﻧﺎﭘ ﻭ ﺭﺍﺰﻫ","ﺞﻨﭘ ﺢﻄﺳ","ﻞﺼﻓ ﺖﻓﺎﺴﻣ"};
-    static readonly string[] pages={"ﻪﻧﺍﺯﻭﺭ","ﺎﻫ‌ﻥﺎﺸﻧ","ﯽﯾﺎﭙﻣﺩ","ﺖﺑﺎﻗﺭ"};
+    static readonly string[] pages={"ﻪﻧﺍﺯﻭﺭ","ﺎﻫ‌ﻥﺎﺸﻧ","ﯽﯾﺎﭙﻣﺩ","ﺖﺑﺎﻗﺭ","ﻩﺭﺍﻮﻨﺸﺟ"};
     static readonly string[] eventsFa={"ﺭﺎﻬﺑ ﻦﺸﺟ","ﻥﺎﺘﺴﺑﺎﺗ","ﻥﺍﺰﯾﺭ‌ﮒﺮﺑ","ﺍﺪﻠﯾ"};
     void LoadJournal(){
         journal=JsonUtility.FromJson<Season>(PlayerPrefs.GetString("season.v1","{}"))??new Season();
@@ -40,24 +40,52 @@ public sealed partial class ChaseGame {
         SaveLocker();
         if(amount>0){sounds.PlayOneShot(bank["Chime"],.4f);notice="+"+Digits(amount)+" "+Labels.Coins;noticeUntil=Time.unscaledTime+1;Award(notice);}
     }
+    bool festivalMode;
+    int festivalDay,festivalPrize,festivalTheme;
+    static readonly string[] challenges={"ﺭﻭﺩ ﮏﯾ ﺭﺩ ﻪﮑﺳ","ﺭﻭﺩ ﮏﯾ ﺭﺩ ﺮﺘﻣ","ﻖﻓﻮﻣ ﺭﻮﺒﻋ","ﯽﭘﺎﯿﭘ ﻪﮑﺳ"};
+    static readonly string[] districtNames={"ﺪﻨﺑﺭﺩ","ﺭﺍﺯ‌ﻪﻟﻻ"};
+    string FestivalText(){
+        int n=Season.EventValue(festivalTheme,(int)run.Distance,run.Coins,run.Clears,run.LongestChain);
+        int goal=Season.EventGoal(festivalTheme);
+        return challenges[festivalTheme]+"   "+Digits(Mathf.Min(n,goal))+" / "+Digits(goal);
+    }
+    void FestivalCard(float y,float h){
+        int theme=journal.season%4;
+        bool paid=journal.festivalPaid==journal.day;
+        float unit=h/8;
+        Letter(new Rect(24,y,352,unit),eventsFa[theme],24,honey);
+        Letter(new Rect(24,y+unit,352,unit),districtNames[1]+"  •  "+districtNames[0],19,cream);
+        Letter(new Rect(24,y+unit*2,352,unit),Digits(journal.FestivalGoal)+"  "+challenges[theme],19,honey);
+        Letter(new Rect(24,y+unit*3,352,unit),"ﯽﮑﻤﮐ ﺕﺭﺪﻗ ﻥﻭﺪﺑ   •   "+Digits(journal.festivalBest)+"  "+Labels.Best,15,cream);
+        Round(new Rect(47,y+unit*4,306,7),sea,3);
+        if(journal.festivalBest>0)Round(new Rect(47,y+unit*4,306*Mathf.Clamp01((float)journal.festivalBest/journal.FestivalGoal),7),honey,3);
+        Letter(new Rect(20,y+unit*4.4f,360,unit),paid?"ﯽﺘﻓﺮﮔ ﺍﺭ ﺯﻭﺮﻣﺍ ﻩﺰﯾﺎﺟ":"ﻪﻧﺍﺯﻭﺭ ﻩﺰﯾﺎﺟ   •   "+Digits(25)+" ﻕﻭﺪﻨﺻ ﮏﯾ ﻭ ﻪﮑﺳ",17,honey);
+        if(Tile(new Rect(64,y+unit*6,272,unit*1.25f),paid?"ﻩﺭﺎﺑﻭﺩ ﻦﯾﺮﻤﺗ":"ﺶﻟﺎﭼ ﻉﻭﺮﺷ",20,red)){
+            ClosePanel();race=null;festivalMode=true;Begin();
+        }
+    }
     void CompleteRun(){
         journal.Refresh(System.DateTime.UtcNow);
         int level=journal.Level;
         journal.Finish((int)run.Distance,run.Coins,run.Clears);
         lastBonus=journal.Level-level;
+        festivalPrize=run.Festival?journal.FestivalReward(festivalDay,
+            journal.FestivalProgress((int)run.Distance,run.Coins,run.Clears,run.LongestChain)):0;
+        for(int n=0;n<festivalPrize;n++)locker.Earn();
         SaveLocker();
         EndRace();
     }
     void JournalView(float top,float bottom){
         float h=Mathf.Min(492,bottom-top-76),y=top+62+(bottom-top-h-76)*.5f;
         Card(new Rect(10,y,380,h));
-        for(int i=0;i<4;i++)
-            if(Tile(new Rect(300-93*i,y+9,86,40),pages[i],15,tab==i?red:sea)){
+        for(int i=0;i<pages.Length;i++)
+            if(Tile(new Rect(312-73*i,y+9,68,40),pages[i],13,tab==i?red:sea)){
                 tab=i;noticeUntil=0;
             }
         y+=62;h-=70;
         if(tab==3){LeagueView(y,h);return;}
         journal.Refresh(System.DateTime.UtcNow);
+        if(tab==4){FestivalCard(y,h);return;}
         Letter(new Rect(23,y,354,32),Digits(journal.Level)+" ﺢﻄﺳ   •   "+Digits(journal.xp)+" ﻪﺑﺮﺠﺗ   •   "+Digits(journal.boxes)+" ﻕﻭﺪﻨﺻ",17,honey);
         int floor=journal.Level-1;
         Round(new Rect(35,y+36,330,6),sea,3);

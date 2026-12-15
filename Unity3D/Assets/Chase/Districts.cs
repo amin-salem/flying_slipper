@@ -3,7 +3,7 @@ using static Tehran.StreetMesh;
 
 namespace Tehran {
 public sealed partial class ChaseGame {
-    readonly Transform[] districts=new Transform[5],traffic=new Transform[5];
+    readonly Transform[] districts=new Transform[7],traffic=new Transform[5];
     readonly Transform[][] wheels=new Transform[5][];
     static readonly Color clay=Paint(0xba6746).linear,cedar=Paint(0x743c27).linear,
         leafGreen=Paint(0x31744c).linear,pistachio=Paint(0x86b942).linear;
@@ -139,6 +139,8 @@ public sealed partial class ChaseGame {
     public static Mesh DistrictBay(District district,int variant){
         var m=new StreetMesh();
         switch(district){
+            case District.Darband: TeaGarden(m,variant);break;
+            case District.Lalehzar: Theatre(m,variant);break;
             case District.Bazaar: Arcade(m,variant);break;
             case District.Garden: Orchard(m,variant);break;
             case District.Avenue: Boulevard(m,variant);break;
@@ -155,7 +157,7 @@ public sealed partial class ChaseGame {
         for(int s=-1;s<=1;s+=2)channel.Box(mint,V(s*2.78f,.305f,32),V(1.21f,.018f,64));
         for(int i=1;i<districts.Length;i++){
             var district=(District)i;
-            int index=district==District.Garden?0:district==District.Roofs?2:1;
+            int index=(district==District.Garden||district==District.Darband)?0:district==District.Roofs?2:1;
             var group=districts[i]=Group(district.ToString(),road[index],Vector3.zero);
             for(int v=0;v<2;v++){
                 var mesh=DistrictBay(district,v);
@@ -164,7 +166,7 @@ public sealed partial class ChaseGame {
             if(district==District.Bazaar){
                 HangRugs(group,0,displayRed);HangRugs(group,1,displayBlue);
             }
-            if(district==District.Garden)ShowMesh(group,channel.Bake("Garden canals"),Vector3.zero,water);
+            if(district==District.Garden||district==District.Darband)ShowMesh(group,channel.Bake("Garden canals"),Vector3.zero,water);
             group.gameObject.SetActive(false);
         }
         for(int j=0;j<traffic.Length;j++){

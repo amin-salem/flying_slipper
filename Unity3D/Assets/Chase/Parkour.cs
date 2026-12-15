@@ -6,7 +6,7 @@ namespace Tehran {
 public sealed partial class ChaseGame {
     // At most two 64 m sections can touch the visible obstacle window.
     readonly Dictionary<Kind,List<Transform>> models=new Dictionary<Kind,List<Transform>>();
-    readonly int[] used=new int[(int)Kind.Barrier+1];
+    readonly int[] used=new int[(int)Kind.Drums+1];
 
     Transform Roof;
     Transform ShowMesh(Transform parent,Mesh mesh,Vector3 position,Material finish){
@@ -20,6 +20,7 @@ public sealed partial class ChaseGame {
         models.Add(kind,new List<Transform>{first});
     }
     void BuildMarket(){
+        BuildFestivalProps();
         Register(Kind.Pot,details["Pot"]);
         Register(Kind.Rug,details["Rugs"]);
         Register(Kind.Laundry,details["Wash"]);

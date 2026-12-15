@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 27")]
+    [MenuItem("Flying Slipper/Prepare Phase 28")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -98,8 +98,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.27.0";
-        PlayerSettings.Android.bundleVersionCode=2700;
+        PlayerSettings.bundleVersion="0.28.0";
+        PlayerSettings.Android.bundleVersionCode=2800;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -196,7 +196,7 @@ public static class ChaseSetup {
             if(district==District.Alley)continue;
             for(int v=0;v<2;v++){
                 var mesh=ChaseGame.DistrictBay(district,v);
-                Debug.Log($"Phase 24 {mesh.name}, {mesh.vertexCount} vertices");
+                Debug.Log($"Phase 28 {mesh.name}, {mesh.vertexCount} vertices");
                 if(mesh.vertexCount<100||mesh.vertexCount>=65535||mesh.bounds.size.z<7.9f)
                     throw new IOException("Invalid bay "+mesh.name);
                 foreach(var point in mesh.vertices)
@@ -239,7 +239,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.27.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.28.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)
@@ -251,7 +251,7 @@ public static class ChaseSetup {
             try{
                 EditorSceneManager.OpenScene(Scene);
                 UnityEngine.Object.FindFirstObjectByType<ChaseGame>().CaptureReview();
-            }catch(System.Exception ex){Debug.LogWarning("Phase 26 capture failed "+ex);}
+            }catch(System.Exception ex){Debug.LogWarning("Phase 28 capture failed "+ex);}
         }
     }
 }

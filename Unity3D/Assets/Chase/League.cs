@@ -83,7 +83,7 @@ public sealed partial class ChaseGame {
         SaveLocker();RestoreLook();PaintPair();status="ﺪﺷ ﯽﺑﺎﯾﺯﺎﺑ";
     }
     void LaunchRace(Reply next){
-        race=next;ClosePanel();Begin();
+        festivalMode=false;race=next;ClosePanel();Begin();
     }
     void Practice(){
         var saved=JsonUtility.FromJson<Reply>(PlayerPrefs.GetString("localRival","{}"));

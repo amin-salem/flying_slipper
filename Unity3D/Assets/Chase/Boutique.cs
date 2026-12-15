@@ -2,15 +2,17 @@ using UnityEngine;
 namespace Tehran {
 public sealed partial class ChaseGame {
     Locker locker;
-    Transform cap;
+    Transform cap,phones,visor;
+    static readonly string[] runnerNames={"ﯽﻠﻋ","ﺵﺭﺁ","ﺎﻤﯿﻧ","ﻥﺎﯿﮐ","ﻡﺎﺳ"};
+    static readonly int[] unlockLevels={1,1,3,1,4};
     int previewRunner,previewShirt;
     bool dressing,upgrades,newRecord;
     bool Panel=>book||dressing||upgrades||options||records;
     float entered,finished,noticeUntil;
     string notice;
     static readonly Color[] dyes={new Color32(246,102,19,255),new Color32(12,169,160,255),
-        new Color32(198,24,51,255),new Color32(40,78,189,255),new Color32(92,36,137,255)};
-    static readonly string[] styles={"ﯽﺠﻧﺭﺎﻧ","ﻩﺯﻭﺮﯿﻓ","ﺭﺎﻧﺍ","ﺩﺭﻮﺟﻻ","ﻪﺸﻔﻨﺑ"};
+        new Color32(198,24,51,255),new Color32(40,78,189,255),new Color32(92,36,137,255),new Color32(6,140,83,255),new Color32(27,42,76,255)};
+    static readonly string[] styles={"ﯽﺠﻧﺭﺎﻧ","ﻩﺯﻭﺮﯿﻓ","ﺭﺎﻧﺍ","ﺩﺭﻮﺟﻻ","ﻪﺸﻔﻨﺑ","ﻭﺮﺳ","ﺐﺷ"};
     void LoadLocker(){
         locker=new Locker(PlayerPrefs.GetInt("purse"),PlayerPrefs.GetInt("owned",1),
             PlayerPrefs.GetInt("runner"),PlayerPrefs.GetInt("shirt"));
@@ -21,6 +23,23 @@ public sealed partial class ChaseGame {
         Oval(cap,teal,V(-.04f,.394f,-.21f),V(.6f,.054f,.44f));
         Oval(cap,gold,V(-.04f,.666f,.035f),Vector3.one*.052f);
         Oval(cap,gold,V(-.04f,.484f,-.286f),V(.112f,.112f,.028f));
+        phones=Group("Kian",ali["Head"],Vector3.zero);
+        visor=Group("Sam",ali["Head"],Vector3.zero);
+        var amberBand=Cast.Paint(new Color32(255,176,26,255));
+        var foam=Cast.Paint(new Color32(34,32,63,255));
+        for(int s=-1;s<=1;s+=2){
+            Oval(phones,foam,V(s*.264f,.149f,.022f),V(.137f,.234f,.207f));
+            Oval(phones,amberBand,V(s*.316f,.15f,.022f),V(.063f,.183f,.163f));
+            Oval(phones,teal,V(s*.343f,.151f,.022f),V(.026f,.112f,.102f));
+        }
+        for(int j=0;j<16;j++){
+            float a=(j+.5f)*Mathf.PI/16;
+            Box(phones,amberBand,V(.302f*Mathf.Cos(a),.16f+.442f*Mathf.Sin(a),.018f),
+                V(.044f,.095f,.089f)).localRotation=Quaternion.Euler(0,0,a*Mathf.Rad2Deg);
+        }
+        Oval(visor,teal,V(0,.348f,.012f),V(.72f,.164f,.72f));
+        Oval(visor,amberBand,V(0,.342f,-.265f),V(.658f,.043f,.454f));
+        Oval(visor,scarlet,V(0,.38f,.37f),V(.22f,.13f,.106f));
         RestoreLook();
     }
     void SaveLocker(){
@@ -33,7 +52,9 @@ public sealed partial class ChaseGame {
         previewRunner=locker.Runner;previewShirt=locker.Shirt;Preview();
     }
     void Preview(){
-        cap.gameObject.SetActive(previewRunner!=0);
+        cap.gameObject.SetActive(previewRunner==1||previewRunner==2);
+        phones.gameObject.SetActive(previewRunner==3);
+        visor.gameObject.SetActive(previewRunner==4);
         hat.SetColor("_Tint",previewRunner==2?red:navy);
         ali.Dress(dyes[previewShirt],previewShirt,previewRunner);
     }
@@ -61,18 +82,18 @@ public sealed partial class ChaseGame {
         float y=bottom-193+lift;
         if(dressing){
             Card(new Rect(13,y,374,182));
-            for(int i=0;i<3;i++){
-                bool locked=i==2&&journal.Level<3;
-                if(Tile(new Rect(26+i*119,y+10,110,40),i==0?"ﯽﻠﻋ":i==1?"ﺵﺭﺁ":locked?"ﻪﺳ ﺢﻄﺳ":"ﺎﻤﯿﻧ",16,previewRunner==i?red:sea)){
+            for(int i=0;i<Locker.Runners;i++){
+                bool locked=journal.Level<unlockLevels[i];
+                if(Tile(new Rect(24+i*71,y+10,66,40),locked?Digits(unlockLevels[i])+" ﺢﻄﺳ":runnerNames[i],15,previewRunner==i?red:sea)){
                     if(locked)continue;
                     previewRunner=i;Preview();noticeUntil=0;
                 }
             }
             for(int i=0;i<Locker.Shirts;i++){
-                var swatch=new Rect(30+70*i,y+63,60,40);
+                var swatch=new Rect(25+51*i,y+63,45,40);
                 if(GUI.Button(swatch,GUIContent.none,GUIStyle.none)){previewShirt=i;Preview();noticeUntil=0;}
                 Round(swatch,previewShirt==i?honey:sea,15);
-                Round(new Rect(swatch.x+3,swatch.y+3,54,34),dyes[i],13);
+                Round(new Rect(swatch.x+3,swatch.y+3,39,34),dyes[i],13);
                 Letter(Shift(swatch,0,1),styles[i],13,navy);
                 Letter(swatch,styles[i],13,Color.white);
                 if(!locker.Has(i))EmblemAt(coinStamp,swatch.xMax-4,swatch.y+3,16);
@@ -157,11 +178,13 @@ public sealed partial class ChaseGame {
                 ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
             }
             if(Tile(new Rect(209,y+h-144,151,43),buzz?Labels.BuzzOn:Labels.BuzzOff,15,sea))ToggleBuzz();
-        }else if(lastBonus>0)Letter(new Rect(35,y+h-146,330,46),Digits(journal.Level)+" ﺪﯾﺪﺟ ﺢﻄﺳ   •   ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ",17,honey);
+        }else if(festivalPrize>0)Letter(new Rect(35,y+h-146,330,46),"ﻩﺭﺍﻮﻨﺸﺟ ﻩﺰﯾﺎﺟ  •  "+Digits(festivalPrize)+" ﻕﻭﺪﻨﺻ ﮏﯾ ﻭ ﻪﮑﺳ",16,honey);
+        else if(run.Festival)Letter(new Rect(35,y+h-146,330,46),FestivalText(),16,honey);
+        else if(lastBonus>0)Letter(new Rect(35,y+h-146,330,46),Digits(journal.Level)+" ﺪﯾﺪﺟ ﺢﻄﺳ   •   ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ",17,honey);
         else Letter(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ    •    "+Digits(run.Near)+" ﯽﻟﺎﺧ ﺎﺟ",16,cream);
         if(Tile(new Rect(39,y+h-80,187,57),pause?Labels.Resume:Labels.Retry,24,red)){Begin();return;}
         if(Tile(new Rect(237,y+h-80,122,57),"ﻪﻧﺎﺧ",21,sea)){
-            SaveLocker();StopAudio();race=null;sessionTicket=null;run=new Run();ready=true;tracking=false;close=sparkle=-1;
+            SaveLocker();StopAudio();festivalMode=false;race=null;sessionTicket=null;run=new Run();ready=true;tracking=false;close=sparkle=-1;
             yard.gameObject.SetActive(true);Present();
         }
     }

@@ -84,7 +84,7 @@ public sealed partial class ChaseGame {
         }
         int section=(int)(run.Distance/Run.Span);
         float z=(float)(run.Distance%Run.Span);
-        var place=Journey.At(section);
+        var place=Journey.Route(section,run.Festival);
         float intensity=Run.Intensity(run.Pursuit,run.Speed,run.Focus);
         void Fade(AudioSource src,float target,float rate){
             src.volume=Mathf.MoveTowards(src.volume,target*duck,dt*rate);
@@ -93,8 +93,8 @@ public sealed partial class ChaseGame {
         courtyardEcho.wetMix=Mathf.MoveTowards(courtyardEcho.wetMix,enclosure,dt*.57f);
         Fade(music,.25f*(1-.64f*run.Caught),1.6f);
         Fade(drums,.32f*intensity*(1-run.Caught),.75f);
-        Fade(water,place==District.Garden?.19f:0,.34f);
-        Fade(market,place==District.Bazaar?.145f:0,.31f);
+        Fade(water,(place==District.Garden||place==District.Darband)?.19f:0,.34f);
+        Fade(market,(place==District.Bazaar||place==District.Lalehzar)?.145f:0,.31f);
         Fade(wind,run.Flying?.24f:place==District.Roofs?.14f:.045f,.27f);
         sounds.volume=talking?.46f:.78f;
         if(!run.Alive)return;

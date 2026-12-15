@@ -40,19 +40,19 @@ public readonly struct Course {
         float z=(float)(distance%Run.Span);
         return 2.45f*Math.Clamp(Math.Min((z-3)/7,(54-z)/8),0,1);
     }
-    public static bool LaneHazard(Kind k)=>k==Kind.Pot||(k>=Kind.Paykan&&k<=Kind.Barrier);
+    public static bool LaneHazard(Kind k)=>k==Kind.Pot||(k>=Kind.Paykan&&k<=Kind.Drums);
     public static bool Overhead(Kind k)=>k==Kind.Rug||k==Kind.Laundry;
     public static float Depth(Kind k)=>k switch{
         Kind.Paykan=>1.51f,Kind.Pride=>1.34f,Kind.Cart=>.78f,
         Kind.Bike or Kind.Motorcycle=>.83f,Kind.Vendor=>.35f,
-        Kind.Barrier=>.19f,Kind.Pot=>.10f,_=>0
+        Kind.Crate=>.38f,Kind.Drums=>.31f,Kind.Barrier=>.19f,Kind.Pot=>.10f,_=>0
     };
     public static float Relative(Kind k,float dz){
         float approach=k==Kind.Motorcycle?.42f:k==Kind.Bike?.24f:0;
         return dz+Math.Clamp(dz,-8,12)*approach;
     }
     public static float HalfWidth(Kind k)=>k switch{
-        Kind.Pot=>.41f,Kind.Vendor=>.46f,Kind.Bike=>.43f,Kind.Motorcycle=>.51f,
+        Kind.Crate=>.55f,Kind.Drums=>.53f,Kind.Pot=>.41f,Kind.Vendor=>.46f,Kind.Bike=>.43f,Kind.Motorcycle=>.51f,
         Kind.Paykan=>.64f,Kind.Pride=>.61f,Kind.Cart=>.58f,_=>.60f
     };
     // Clip the player's swept segment to the obstacle's depth and lateral slab.
@@ -69,7 +69,7 @@ public readonly struct Course {
         return Impact(k,0,y0+(y1-y0)*(y1<y0?exit:enter));
     }
     public static bool Impact(Kind k,float dx,float height){
-        float clearance=k switch{Kind.Pot=>.82f,Kind.Barrier=>.93f,Kind.Cart=>1.23f,_=>2f};
+        float clearance=k switch{Kind.Crate=>.87f,Kind.Drums=>1.01f,Kind.Pot=>.82f,Kind.Barrier=>.93f,Kind.Cart=>1.23f,_=>2f};
         return dx<HalfWidth(k)&&height<clearance;
     }
 }
