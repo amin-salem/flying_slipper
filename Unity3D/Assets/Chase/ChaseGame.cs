@@ -301,12 +301,13 @@ public sealed partial class ChaseGame : MonoBehaviour {
         int s=i==0?1:-1;
         float phase=parent.Cycle*2*Mathf.PI+i*1.35f, step=Mathf.Sin(phase);
         float stop=Ease(run.Caught,.1f,.82f), stride=1-stop;
-        float x=Mathf.Lerp(parent.Track*.74f+s*(.91f+.045f*step),run.X*.55f+s*.79f,stop);
-        float gap=Mathf.Lerp(1.65f+5.25f*(1-parent.Pressure)+i*.22f,-.38f,stop);
+        float x=Mathf.Lerp(parent.Position+s*.045f*step,run.X*.55f+s*.79f,stop);
+        float gap=Mathf.Lerp(parent.Gap,-.38f,stop);
         float bank=Mathf.Clamp((run.X-parent.Track)*.72f,-1,1)*stride;
         float spring=(i==0?.069f:.048f)*(1-.28f*tired);
-        float hop=.21f*run.Hop;
-        float pelvis=-.105f+spring*step*step-.028f*tired-.055f*run.Duck;
+        float hop=parent.Vault;
+        float wrong=parent.WrongFoot*stride;
+        float pelvis=-.105f+spring*step*step-.028f*tired-.46f*parent.Duck;
         actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,Course.Floor(run.Distance-gap)+stride*(pelvis+hop),-gap);
         float yaw=Mathf.Lerp(180+11*(run.X-x),(s>0?0:360)+s*39,stop);
         actor.Root.rotation=ready?Quaternion.Euler(0,14*s,0):Quaternion.Euler(0,yaw,(i==0?2:4)*step*stride+bank*(i==0?7:4));
@@ -323,13 +324,13 @@ public sealed partial class ChaseGame : MonoBehaviour {
             bool search=run.Ending==Finale.LostSlipper;
             bool freeze=run.Ending==Finale.FreezeFrame;
             float laugh=Mathf.Abs(Mathf.Sin(run.Caught*16))*beat;
-            Pitch("Chest",.13f+tired*.19f+run.Duck*.38f+run.Stumble*.17f+.04f*Mathf.Cos(phase*2),
+            Pitch("Chest",.13f+tired*.19f+parent.Duck*.83f+wrong*.28f+.04f*Mathf.Cos(phase*2),
                 search&&i==0?.58f*beat:freeze?.04f:-.22f*laugh);
             Pitch("Head",-.08f+.09f*tired,search?.44f*beat:-.14f*laugh);
             for(int j=-1;j<=1;j+=2){
                 float swing=j*step,recovery=Mathf.Max(0,j*Mathf.Cos(phase)),effort=1-.88f*wind;
-                Pitch("Leg"+j,-.45f*swing-.13f);
-                Pitch("Shin"+j,.15f+.72f*recovery);
+                Pitch("Leg"+j,-.45f*swing-.13f-.52f*hop-.34f*parent.Duck);
+                Pitch("Shin"+j,.15f+.72f*recovery+.78f*hop+.65f*parent.Duck);
                 Pitch("Foot"+j,-.09f-.25f*recovery);
                 bool holding=j==(i==0?-1:1);
                 float gesture=freeze?(i==1&&holding?-1.35f:0):
@@ -346,12 +347,16 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(!ready){
             // The parents exchange a delayed sideways glance during a relay.
             if(run.Encounter==Visit.Relay&&run.VisitTime>0){
-                float glance=Cinematics.Pulse(2.37f-run.VisitTime-.16f*i,.87f);
+                float glance=Cinematics.Pulse(2.37f+run.Difficulty*.6f-run.VisitTime-.16f*i,.87f);
                 actor["Head"].Rotate(-6*glance,-s*34*glance,s*9*glance);
                 actor["Chest"].Rotate(0,-s*12*glance,0);
             }
             // Free arm cups the call. The other hand keeps the slipper or remote.
             int free=i==0?1:-1;
+            // The free hand windmills when Ali doubles back. Keep the prop attached.
+            actor["Chest"].Rotate(-7*wrong,s*24*wrong,-s*16*wrong);
+            actor["Head"].Rotate(8*wrong,-s*42*wrong,s*9*wrong);
+            actor["Arm"+free].Rotate(actor.Root.forward,free*68*wrong,Space.World);
             float wave=call*(1-wind)*(1-stop);
             actor["Arm"+free].Rotate(actor.Root.right,(i==0?43:32)*wave,Space.World);
             actor["Elbow"+free].Rotate(actor.Root.right,31*wave,Space.World);
@@ -365,7 +370,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             float rate=((i==0?1.76f:1.47f)+run.Speed*.044f)*(.87f+.13f*parent.Energy);
             for(int j=0;j<2;j++){
                 float footPhase=Mathf.Repeat(phase/(2*Mathf.PI)+.17f+(j==0?.5f:0),1);
-                feet[i+1,j].Track(run.Distance-gap,footPhase,run.Speed,rate,stride,hop*stride);
+                feet[i+1,j].Track(run.Distance-gap,footPhase,run.Speed,rate,stride*(1-parent.Duck)*(1-Mathf.Clamp01(hop)),hop*stride);
             }
         }
         actor.Express(clock,wind*.72f+stop*.5f+speaking,ready?clock*1.7f:phase,0,speaking,effortLevel);

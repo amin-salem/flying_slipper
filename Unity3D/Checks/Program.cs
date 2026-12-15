@@ -732,6 +732,33 @@ Require(Course.TruckHit(0,1.28f,0,0,.4f,.3f,0,1),"wheel crossing");
 Require(Course.TruckHit(0,0,0,0,.01f,0,0,1),"slide expired under truck");
 Require(!Course.TruckHit(0,0,0,0,.01f,0,0,.5f),"slide ended after truck");
 Console.WriteLine("Phase 34 wall routes, spring, drop, wheel and truck clearance passed");
+foreach(int hz in new[]{12,30,60,120}){
+    var trick=EmptyStreet(42);
+    trick.Input(Move.Right);trick.Advance(.2);trick.Input(Move.Left);
+    trick.Advance(.32);
+    Require(trick.Feints==1&&trick.Mum.WrongFoot>.8f&&trick.Dad.Gap>2.3,"wrong foot both parents");
+    float pose=trick.Dad.WrongFoot;trick.Pause(true);trick.Advance(.9);trick.Pause(false);
+    Require(trick.Dad.WrongFoot==pose,"paused feint");
+    trick.Input(Move.Right);trick.Advance(1);
+    Require(trick.Feints==1&&trick.Dad.WrongFoot==0&&trick.Hearts==3,"feint cooldown and recovery");
+    var follow=EmptyStreet(7);
+    Put(follow,0,Kind.Gap,4);Put(follow,1,Kind.Rug,10);
+    follow.Input(Move.Jump);float peak=0,crouch=0;
+    for(int t=0;t<hz*2;t++){
+        if(t==hz)follow.Input(Move.Slide);
+        follow.Advance(1d/hz);peak=Math.Max(peak,follow.Mum.Vault);crouch=Math.Max(crouch,follow.Dad.Duck);
+    }
+    Require(peak>.7f&&crouch>.85f,"parents react at own position");
+}
+{
+    var longRun=EmptyStreet(5);
+    while(longRun.Distance<1100){
+        foreach(var m in longRun.Items)m.Done=true;
+        longRun.Advance(.1);
+    }
+    Require(longRun.Difficulty==1&&longRun.Visits>=4&&longRun.Hearts==3,"late chase escalation");
+}
+Console.WriteLine("Phase 35 feints, cooldown, obstacle reactions and escalating pursuits passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

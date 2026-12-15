@@ -188,7 +188,7 @@ public sealed partial class Run {
             Signal?.Invoke(Cue.Slide);
         }else{
             int target=Math.Max(-1,Math.Min(1,Lane+(m==Move.Left?-1:1)));
-            if(target!=Lane)Steer(target);
+            if(target!=Lane){FamilyTurn(target-Lane);Steer(target);}
             else if(CanRide)Attach();
         }
     }
