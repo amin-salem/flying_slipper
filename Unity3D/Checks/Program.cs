@@ -694,6 +694,44 @@ foreach(int hz in new[]{24,30,60,90,120}){
     Require(Run.Drag(ref ax,ref ay,-42,0,1000,Move.Right)==null,"reject reversal jitter");
 }
 Console.WriteLine("Phase 33 momentum, counter-steering and swipe corners passed");
+foreach(int hz in new[]{12,30,60,120}){
+    foreach(int side in new[]{-1,1}){
+        var dodge=Probe(Kind.Truck);
+        dodge.Input(side<0?Move.Left:Move.Right);dodge.Advance(.72);
+        Require(dodge.Hearts==3&&dodge.Clears==1,"side bypass");
+        for(int mode=0;mode<4;mode++){
+            var roof=new Run(powers:false);
+            foreach(var m in roof.Items)m.Done=true;
+            void ReachRoof(double atRoof){
+                while(roof.Distance<128+atRoof){
+                    Require(roof.Alive,"unexpected parkour loss");
+                    roof.Advance(1d/hz);
+                }
+            }
+            Move outward=side<0?Move.Left:Move.Right;
+            roof.Input(outward);roof.Input(outward);
+            Require(roof.WallSide==0,"no street wall");
+            ReachRoof(16);
+            Put(roof,0,Kind.Gap,149);Put(roof,1,Kind.Barrier,160,side);
+            ReachRoof(21-.4*roof.Speed);roof.Input(Move.Jump);
+            ReachRoof(mode==3?28:24);roof.Input(outward);
+            Require(roof.WallSide==side,"wall attach");
+            ReachRoof(30);
+            roof.Pause(true);double freeze=roof.Distance;roof.Advance(1);roof.Pause(false);
+            Require(freeze==roof.Distance,"wall pause");
+            if(mode==2)roof.Input(Move.Slide);
+            if(mode==1){ReachRoof(32.4);roof.Input(Move.Jump);}
+            ReachRoof(38);
+            Require(roof.WallSide==0&&roof.Y==0&&roof.WallWeight==0,"return to bridge");
+            Require(roof.Hearts==(mode==2?2:3)&&roof.WallClears==(mode==2?0:1),"wall result "+mode);
+            if(mode==1)Require(roof.X==0,"spring to center");
+        }
+    }
+}
+Require(Course.TruckHit(0,1.28f,0,0,.4f,.3f,0,1),"wheel crossing");
+Require(Course.TruckHit(0,0,0,0,.01f,0,0,1),"slide expired under truck");
+Require(!Course.TruckHit(0,0,0,0,.01f,0,0,.5f),"slide ended after truck");
+Console.WriteLine("Phase 34 wall routes, spring, drop, wheel and truck clearance passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

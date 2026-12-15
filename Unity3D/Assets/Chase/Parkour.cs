@@ -6,7 +6,7 @@ namespace Tehran {
 public sealed partial class ChaseGame {
     // At most two 64 m sections can touch the visible obstacle window.
     readonly Dictionary<Kind,List<Transform>> models=new Dictionary<Kind,List<Transform>>();
-    readonly int[] used=new int[(int)Kind.Drums+1];
+    readonly int[] used=new int[(int)Kind.Truck+1];
 
     Transform Roof;
     Transform ShowMesh(Transform parent,Mesh mesh,Vector3 position,Material finish){
@@ -21,6 +21,7 @@ public sealed partial class ChaseGame {
     }
     void BuildMarket(){
         BuildFestivalProps();
+        Register(Kind.Truck,ShowMesh(transform,ServiceTruck(),Vector3.zero,Cast.Paint(Color.white)));
         Register(Kind.Pot,details["Pot"]);
         Register(Kind.Rug,details["Rugs"]);
         Register(Kind.Laundry,details["Wash"]);
@@ -32,6 +33,30 @@ public sealed partial class ChaseGame {
         foreach(var node in road[2].GetComponentsInChildren<Transform>())
             if(node.name.StartsWith("Plane tree ")||node.name.StartsWith("Overhanging grapevine")||
                node.name=="Street lamps and overhead services")node.gameObject.SetActive(false);
+    }
+    static Mesh ServiceTruck(){
+        var m=new StreetMesh();
+        var blue=Paint(0x10799b).linear;
+        m.Box(iron,V(0,1.14f,0),V(1.43f,.12f,2.1f));
+        m.Box(blue,V(0,1.61f,.63f),V(1.42f,.84f,.81f));
+        m.Box(glass,V(0,1.76f,.204f),V(1.24f,.37f,.05f));
+        m.Box(ivory.linear,V(0,2.05f,.63f),V(1.46f,.075f,.87f));
+        m.Box(blue,V(0,1.5f,-.41f),V(1.38f,.63f,1.24f));
+        for(int i=-5;i<=5;i++)
+            m.Box(enamel,V(i*.12f,1.49f,-1.043f),V(.059f,.44f,.039f));
+        for(int s=-1;s<=1;s+=2){
+            foreach(float z in new[]{-.68f,.68f}){
+                m.Wheel(V(.632f*s,.38f,z),.38f,.195f,false);
+                m.Box(iron,V(.62f*s,.88f,z),V(.12f,.47f,.15f));
+                m.Box(amber,V(.62f*s,.89f,z),V(.13f,.19f,.17f));
+            }
+            m.Box(Chrome,V(.68f*s,1.83f,-.42f),V(.065f,.055f,1.28f));
+            m.Box(cherry,V(.55f*s,1.25f,-1.077f),V(.21f,.122f,.05f));
+            m.Box(bulb,V(.55f*s,2.16f,.56f),V(.18f,.15f,.2f));
+            for(int j=0;j<2;j++)
+                m.Rod(bulb,V(.29f*s,1.79f-j*.25f,-1.08f),V(0,1.6f-j*.25f,-1.08f),.066f);
+        }
+        return m.Bake("Raised blue service truck");
     }
     static Mesh Roofscape(){
         var m=new StreetMesh();
@@ -77,6 +102,18 @@ public sealed partial class ChaseGame {
                 m.Box(j%2==0?stone:ivory.linear,V(x,2.425f,26.25f+j*.5f),V(1.22f,.05f,.487f));
         }
         for(int s=-1;s<=1;s+=2){
+            // Tiled run-up on each edge. Brass diamonds mark the spring-off point.
+            m.Box(brick,V(s*2.15f,3.54f,29),V(.22f,2.18f,12));
+            for(int k=0;k<24;k++){
+                float z=23.25f+.5f*k;
+                m.Box(k%2==0?enamel:mint,V(s*2.022f,3.72f,z),V(.045f,1.59f,.481f));
+                m.Box(k>=18?amber:ivory.linear,V(s*1.99f,3.76f,z),V(.035f,.294f,.294f),45);
+            }
+            for(int k=0;k<5;k++){
+                float z=23.5f+k;
+                m.Rod(amber,V(s*1.15f,2.48f,z-.32f),V(s*1.61f,2.48f,z),.072f);
+                m.Rod(amber,V(s*1.15f,2.48f,z+.32f),V(s*1.61f,2.48f,z),.072f);
+            }
             for(int j=0;j<7;j++)m.Box(mint,V(s*1.98f,2.39f,26+j*2),V(.08f,1.2f,.08f));
             m.Box(amber,V(s*1.98f,2.965f,32),V(.086f,.076f,12));
             // Tank and cooling vents on the adjoining roof outside the three lanes.

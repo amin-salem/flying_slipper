@@ -2,7 +2,7 @@ using System;
 
 namespace Tehran {
 public enum Move { Left, Right, Jump, Slide }
-public enum Kind { Coin, Pot, Low, High, Rug, Laundry, Gap, Paykan, Pride, Motorcycle, Bike, Cart, Vendor, Barrier, Crate, Drums }
+public enum Kind { Coin, Pot, Low, High, Rug, Laundry, Gap, Paykan, Pride, Motorcycle, Bike, Cart, Vendor, Barrier, Crate, Drums, Truck }
 public enum Cue { Jump, Slide, Land, Coin, Hit, Close, Clear, Windup, Lost }
 public sealed class Marker {
     public Kind Kind;
@@ -117,7 +117,7 @@ public sealed partial class Run {
         Pair(11,route.Entry);Pair(32,route.Middle);Pair(56,0);
         Add(route.Roof?Kind.Gap:Kind.Low,21,0,i%2);
         Add(route.JumpAgain?Kind.Low:Kind.High,43,0,1-i%2);
-        Add(route.Laundry?Kind.Laundry:Kind.Rug,62);
+        Add(i%3==1?Kind.Truck:route.Laundry?Kind.Laundry:Kind.Rug,62);
         void Row(int at,int lane,int apex=0){
             for(int j=0;j<6;j++){
                 double z=at+1.48*j, u=(z-apex)/3.35;
@@ -126,11 +126,58 @@ public sealed partial class Run {
         }
         Row(4,route.Entry);Row(16,route.Entry,21);Row(28,route.Middle);Row(38,route.Exit,route.JumpAgain?43:0);Row(50,0);
     }
+    // Wall contact is distance-based so skates and slow motion use the same roof.
+    public int WallSide {get;private set;}
+    public float WallWeight {get;private set;}
+    public int WallClears {get;private set;}
+    float wallStart,wallHeight,exitAt,exitHeight,exitWeight;
+    bool springOff;
+    float RoofZ=>(float)(Distance%Span);
+    public bool CanRide=>Course.Elevated(block)&&RoofZ>=23&&RoofZ<=29&&
+        Lane!=0&&Math.Abs(X-Lane*Width)<.17f&&!Flying&&Slide==0&&WallSide==0;
+    void Attach(){
+        WallSide=Lane;wallStart=RoofZ;wallHeight=Y;exitAt=0;
+        JumpTime=buffer=0;
+        Signal?.Invoke(Cue.Jump);
+    }
+    void Detach(bool spring){
+        exitAt=RoofZ;exitHeight=Y;exitWeight=WallWeight;springOff=spring;
+        if(spring){Steer(0);Signal?.Invoke(Cue.Jump);}
+    }
+    void Ride(){
+        float z=RoofZ;
+        if(exitAt==0&&z>=33)Detach(false);
+        if(exitAt==0){
+            WallWeight=Motion.Ease(wallStart,wallStart+1.85f,z);
+            Y=wallHeight+(1.24f-wallHeight)*WallWeight;
+        }else{
+            float t=Math.Clamp((z-exitAt)/(springOff?4.8f:2.6f),0,1);
+            WallWeight=exitWeight*(1-Motion.Ease(0,.52f,t));
+            Y=exitHeight*(1-t*t)+(springOff?2.45f*t*(1-t):0);
+            if(t>=1){
+                WallSide=0;Landing=.14f;Signal?.Invoke(Cue.Land);
+                if(buffer>0)Takeoff();
+            }
+        }
+    }
     public void Pause(bool pause){Paused=pause;buffer=0;}
     void Takeoff(){JumpTime=.001f;fall=Slide=buffer=0;Signal?.Invoke(Cue.Jump);}
     public void Input(Move m){
         if(Paused||!Alive)return;
         if(Flying&&(m==Move.Jump||m==Move.Slide))return;
+        if(WallSide!=0){
+            if(m==Move.Jump){
+                if(exitAt==0)Detach(true);
+                else if(RoofZ-exitAt>(springOff?4.8f:2.6f)-Speed*.14f)buffer=.17f;
+                return;
+            }
+            if(m==Move.Slide){
+                WallSide=0;WallWeight=0;JumpTime=.001f;
+            }else if(exitAt==0){
+                if((m==Move.Left?-1:1)==WallSide)return;
+                Detach(false);
+            }
+        }
         if(m==Move.Jump){
             if(JumpTime==0) Takeoff();
             else if(JumpTime>=Flight-.17f)buffer=.19f;
@@ -142,6 +189,7 @@ public sealed partial class Run {
         }else{
             int target=Math.Max(-1,Math.Min(1,Lane+(m==Move.Left?-1:1)));
             if(target!=Lane)Steer(target);
+            else if(CanRide)Attach();
         }
     }
     void Steer(int target){
@@ -196,7 +244,12 @@ public sealed partial class Run {
         Slide=Math.Max(0,Slide-dt);Landing=Math.Max(0,Landing-dt);
         Flash=Math.Max(0,Flash-dt);immune-=dt;buffer-=dt;
         TickPowers(dt);FamilyTick(dt);
-        if(JumpTime>0){
+        if(WallSide!=0){
+            Ride();
+            if(previousDistance<block*Span+32.3&&RoofZ>=32.3f&&WallWeight>.8f){
+                WallClears++;bonus+=100;Signal?.Invoke(Cue.Clear);
+            }
+        }else if(JumpTime>0){
             JumpTime+=dt;
             float u=JumpTime/Flight;
             Y=6*u*(1-u)*(1+.065f*4*u*(1-u));
@@ -205,7 +258,7 @@ public sealed partial class Run {
         }
         Hop+=(Y-Hop)*dt*6;Duck+=((Slide>.1f?1:0)-Duck)*dt*7;
         Cinematics.Follow(ref CameraY,ref liftVelocity,Y,17,dt);
-        Stride+=dt*(1.38f+Speed*.076f)*(1-.59f*Y);
+        Stride+=dt*(1.38f+Speed*.076f)*(1-.59f*Y*(1-WallWeight));
         foreach(var m in Items){
             if(m.Done)continue;
             double dz=m.At-Distance;
@@ -237,6 +290,16 @@ public sealed partial class Run {
                 hit=Course.Sweep(m.Kind,priorX-m.Lane*Width,X-m.Lane*Width,priorY,Y,a,b);
                 if(!hit&&at>-depth)continue;
                 near=!hit&&dx<Course.HalfWidth(m.Kind)+.19f&&Y<1;
+            }else if(m.Kind==Kind.Truck){
+                // Test the complete undercarriage, including a late lane change.
+                float half=Course.Depth(m.Kind);
+                if(dz>half)continue;
+                float step=(float)(Distance-previousDistance);
+                float from=Math.Clamp(1+((float)dz-half)/step,0,1);
+                float to=Math.Clamp(1+((float)dz+half)/step,0,1);
+                hit=Course.TruckHit(priorX,X,priorY,Y,priorSlide,Slide,from,to);
+                if(!hit&&dz> -half)continue;
+                near=!hit&&dx<.39f&&Slide<.14f;
             }else if(m.Kind==Kind.Gap){
                 // Validate the entire two-metre opening, including early landings.
                 if(dz>1)continue;

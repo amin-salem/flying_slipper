@@ -41,9 +41,9 @@ public readonly struct Course {
         return 2.45f*Math.Clamp(Math.Min((z-3)/7,(54-z)/8),0,1);
     }
     public static bool LaneHazard(Kind k)=>k==Kind.Pot||(k>=Kind.Paykan&&k<=Kind.Drums);
-    public static bool Overhead(Kind k)=>k==Kind.Rug||k==Kind.Laundry;
+    public static bool Overhead(Kind k)=>k==Kind.Rug||k==Kind.Laundry||k==Kind.Truck;
     public static float Depth(Kind k)=>k switch{
-        Kind.Paykan=>1.51f,Kind.Pride=>1.34f,Kind.Cart=>.78f,
+        Kind.Truck=>1.08f,Kind.Paykan=>1.51f,Kind.Pride=>1.34f,Kind.Cart=>.78f,
         Kind.Bike or Kind.Motorcycle=>.83f,Kind.Vendor=>.35f,
         Kind.Crate=>.38f,Kind.Drums=>.31f,Kind.Barrier=>.19f,Kind.Pot=>.10f,_=>0
     };
@@ -67,6 +67,14 @@ public readonly struct Course {
         }
         if(exit<=enter)return false;
         return Impact(k,0,y0+(y1-y0)*(y1<y0?exit:enter));
+    }
+    public static bool TruckHit(float x0,float x1,float y0,float y1,float slide0,float slide1,float a,float b){
+        float xa=x0+(x1-x0)*a,xb=x0+(x1-x0)*b;
+        float lo=Math.Min(xa,xb),hi=Math.Max(xa,xb);
+        if(lo>=.91f||hi<=-.91f||a>=b)return false;
+        // The two wheel tracks are solid even during a slide.
+        if(lo<-.39f||hi>.39f)return true;
+        return slide0+(slide1-slide0)*b<=0||y0+(y1-y0)*(y1>y0?b:a)>.18f;
     }
     public static bool Impact(Kind k,float dx,float height){
         float clearance=k switch{Kind.Crate=>.87f,Kind.Drums=>1.01f,Kind.Pot=>.82f,Kind.Barrier=>.93f,Kind.Cart=>1.23f,_=>2f};

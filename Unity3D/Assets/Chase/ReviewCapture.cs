@@ -68,12 +68,15 @@ public sealed partial class ChaseGame {
         yard.gameObject.SetActive(false);ready=false;
         run=new Run(42,powers:false);
         int tick=0,index=0;
+        int parkour=0;
         void To(double distance){
             while(run.Distance<distance){
                 if(!run.Alive||tick>2500)throw new IOException("Replay stopped");
                 run.Advance(1d/60);tick++;
                 if(tick%4!=0)continue;
                 Present();
+                if(!run.Festival&&run.Distance>=118&&run.Distance<168)
+                    Capture("parkour-"+(parkour++).ToString("D4"),false);
                 if(tick==72||tick==160||tick==480||tick==900||tick==1192||tick==1520||tick==1800)Capture((run.Festival?"festival-":"run-")+tick,true);
                 if(tick<=192||tick>420&&tick<=564||tick>816&&tick<=1008||tick>1420&&tick<=1552||tick>1692&&tick<=1824)
                     Capture("frame-"+(index++).ToString("D4"),false);
@@ -84,7 +87,12 @@ public sealed partial class ChaseGame {
             int d=i*64;
             var route=new Course(run.Seed,i);
             Lane(route.Entry);To(d+21-.4*run.Speed);run.Input(Move.Jump);To(d+24.5);
-            Lane(route.Middle);To(d+36);Lane(route.Exit);
+            if(i==2){
+                run.Input(route.Entry<0?Move.Left:Move.Right);To(d+31);
+                Capture("wall",true);
+                To(d+32.6);run.Input(Move.Jump);To(d+37.5);
+            }else{Lane(route.Middle);To(d+36);}
+            Lane(route.Exit);
             if(route.JumpAgain){To(d+43-.4*run.Speed);run.Input(Move.Jump);}
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
@@ -99,7 +107,7 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
-        Debug.Log("Phase 28 review frames "+index);
+        Debug.Log("Phase 34 review frames "+index);
     }
 }
 }

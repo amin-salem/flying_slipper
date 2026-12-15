@@ -407,6 +407,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         var body=run.Body;
         float caught=Ease(run.Caught,.12f,.8f);
         float tuck=body.Low*(1-caught);
+        float wall=run.WallWeight*(1-caught);
         float air=Ease(run.Height,0,.91f)*(1-tuck);
         float descent=Ease(run.JumpTime,.39f,.78f);
         float prepare=descent*air;
@@ -419,8 +420,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float skate=run.Active(Power.Skates)&&run.Alive?1:0;
         ali.Sample(ready?.122f:Motion.Phase(run.Stride,1)*(2f/3));
         float dip=run.Alive?.33f*Mathf.Sin(Mathf.PI*run.Slip/.36f):0;
-        ali.Root.position=V(run.X*(1-.45f*caught),run.Height+run.Ground-dip+skate*.083f,0);
-        ali.Root.rotation=Quaternion.Euler(0,ready?-7:(180+7*bank+5*lag)*(1-caught),11*bank+4*lag-4*recover);
+        ali.Root.position=V((run.X+.22f*wall*run.WallSide)*(1-.45f*caught),run.Height+run.Ground-dip+skate*.083f,0);
+        ali.Root.rotation=Quaternion.Euler(0,ready?-7:(180+7*bank+5*lag)*(1-caught),11*bank+4*lag-4*recover+run.WallSide*wall*34);
         var hip=ali["Root"];
         var local=hip.localPosition;
         float compression=.068f*land+.068f*trip+.025f*recover+.024f*Mathf.Abs(bank);
@@ -460,6 +461,11 @@ public sealed partial class ChaseGame : MonoBehaviour {
             Limb(V(.19f*side,-1,.35f),V(0,-1,-.49f),V(.68f*side,-1,side*.56f),V(0,-.14f,1),recover*.58f);
             Limb(V(.14f*side,.16f,1),V(0,-1,-.6f),V(.74f*side,-.58f,-.15f),V(.4f*side,-.72f,.55f),tuck);
             Limb(V(.15f*side,-1,.19f),V(0,-1,-.19f),V(.75f*side,-1,0),V(.35f*side,.85f,.67f),caught);
+            if(wall>0){
+                float reach=side*Mathf.Sin(cycle);
+                Limb(V(run.WallSide*.24f,-.76f,.85f*reach),V(run.WallSide*.34f,-1,-.38f+.34f*reach),
+                    V(side*.82f,-.27f,-reach),V(side*.25f,.19f,1),wall);
+            }
             if(run.Flying&&j==1)Limb(V(.15f,-1,.27f),V(0,-1,-.56f),V(.42f,1,0),V(-.18f,1,.1f),air);
             if(run.Target!=null&&j==0)Limb(V(-.2f,-.4f,1),V(0,-.2f,1),V(-1,-.7f,-.4f),V(-.3f,-1,0),
                 Mathf.Sin(run.Kick*Mathf.PI)*(1-air)*(1-tuck));
@@ -541,12 +547,15 @@ public sealed partial class ChaseGame : MonoBehaviour {
             bool lane=Course.LaneHazard(m.Kind);
             if(m.Removed)continue;
             if(lane||(!m.Done&&Course.Overhead(m.Kind)))ShowHazard(m,dz);
+            if(m.Kind==Kind.Truck&&run.Lane!=0)continue;
             if(!m.Done&&!lane&&eta<soonest&&eta>Mathf.Max(run.Guard,run.Left(Power.Balloon))){
                 soonest=eta;
                 warning=Course.Overhead(m.Kind)?Labels.Slide:m.Kind==Kind.High?Labels.Low:
                     m.Kind==Kind.Gap?Labels.Roof:eta>.67f?Labels.Ready:Labels.Jump;
             }
         }
+        if(run.CanRide)warning=run.Lane<0?"←  ﺭﺍﻮﯾﺩ":"ﺭﺍﻮﯾﺩ  →";
+        if(run.WallSide!=0&&run.WallWeight>.8f)warning=Labels.Jump;
         Rival();
         DrawPowers();
         Family(0);Family(1);

@@ -43,7 +43,7 @@ public sealed partial class Run {
         int i=(int)p;
         collected[i]=Math.Min(8,collected[i]+1);
         remaining[i]=Duration(p);
-        if(p==Power.Balloon){JumpTime=Slide=buffer=fall=0;launchHeight=Altitude=Y;Y=0;}
+        if(p==Power.Balloon){WallSide=0;WallWeight=0;JumpTime=Slide=buffer=fall=0;launchHeight=Altitude=Y;Y=0;}
         Picked?.Invoke(p);
     }
     public Marker Target {get;private set;}
