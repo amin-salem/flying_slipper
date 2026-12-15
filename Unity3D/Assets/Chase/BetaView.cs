@@ -9,7 +9,7 @@ public sealed partial class ChaseGame {
             try{stats=JsonUtility.FromJson<BetaStats>(PlayerPrefs.GetString(StatsKey));}
             catch(System.ArgumentException){PlayerPrefs.DeleteKey(StatsKey);}
         }
-        Application.logMessageReceived+=CountErrors;
+        Application.lowMemory+=LowMemory;Application.logMessageReceived+=CountErrors;
     }
     void CountErrors(string ignored,string trace,LogType kind){
         if(stats!=null&&(kind==LogType.Exception||kind==LogType.Error||kind==LogType.Assert))stats.errors++;
@@ -20,8 +20,8 @@ public sealed partial class ChaseGame {
         PlayerPrefs.Save();
     }
     void OnDestroy(){
-        foreach(var icon in new[]{coinStamp,heartStamp,flowerStamp,crestStamp})if(icon)Discard(icon);
-        Application.logMessageReceived-=CountErrors;
+        foreach(var icon in new[]{coinStamp,heartStamp,flowerStamp,crestStamp,titleArt,symbolArt,prizes,portraits})if(icon)Discard(icon);
+        Application.lowMemory-=LowMemory;Application.logMessageReceived-=CountErrors;
         SaveStats();
         if(activePipeline){
             if(QualitySettings.renderPipeline==activePipeline)QualitySettings.renderPipeline=null;

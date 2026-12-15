@@ -107,8 +107,9 @@ public sealed partial class ChaseGame {
         AudioToggle(153,y+239,"ﺎﻤﻨﻫﺍﺭ","guideOn",ref guideOn);
         if(GUI.Button(new Rect(257,y+239,94,44),GUIContent.none,GUIStyle.none))ToggleBuzz();
         Switch(257,y+239,"ﺵﺯﺮﻟ",buzz);
-        Round(new Rect(267,y+302,12,12),sea,6);
-        Letter(new Rect(124,y+292,138,30),"ﻦﺷﻭﺭ ﯽﻨﻌﯾ ﯼﺍ ﻩﺯﻭﺮﯿﻓ",14,cream);
+        if(Tile(new Rect(50,y+290,300,36),saver?"ﻢﯾﺮﻓ ۳۰ • ﯼﺮﺗﺎﺑ ﯽﯾﻮﺟ‌ﻪﻓﺮﺻ":"ﻢﯾﺮﻓ ۶۰ • ﻥﺍﻭﺭ ﺖﮐﺮﺣ",15,saver?sea:lagoon)){
+            saver=!saver;PlayerPrefs.SetInt("eco30",saver?1:0);PlayerPrefs.Save();
+        }
         Row(331,"ﯽﺻﻮﺼﺧ ﻢﯾﺮﺣ");
         BetaPanel(y+371);
         GUI.matrix=saved;

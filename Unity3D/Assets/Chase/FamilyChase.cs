@@ -80,6 +80,20 @@ public sealed class Pursuer {
 public sealed partial class Run {
     public readonly Pursuer Mum=new Pursuer(true),Dad=new Pursuer(false);
     public float Difficulty=>Motion.Ease(160,1050,(float)Distance);
+    public float Anger {get;private set;}
+    public float Escape {get;private set;}
+    public int Dodges {get;private set;}
+    int jumpHabit;
+    float tendency;
+    public float Predict(int parent){
+        float momentum=Lane*Width-X;
+        float read=parent==0?X+momentum*.93f+tendency*.34f:X+momentum*.37f-tendency*.17f;
+        return Math.Clamp(read,-Width,Width);
+    }
+    void RememberThrow(bool jumped){
+        jumpHabit=Math.Clamp(jumpHabit+(jumped?1:-1),-4,4);
+        Anger=Math.Min(1,Anger+.12f);
+    }
     public int Feints {get;private set;}
     float lastTurn=-1,feintReady;
     int direction;
@@ -91,6 +105,7 @@ public sealed partial class Run {
             if(Dad.Pressure>.4f)Dad.Feint(direction);
             Say(Dad.Pressure>=Mum.Pressure?Line.Close:Line.Quick);
         }
+        tendency=tendency*.45f+sign*.55f;
         direction=sign;lastTurn=Time;
     }
     public float Pursuit=>Math.Max(Mum.Pressure,Dad.Pressure);
@@ -120,6 +135,8 @@ public sealed partial class Run {
         Reaction=line;Caption=1.6f;quiet=2.4f;Speak?.Invoke(line);
     }
     void FamilyTick(float dt){
+        Escape=Math.Max(0,Escape-dt);tendency*=Math.Max(0,1-1.1f*dt);
+        if(Expanded)Anger=Math.Clamp(Anger+dt*(VisitTime>0?.048f:-.014f),0,1);
         Caption=Math.Max(0,Caption-dt);quiet=Math.Max(0,quiet-dt);
         if(Alive){
             if(Time<=dt)Say(Line.Wait);
@@ -127,7 +144,8 @@ public sealed partial class Run {
             if(Distance>=nextVisit&&Clean>5&&!Flying){
                 Encounter=(Visit)Draw(3);Visits++;
                 if(Difficulty>.55f&&Visits%2==0)Encounter=Visit.Relay;
-                VisitTime=3.6f+Difficulty*1.2f;
+                if(Anger>.62f)Encounter=Visit.Relay;
+                VisitTime=3.6f+Difficulty*1.2f+Anger*.83f;
                 nextVisit=Distance+Span*(2+Draw(3)-Difficulty*.65f)+Draw(24);
                 Say(Encounter==Visit.Dad?Line.Remote:Line.Dinner);
             }
@@ -135,19 +153,20 @@ public sealed partial class Run {
         bool relay=VisitTime>0&&Encounter==Visit.Relay;
         float handoff=1.8f+Difficulty*.6f;
         if(relay&&VisitTime<=handoff&&VisitTime+dt>handoff)Say(Line.Remote,true);
-        float anticipate=X+(Lane*Width-X)*.48f;
-        Mum.Tick(dt,Clean,anticipate,Speed,VisitTime>0&&(Encounter==Visit.Mum||(relay&&VisitTime>handoff)),Caught,Difficulty);
-        Dad.Tick(dt,Clean,X,Speed,VisitTime>0&&(Encounter==Visit.Dad||(relay&&VisitTime<=handoff)),Caught,Difficulty);
+        float anticipate=Expanded?Predict(0):X+(Lane*Width-X)*.48f;
+        bool cover=relay&&Expanded&&Math.Abs(VisitTime-handoff)<.46f;
+        Mum.Tick(dt,Clean,anticipate,Speed,VisitTime>0&&(Encounter==Visit.Mum||(relay&&(VisitTime>handoff||cover))),Caught,Difficulty+Anger*.36f);
+        Dad.Tick(dt,Clean,Expanded?Predict(1):X,Speed,VisitTime>0&&(Encounter==Visit.Dad||(relay&&(VisitTime<=handoff||cover))),Caught,Difficulty+Anger*.36f);
         Mum.Navigate(this,dt);Dad.Navigate(this,dt);
         if(Alive&&Clean>=4.8f+Difficulty*.76f&&Clean-dt<4.8f+Difficulty*.76f&&VisitTime==0)Say(Line.Breath);
     }
     void CloseCall(){
         if(focusCooldown>0||Safe)return;
-        slow=.38f;focusCooldown=3;
+        Escape=.54f;slow=.38f;focusCooldown=3;
         Say(Draw(2)==0?Line.Quick:Line.Close);
     }
     void FamilyHit(){
-        slow=VisitTime=0;
+        Anger*=.46f;slow=VisitTime=0;
         if(Alive){Say(Mum.Pressure>=Dad.Pressure?Line.Wait:Line.Remote);return;}
         Ending=(Finale)Draw(3);
         Say(Ending==Finale.LostSlipper?Line.Shoes:Ending==Finale.FreezeFrame?Line.Pause:Line.Dinner,true);

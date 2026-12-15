@@ -8,7 +8,10 @@ public sealed class Marker {
     public Kind Kind;
     public double At;
     public int Lane, Parent;
-    public float Lift, Attraction;
+    public float Lift, Attraction,Aim;
+    public bool Locked,Paired;
+    public float OtherAim=>Aim>0?-WidthForPair:WidthForPair;
+    const float WidthForPair=Run.Width;
     public bool Done, Warned, Removed;
 }
 public sealed partial class Run {
@@ -85,7 +88,38 @@ public sealed partial class Run {
     int block;
     public readonly int Seed;
     public readonly bool Festival;
-    public float Ground=>Course.Floor(Distance);
+    public bool Expanded=>arcade&&PowersEnabled;
+    public float Ground=>Course.Floor(Distance)+BranchHeight;
+    public float SectionZ=>(float)(Distance%Span);
+    public int BranchSide {get;private set;}
+    public int Shortcuts {get;private set;}
+    public int BranchCoins {get;private set;}
+    public float PrizeTime {get;private set;}
+    public bool Convoy=>block%3==1;
+    public bool OnBranch=>BranchSide!=0;
+    public int GateSide=>Expanded&&!OnBranch&&!Flying&&WallSide==0&&SectionZ<15?
+        new Course(Seed,block).Entry:0;
+    public bool AtGate=>GateSide!=0&&Lane==GateSide&&SectionZ>=4&&SectionZ<=12;
+    public float BranchHeight=>OnBranch?Deck(SectionZ):0;
+    public static float Deck(float z)=>1.32f*Math.Clamp((z-12)/5,0,1)
+        +.82f*Motion.Ease(24,28,z)-2.14f*Math.Clamp((z-33)/4,0,1);
+    public static float DriftDeck(float z)=>Math.Clamp((z-21)*.24f,-.79f,.79f);
+    bool routeClean;
+    void EnterBranch(){
+        BranchSide=Lane;routeClean=true;
+        foreach(var m in Items){
+            double z=m.At-block*Span;
+            if(z==21&&m.Kind==Kind.Low)m.Kind=Kind.Gap;
+            if(z>=16&&z<36&&m.Kind==Kind.Coin)m.Lane=BranchSide;
+        }
+    }
+    void ExitBranch(){
+        BranchSide=0;
+        if(!routeClean)return;
+        Shortcuts++;BranchCoins+=8;bonus+=250;PrizeTime=1.35f;
+        VisitTime=Math.Max(0,VisitTime-1.25f);
+        Signal?.Invoke(Cue.Clear);
+    }
     public float Slip {get; private set;}
     public RaceTrack Track;
     public readonly Motion Body=new Motion();
@@ -110,7 +144,7 @@ public sealed partial class Run {
         double origin=i*Span;
         void Add(Kind k,double z,int lane=0,int parent=0,float lift=0){
             var m=Items[n++];m.At=origin+z;m.Kind=k;m.Lane=lane;
-            m.Parent=parent;m.Lift=lift;m.Attraction=0;m.Done=m.Warned=m.Removed=false;
+            m.Paired=m.Locked=false;m.Aim=0;m.Parent=parent;m.Lift=lift;m.Attraction=0;m.Done=m.Warned=m.Removed=false;
         }
         var district=Journey.Route(i,Festival);
         int slot=0;
@@ -129,7 +163,10 @@ public sealed partial class Run {
         }
         Pair(11,route.Entry);Pair(32,route.Middle);Pair(56,0);
         Add(route.Roof?Kind.Gap:Kind.Low,21,0,i%2);
-        Add(route.JumpAgain?Kind.Low:Kind.High,43,0,1-i%2);
+        bool leap=route.JumpAgain;
+        if(Expanded&&i>=3&&jumpHabit>=3)leap=false;
+        if(Expanded&&i>=3&&jumpHabit<=-3)leap=true;
+        Add(leap?Kind.Low:Kind.High,43,0,1-i%2);
         Add(i%3==1?Kind.Truck:route.Laundry?Kind.Laundry:Kind.Rug,62);
         void Row(int at,int lane,int apex=0){
             for(int j=0;j<6;j++){
@@ -137,7 +174,7 @@ public sealed partial class Run {
                 Add(Kind.Coin,z,lane,0,apex==0?0:(float)Math.Max(0,1.34*(1-u*u)));
             }
         }
-        Row(4,route.Entry);Row(16,route.Entry,21);Row(28,route.Middle);Row(38,route.Exit,route.JumpAgain?43:0);Row(50,0);
+        Row(4,route.Entry);Row(16,route.Entry,21);Row(28,route.Middle);Row(38,route.Exit,leap?43:0);Row(50,0);
     }
     // Wall contact is distance-based so skates and slow motion use the same roof.
     public int WallSide {get;private set;}
@@ -146,7 +183,7 @@ public sealed partial class Run {
     float wallStart,wallHeight,exitAt,exitHeight,exitWeight;
     bool springOff;
     float RoofZ=>(float)(Distance%Span);
-    public bool CanRide=>Course.Elevated(block)&&RoofZ>=23&&RoofZ<=29&&
+    public bool CanRide=>!OnBranch&&Course.Elevated(block)&&RoofZ>=23&&RoofZ<=29&&
         Lane!=0&&Math.Abs(X-Lane*Width)<.17f&&!Flying&&Slide==0&&WallSide==0;
     void Attach(){
         WallSide=Lane;wallStart=RoofZ;wallHeight=Y;exitAt=0;
@@ -177,6 +214,10 @@ public sealed partial class Run {
     void Takeoff(){JumpTime=.001f;fall=Slide=buffer=0;Signal?.Invoke(Cue.Jump);}
     public void Input(Move m){
         if(Paused||!Alive)return;
+        if(m==Move.Left||m==Move.Right){
+            if(OnBranch&&SectionZ<36)return;
+            if(AtGate&&(m==Move.Left?-1:1)==GateSide){EnterBranch();return;}
+        }
         if(Flying&&(m==Move.Jump||m==Move.Slide))return;
         if(WallSide!=0){
             if(m==Move.Jump){
@@ -252,6 +293,8 @@ public sealed partial class Run {
         Slip=Math.Max(0,Slip-dt);
         Clean+=dt;
         if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
+        PrizeTime=Math.Max(0,PrizeTime-dt);
+        if(OnBranch&&SectionZ>=37)ExitBranch();
         Turn(dt);
         Cinematics.Follow(ref CameraX,ref panVelocity,X,20,dt);
         Slide=Math.Max(0,Slide-dt);Landing=Math.Max(0,Landing-dt);
@@ -290,7 +333,16 @@ public sealed partial class Run {
                 continue;
             }
             bool obstacle=Course.LaneHazard(m.Kind);
-            if(!m.Warned&&!obstacle&&dz<Speed*1.35){
+            if(OnBranch&&obstacle&&m.At-block*Span==32){
+                if(dz<0)m.Done=true;
+                continue;
+            }
+            if(Expanded&&(m.Kind==Kind.High||m.Kind==Kind.Low)&&!m.Locked&&dz<=Speed*.72f){
+                m.Locked=true;m.Aim=Predict(m.Parent);
+                // Both throws share one height, so one correct gesture always clears them.
+                m.Paired=Anger>=.58f||(Encounter==Visit.Relay&&VisitTime>0);
+            }
+            if(!m.Warned&&!obstacle&&dz<Speed*1.35&&(!Expanded||m.Locked||(m.Kind!=Kind.Low&&m.Kind!=Kind.High))){
                 m.Warned=true;Signal?.Invoke(Cue.Windup);
             }
             bool hit=false,near=false;
@@ -315,6 +367,7 @@ public sealed partial class Run {
                 near=!hit&&dx<.39f&&Slide<.14f;
             }else if(m.Kind==Kind.Gap){
                 // Validate the entire two-metre opening, including early landings.
+                if(OnBranch&&Convoy)dz+=DriftDeck(SectionZ);
                 if(dz>1)continue;
                 hit=Y<.08f;
                 if(!hit&&dz> -1)continue;
@@ -324,6 +377,16 @@ public sealed partial class Run {
                 float fraction=Math.Clamp((float)((m.At-previousDistance)/(Distance-previousDistance)),0,1);
                 float height=priorY+(Y-priorY)*fraction;
                 float slide=priorSlide+(Slide-priorSlide)*fraction;
+                if(m.Locked){
+                    float separation=Math.Abs(priorX+(X-priorX)*fraction-m.Aim);
+                    RememberThrow(height>.38f);
+                    if(m.Paired)separation=Math.Min(separation,Math.Abs(priorX+(X-priorX)*fraction-m.OtherAim));
+                    if(separation>.94f){
+                        m.Done=true;Clears++;Dodges++;Escape=.54f;
+                        Signal?.Invoke(Cue.Clear);
+                        continue;
+                    }
+                }
                 switch(m.Kind){
                     case Kind.Low: hit=height<.44f;near=!hit&&height<.78f;break;
                     case Kind.High: hit=height>.38f;near=!hit&&height>.14f;break;
@@ -333,6 +396,7 @@ public sealed partial class Run {
             }
             m.Done=true;
             if(hit){
+                if(OnBranch)routeClean=false;
                 if(Absorb()){if(!obstacle)Clears++;continue;}
                 if(m.Kind==Kind.Gap)Slip=.36f;
                 BreakChain();Hearts--;Clean=0;immune=.88f;Flash=.32f;FamilyHit();Signal?.Invoke(Cue.Hit);

@@ -6,7 +6,24 @@ public class Season {
     public int day,streak,daily,coins,meters,clears,total,plays,xp,awards,boxes,pairs=1,selected,season,eventMeters;
     public int[] mastery=new int[Locker.Runners];
     public int stamps,medals;
+    public int week,weekBest,weekFlags,wear;
+    public int[] trials=new int[Locker.Runners];
+    public static int GoalFor(int runner)=>runner switch{0=>80,1=>450,2=>20,3=>15,_=>3};
+    public bool Rare(int runner)=>trials[runner]>=GoalFor(runner);
+    public bool Wearing(int runner)=>Rare(runner)&&(wear&(1<<runner))!=0;
+    public int Cup(int distance){
+        weekBest=Math.Max(weekBest,distance);
+        int count=0;
+        for(int i=0;i<3;i++){
+            int flag=1<<i;
+            if(distance<(i==0?100:i==1?250:500)||(weekFlags&flag)!=0)continue;
+            weekFlags|=flag;count++;
+        }
+        boxes+=count;
+        return count;
+    }
     public void Restore(){
+        if(trials==null||trials.Length!=Locker.Runners)Array.Resize(ref trials,Locker.Runners);
         if(mastery==null||mastery.Length!=Locker.Runners)Array.Resize(ref mastery,Locker.Runners);
         for(int i=0;i<mastery.Length;i++)mastery[i]=Math.Clamp(mastery[i],0,900);
         stamps&=127;medals&=15;
@@ -14,6 +31,11 @@ public class Season {
     public int Tier(int runner)=>mastery[runner]>=900?3:mastery[runner]>=400?2:mastery[runner]>=120?1:0;
     public int Train(int runner,Run r){
         Restore();
+        bool owned=Rare(runner);
+        if(r.Expanded){
+            int earnedNow=runner switch{0=>r.Coins,1=>(int)r.Distance,2=>r.Clears,3=>r.LongestChain,_=>r.Shortcuts};
+            trials[runner]=Math.Min(GoalFor(runner),runner==3?Math.Max(earnedNow,trials[runner]):trials[runner]+earnedNow);
+        }
         int old=Tier(runner),before=medals;
         mastery[runner]=Math.Min(900,mastery[runner]+(int)(r.Distance/4)+r.Coins+r.Clears*3);
         stamps|=r.Stamps;
@@ -21,7 +43,7 @@ public class Season {
         if(r.WallClears>0)medals|=2;
         if(r.Feints>=2)medals|=4;
         if(stamps==127)medals|=8;
-        int earned=Tier(runner)-old;
+        int earned=Tier(runner)-old+(!owned&&Rare(runner)?1:0);
         for(int i=0;i<4;i++)if(((medals^before)&(1<<i))!=0)earned++;
         boxes+=earned;
         return earned;
@@ -65,6 +87,8 @@ public class Season {
     public static int Day(DateTime utc)=>(int)(utc.AddMinutes(210).Ticks/TimeSpan.TicksPerDay);
     public void Refresh(DateTime utc){
         int today=Day(utc);
+        int currentWeek=(today+2)/7;
+        if(currentWeek>week){week=currentWeek;weekBest=weekFlags=0;}
         if(today<=day)return;
         if(today>day+1||(daily&1)==0)streak=0;
         day=today;festivalBest=0;daily=coins=meters=clears=0;
@@ -79,7 +103,7 @@ public class Season {
     public int Claim(int i){
         if(i<0||i>7||Taken(i)||Current(i)<Goal(i))return 0;
         int value=Reward(i);
-        if(i==0)streak++;
+        if(i==0&&++streak%7==0)boxes++;
         if(i<4)daily|=1<<i;
         else if(i==7)eventMeters=-1;
         else awards|=1<<i;

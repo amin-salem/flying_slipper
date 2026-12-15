@@ -4,7 +4,23 @@ set -euo pipefail
 app=ir.flyingslipper.urp.playtest
 [[ $(adb shell getprop ro.product.cpu.abilist) == *arm64-v8a* ]]
 (( $(adb shell getprop ro.build.version.sdk | tr -d '\r') >= 26 ))
-adb install -r "${1:?pass verified APK}" | grep -F Success
+apk=${1:?pass verified APK}
+: "${ANDROID_SERIAL:?select an authorized test device}"
+cert(){
+    apksigner verify --print-certs "$1" | awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}'
+}
+signer=$(cert "$apk")
+[[ $signer =~ ^[[:xdigit:]]{64}$ ]]
+badging=$(aapt dump badging "$apk")
+[[ $badging == "package: name='$app' "* && $badging == *"native-code: 'arm64-v8a'"* ]]
+installed=$(adb shell pm path "$app" | tr -d '\r' | sed -n 's/^package:\(.*\/base.apk\)$/\1/p')
+if [[ -n "$installed" ]]; then
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    adb pull "$installed" "$tmp/base.apk" >/dev/null
+    [[ $(cert "$tmp/base.apk") == "$signer" ]] || { echo "Signer mismatch. Existing game left untouched."; exit 1; }
+fi
+adb install -r "$apk" | grep -F Success
 since=$(adb shell date '+%m-%d\ %H:%M:%S.000' | tr -d '\r')
 adb shell am force-stop "$app"
 adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1

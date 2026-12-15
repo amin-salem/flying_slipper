@@ -76,7 +76,7 @@ public sealed partial class ChaseGame {
             case "start":
                 if(ready&&book&&tab==3)LaunchRace(data);
                 break;
-            case "finish":status=Digits(data.meters)+" ﺪﺷ ﺖﺒﺛ ﺮﺘﻣ";hub=null;break;
+            case "finish":journal.Refresh(System.DateTime.UtcNow);journal.Cup(data.meters);SaveLocker();status=Digits(data.meters)+" ﺪﺷ ﺖﺒﺛ ﺮﺘﻣ";hub=null;break;
         }
     }
     string SnapshotText()=>JsonUtility.ToJson(new Snapshot{balance=locker.Balance,owned=locker.Owned,runner=locker.Runner,
@@ -202,6 +202,11 @@ public sealed partial class ChaseGame {
                 if(Tile(new Rect(75,y+152,250,42),"ﺏﺎﺴﺣ ﺯﺍ ﺝﻭﺮﺧ",16,red)){auth="";hub=null;status="";}
             }else{
                 float start=y+88;
+                if(board==0){
+                    journal.Refresh(System.DateTime.UtcNow);
+                    Letter(new Rect(22,start,356,32),Digits(journal.weekBest)+" ﺮﺘﻣ ۵۰۰ ﻭ ۲۵۰ ،۱۰۰ ﺭﺩ ﻕﻭﺪﻨﺻ  •  ﺮﺘﻣ",15,honey);
+                    start+=34;
+                }
                 if(board==2){
                     friendCode=GUI.TextField(new Rect(28,start,141,34),friendCode,12,text);
                     if(Tile(new Rect(175,start,100,33),"ﺪﮐ ﺎﺑ ﻥﺩﻭﺰﻓﺍ",14,sea))Send("friend",new RequestBody{code=friendCode});

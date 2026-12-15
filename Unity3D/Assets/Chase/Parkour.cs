@@ -19,7 +19,67 @@ public sealed partial class ChaseGame {
         first.gameObject.SetActive(false);
         models.Add(kind,new List<Transform>{first});
     }
+    Transform branchRoad,trailers,terrace,gateMarker;
+    void BuildBranch(){
+        var finish=Cast.Paint(Color.white);
+        finish.SetFloat("_Street",1);
+        var roadbed=new StreetMesh();
+        for(int i=0;i<50;i++){
+            float z=12+i*.5f;
+            if(z>=17&&z<25)continue;
+            float a=Run.Deck(z),b=Run.Deck(z+.5f);
+            float pitch=-Mathf.Atan2(b-a,.5f)*Mathf.Rad2Deg;
+            roadbed.Box(i%2==0?lapis:enamel,V(0,(a+b)*.5f-.054f,z+.25f),
+                V(i>=42?1.86f:1.26f,.11f,Mathf.Sqrt(.25f+(b-a)*(b-a))+.012f),pitch);
+            for(int s=-1;s<=1;s+=2)
+                roadbed.Rod(brass,V(s*.585f,a+.025f,z),V(s*.585f,b+.025f,z+.5f),.047f);
+        }
+        // Open ribs keep the follow camera clear inside the shortcut.
+        for(int i=0;i<3;i++){
+            float z=27+2.6f*i;
+            for(int s=-1;s<=1;s+=2){
+                roadbed.Box(cedar,V(s*.57f,Run.Deck(z)+1.04f,z),V(.078f,2.1f,.094f));
+                roadbed.Box(brass,V(s*.51f,Run.Deck(z)+2.08f,z),V(.21f,.21f,.11f),0,45);
+            }
+        }
+        branchRoad=ShowMesh(transform,roadbed.Bake("Hidden arcade"),Vector3.zero,finish);
+        var bridge=new StreetMesh();
+        var fleet=new StreetMesh();
+        for(int s=-1;s<=1;s+=2){
+            float z=21+s*2.85f;
+            bridge.Box(tan.linear,V(0,1.235f,z),V(1.25f,.17f,3.7f));
+            for(int i=-3;i<=3;i++)
+                bridge.Box(i%2==0?enamel:lapis,V(0,1.323f,z+i*.5f),V(1.23f,.016f,.47f));
+            fleet.Box(iron,V(0,.52f,z),V(1.16f,.19f,3.56f));
+            fleet.Box(s==1?enamel:cherry.linear,V(0,.918f,z),V(1.25f,.772f,3.63f));
+            fleet.Box(glass.linear,V(0,1.09f,z-1.82f),V(1.05f,.28f,.06f));
+            fleet.Box(sand,V(0,1.29f,z),V(1.29f,.06f,3.7f));
+            for(int side=-1;side<=1;side+=2){
+                for(int axle=-1;axle<=1;axle+=2)
+                    fleet.Wheel(V(.59f*side,.35f,z+axle*1.16f),.346f,.14f,false);
+                fleet.Box(bulb,V(.43f*side,.72f,z-1.84f),V(.16f,.12f,.044f));
+            }
+        }
+        trailers=ShowMesh(branchRoad,fleet.Bake("Convoy"),Vector3.zero,finish);
+        terrace=ShowMesh(branchRoad,bridge.Bake("Tile bridge"),Vector3.zero,finish);
+        var arrow=new StreetMesh();
+        for(int i=0;i<4;i++)for(int s=-1;s<=1;s+=2)
+            arrow.Rod(bulb,V(-.25f,.06f,i*.72f+s*.27f),V(.23f,.06f,i*.72f),.087f);
+        gateMarker=ShowMesh(transform,arrow.Bake("Shortcut arrows"),Vector3.zero,finish);
+    }
+    void ShowBranch(){
+        int side=run.GateSide;
+        gateMarker.gameObject.SetActive(!ready&&run.Alive&&side!=0&&run.SectionZ<12);
+        gateMarker.position=V(side*Run.Width,Course.Floor(run.Distance-run.SectionZ+11.7),11.7f-run.SectionZ);
+        gateMarker.rotation=Quaternion.Euler(0,side<0?180:0,0);
+        branchRoad.gameObject.SetActive(!ready&&run.OnBranch);
+        if(!branchRoad.gameObject.activeSelf)return;
+        branchRoad.position=V(run.BranchSide*Run.Width,Course.Floor(run.Distance),-run.SectionZ);
+        trailers.gameObject.SetActive(run.Convoy);terrace.gameObject.SetActive(!run.Convoy);
+        trailers.localPosition=V(0,0,Run.DriftDeck(run.SectionZ));
+    }
     void BuildMarket(){
+        BuildBranch();
         BuildFestivalProps();
         Register(Kind.Truck,ShowMesh(transform,ServiceTruck(),Vector3.zero,Cast.Paint(Color.white)));
         Register(Kind.Pot,details["Pot"]);

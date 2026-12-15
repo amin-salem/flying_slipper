@@ -168,7 +168,12 @@ Shader "Tehran/Street"
                                 _Identity<3.5?abs(abs(y+x*.58)-12):abs(abs(y)-48);
                             piping=max(piping,1-smoothstep(2,4,stitch));
                         }
-                        half3 dye=lerp(_Jersey.rgb,half3(1,.86,.54),piping);
+                        if(_Style>8.5){
+                            float2 q=abs(float2(atlas.x-(atlas.x>900?1410:373),atlas.y-403));
+                            float star=max(max(q.x,q.y),dot(q,float2(.707,.707)));
+                            piping=max(piping,1-smoothstep(1,3,abs(star-43)));
+                        }
+                        half3 dye=lerp(_Jersey.rgb,_Style>8.5?half3(1.7,.87,.13):half3(1,.86,.54),piping);
                         rgb=dye*albedo.r*1.35*(ambient+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation);
                     }
                     rgb*=1-_Runner*i.surface.x*half3(.65,.53,.31);

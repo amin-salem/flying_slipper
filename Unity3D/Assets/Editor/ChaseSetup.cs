@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 44")]
+    [MenuItem("Flying Slipper/Prepare Phase 49")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -75,7 +75,7 @@ public static class ChaseSetup {
             }
             AssetDatabase.SaveAssets();
         }finally{UnityEngine.Object.DestroyImmediate(mannequin);}
-        foreach(string track in new[]{"Koocheh","Pursuit","Santur"}){
+        foreach(string track in new[]{"Koocheh","Pursuit","Santur","Reed","Rainfall","StreetAir","CourtyardWater"}){
             var importer=(AudioImporter)AssetImporter.GetAtPath(Stage+"sound-"+track+".wav");
             var audio=importer.defaultSampleSettings;
             audio.loadType=AudioClipLoadType.CompressedInMemory;
@@ -119,8 +119,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.44.0";
-        PlayerSettings.Android.bundleVersionCode=4400;
+        PlayerSettings.bundleVersion="0.49.0";
+        PlayerSettings.Android.bundleVersionCode=4900;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -269,7 +269,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.44.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.49.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

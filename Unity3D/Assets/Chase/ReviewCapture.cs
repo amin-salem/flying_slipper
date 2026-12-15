@@ -77,7 +77,7 @@ public sealed partial class ChaseGame {
             run.Advance(1d/15);Present();
             Capture("pursuit-"+frame.ToString("D4"),false);
         }
-        foreach(string name in new[]{"Pursuit","Santur","Skid","Heel","Sandal","Tile","Underpass"})
+        foreach(string name in new[]{"Reed","Rainfall","Whirr","Thump","Pursuit","Santur","Skid","Heel","Sandal","Tile","Underpass"})
             File.Copy("Assets/Resources/Staged/sound-"+name+".wav",dir+name+".wav",true);
         run=new Run(42,powers:false,arcade:true);
         int tick=0,index=0;
@@ -112,6 +112,25 @@ public sealed partial class ChaseGame {
             if(route.JumpAgain){To(d+43-.4*run.Speed);run.Input(Move.Jump);}
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
+        run=new Run(42,arcade:true);tick=0;
+        void BranchTo(double mark){
+            while(run.Distance<mark){
+                if(!run.Alive||++tick>1600)throw new IOException("Shortcut stopped");
+                run.Advance(1d/60);
+                if(tick%4==0&&run.SectionZ<40){Present();Capture("shortcut-"+tick.ToString("D4"),false);}
+            }
+        }
+        for(int i=0;i<3;i++){
+            foreach(var drop in run.Drops)drop.Done=true;
+            int d=i*64,edge=new Course(run.Seed,i).Entry;
+            Lane(edge);BranchTo(d+7);run.Input(edge<0?Move.Left:Move.Right);
+            BranchTo(d+21-.4*run.Speed);run.Input(Move.Jump);BranchTo(d+37.1);
+            foreach(var m in run.Items)if(m.At==d+43&&m.Kind==Kind.Low){
+                BranchTo(d+43-.38*run.Speed);run.Input(Move.Jump);break;
+            }
+            BranchTo(d+47);Lane(0);BranchTo(d+59);run.Input(Move.Slide);BranchTo(d+64);
+        }
+        if(run.Shortcuts!=3)throw new IOException("Shortcut replay mismatch");
         run=new Run(42,festival:true,arcade:true);tick=0;
         for(holiday=1;holiday<=3;holiday++){
             Present();Capture("celebration-"+holiday,true);
@@ -127,7 +146,7 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
-        Debug.Log("Phase 44 review frames "+index);
+        Debug.Log("Phase 49 review frames "+index);
     }
 }
 }

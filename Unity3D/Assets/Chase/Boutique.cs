@@ -64,12 +64,13 @@ public sealed partial class ChaseGame {
         visor.gameObject.SetActive(previewRunner==4);
         hat.SetColor("_Tint",previewRunner==2?red:navy);
         int dye=previewShirt==0&&previewRunner!=0?previewRunner:previewShirt;
-        ali.Dress(dyes[dye],dye,previewRunner);
+        bool silk=journal!=null&&journal.Wearing(previewRunner)&&!dressing;
+        ali.Dress(silk?Color.Lerp(dyes[previewRunner],lagoon,.64f):dyes[dye],silk?9:dye,previewRunner);
     }
     void ClosePanel(){
         book=false;pass=confirm="";
         options=records=dressing=upgrades=false;
-        noticeUntil=0;RestoreLook();
+        noticeUntil=0;RestoreLook();if(journal!=null)PaintPair();
     }
     void Notify(bool success){
         notice=success?"ﺪﺷ ﻡﺎﺠﻧﺍ":"ﺖﺴﯿﻧ ﯽﻓﺎﮐ ﻪﮑﺳ";
@@ -190,7 +191,7 @@ public sealed partial class ChaseGame {
         Letter(new Rect(36,y+54,328,58),Digits(Mathf.RoundToInt(run.Score*count)),42,cream);
         Letter(new Rect(35,y+111,330,31),Digits(best)+" "+Labels.Best+"    •    "+Digits((int)run.Distance)+" ﺮﺘﻣ",17,cream);
         Purse(141,y+153);
-        Letter(new Rect(43,y+152,94,38),"+"+Digits(Mathf.RoundToInt(run.Coins*count)),19,honey);
+        Letter(new Rect(43,y+152,94,38),"+"+Digits(Mathf.RoundToInt((run.Coins+run.BranchCoins)*count)),19,honey);
         if(!pause&&elapsed<1.3f){
             for(int j=0;j<16;j++){
                 float a=j*2.4f,life=elapsed/1.3f;

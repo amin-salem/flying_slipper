@@ -157,6 +157,53 @@ for(int meter=0;meter<1536;meter++){
 for(int i=0;i<7;i++)for(int z=-45;z<=64;z++)
     Require(Journey.Walk(i,z)>0&&Journey.Walk(i,z)<64,"pedestrian crossing boundary");
 Console.WriteLine("Phase 42 weather and sidewalk paths passed");
+{
+    var lateral=new Run(arcade:true);
+    foreach(var item in lateral.Items)item.Done=true;
+    var aimTest=Put(lateral,0,Kind.Low,6);
+    lateral.Advance(.05);
+    Require(aimTest.Locked&&aimTest.Warned,"telegraph");
+    lateral.Input(Move.Left);lateral.Advance(.68);
+    Require(aimTest.Aim==0&&lateral.Hearts==3&&lateral.Dodges==1,"evade locked throw");
+    Require(!new Run(arcade:true,powers:false).Expanded,"competitive isolation");
+    Console.WriteLine("Phase 45 locked aim and lateral escape passed");
+}
+foreach(int hz in new[]{12,30,60,120})for(int routeSeed=1;routeSeed<=8;routeSeed++){
+    var pathRun=new Run(routeSeed,arcade:true);
+    void DriveTo(double mark){
+        while(pathRun.Distance<mark){Require(pathRun.Alive,"branch loss");pathRun.Advance(1d/hz);}
+    }
+    void PickLane(int dest){
+        for(int j=0;j<2&&pathRun.Lane!=dest;j++)pathRun.Input(dest>pathRun.Lane?Move.Right:Move.Left);
+    }
+    for(int segment=0;segment<12;segment++){
+        foreach(var drop in pathRun.Drops)drop.Done=true;
+        int offset=segment*64,edge=new Course(routeSeed,segment).Entry;
+        PickLane(edge);DriveTo(offset+7);pathRun.Input(edge<0?Move.Left:Move.Right);
+        Require(pathRun.OnBranch,"branch entrance");
+        DriveTo(offset+21-.4*pathRun.Speed);pathRun.Input(Move.Jump);DriveTo(offset+37.1);
+        Require(pathRun.Shortcuts==segment+1&&pathRun.BranchCoins==8*(segment+1),"shortcut prize");
+        if(pathRun.Items.Any(m=>m.At==offset+43&&m.Kind==Kind.Low)){
+            DriveTo(offset+43-.38*pathRun.Speed);pathRun.Input(Move.Jump);
+        }
+        DriveTo(offset+47);PickLane(0);DriveTo(offset+59);pathRun.Input(Move.Slide);DriveTo(offset+64);
+        Require(pathRun.Hearts==3,$"branch damage {hz}/{routeSeed}/{segment}");
+    }
+}
+Console.WriteLine("Phase 46 384 clean shortcut sections at 12, 30, 60 and 120 Hz");
+{
+    var album=new Season{trials=null};
+    album.Restore();
+    var monday=new DateTime(2026,12,14,12,0,0,DateTimeKind.Utc);
+    album.Refresh(monday);
+    Require(album.Cup(250)==2&&album.Cup(249)==0&&album.Cup(500)==1,"cup repeats");
+    album.Refresh(monday.AddDays(7));
+    Require(album.weekBest==0&&album.Cup(100)==1,"week boundary");
+    var collector=new Run(arcade:true){Coins=80};
+    album.Train(0,collector);
+    Require(album.Rare(0)&&!album.Rare(1),"independent trials");
+    Console.WriteLine("Phase 48 old saves, runner unlock and weekly awards passed");
+}
 var seen=new HashSet<Kind>();
 var orders=new HashSet<string>();
 Require(Run.ActionSign(Kind.Low)==1&&Run.ActionSign(Kind.Gap)==1&&Run.ActionSign(Kind.High)==2&&
@@ -529,7 +576,7 @@ foreach(string key in TehranScore.Names){
     var samples=TehranScore.Render(key);
     Require(samples.All(float.IsFinite)&&samples.Max(v=>Math.Abs(v))<.86,"clipping "+key);
     Require(samples.Average(v=>v*v)>.0001,"silent "+key);
-    if(key=="Koocheh"||key=="Pursuit"||key=="Santur")Require(samples.Length==16*TehranScore.Rate,"score synchronization");
+    if(key=="Koocheh"||key=="Pursuit"||key=="Santur"||key=="Reed")Require(samples.Length==16*TehranScore.Rate,"score synchronization");
 }
 foreach(var line in Enum.GetValues<Line>()){
     Require(Run.Address(line,0)==line,"Ali dialogue");

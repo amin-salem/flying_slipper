@@ -95,7 +95,7 @@ public sealed partial class ChaseGame {
         }
         GUI.color=old;
         float pulse=run.Coins==0?0:Cinematics.Pulse(run.Time-coinTimes[run.Coins%5],.26f);
-        Wallet(new Rect(267,top,121,42),run.Coins,pulse);
+        Wallet(new Rect(267,top,121,42),run.Coins+run.BranchCoins,pulse);
     }
 }
 }

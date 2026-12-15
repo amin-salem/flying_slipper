@@ -63,6 +63,9 @@ public sealed class Cast {
     }
 #endif
     public Texture PortraitAtlas=>facePaint.GetTexture("_MainTex");
+    public void Trim(){
+        for(int i=1;i<players.Length;i++)if(players[i]!=portrait.sharedMesh)players[i]=null;
+    }
     public void Dress(Color shirt,int style,int runner){
         if(!players[runner])players[runner]=Resources.Load<Mesh>("Staged/Friend"+runner);
         if(!players[runner])throw new InvalidOperationException("Missing runner "+runner);

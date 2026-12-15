@@ -1,6 +1,14 @@
-# Flying Slipper · 0.44.0
+# Flying Slipper · 0.49.0
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## 0.49.0 · phases 45–49
+
+- **45.** In ordinary runs the parents predict lane changes and mark their aim 0.72 seconds before impact. Move away after lock, jump low shots or stay down for high ones. Coordinated throws share a height. Ranked replays keep their old simulation.
+- **46.** In the marked outside lane, swipe outward again 4–12 m into a block. Jump the gap between platforms or moving vans. A clean crossing bypasses the middle hazard row and pays eight wallet coins and 250 points. The alternate path rejoins at 37 m.
+- **47.** Original reed phrases, weather, passing throws and directional impacts use the existing independent audio switches. The optional human recordings are still missing. Existing synthetic lines remain opt-in.
+- **48.** Check the collection tab with each runner. Gather 80 coins, cover 450 m, clear 20 hazards, chain 15 coins in one run or use three shortcuts respectively. Unlock a star jersey and gold sole per runner. Earn a chest every seventh consecutive claim. The existing weekly competition now grants local milestone boxes after server acceptance at 100, 250 and 500 m. Local rewards are for testing and are not authoritative currency.
+- **49.** Settings switches between 60 and battery-saving 30 fps. Memory warnings lower graphics for the session and defer unloading to a pause or the menu. CI limits the signed APK to 65 MiB. For device checks, put adb, aapt and apksigner on PATH, set ANDROID_SERIAL and run `bash Checks/device.sh Builds/Flying-Slipper-0.49.0.apk`. Test saves across same-signer upgrades on a dedicated device. Measure sustained gameplay and battery separately. Temporary debug signing cannot guarantee updates. Keep signing material outside the repository.
 
 ## 0.44.0 · phases 40–44
 
@@ -164,7 +172,7 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.44.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.49.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 

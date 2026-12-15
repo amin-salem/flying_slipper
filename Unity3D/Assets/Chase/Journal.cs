@@ -2,6 +2,7 @@ using UnityEngine;
 namespace Tehran {
 public sealed partial class ChaseGame {
     Season journal;
+    static readonly string[] trialTitles={"ﻪﮑﺳ ﯼﺭﻭﺁ‌ﻊﻤﺟ","ﺮﺘﻣ ﻪﺑ ﺖﻓﺎﺴﻣ","ﻊﻧﺎﻣ ﺯﺍ ﺭﻮﺒﻋ","ﻪﮑﺳ ﻩﺮﯿﺠﻧﺯ","ﻢﻟﺎﺳ ﺮﺒﻧﺎﯿﻣ"};
     bool book;
     int tab,lastBonus;
     Material hat;
@@ -22,7 +23,7 @@ public sealed partial class ChaseGame {
                 var paint=surface.sharedMaterial;
                 slipperPaint[paint]=paint.GetColor("_Tint");
             }
-        PaintPair();
+        RestoreLook();PaintPair();
     }
     void PaintPair(){
         int pick=journal.selected;
@@ -31,6 +32,7 @@ public sealed partial class ChaseGame {
             bool sole=original.b>original.r&&original.b>original.g;
             Color tint=pick>0&&pick<dyes.Length&&sole
                 ?Color.Lerp(original,dyes[pick]*original.maxColorComponent,.8f):original;
+            if(sole&&journal.Wearing(locker.Runner))tint=honey*original.maxColorComponent;
             tint.a=original.a;
             pair.Key.SetColor("_Tint",tint);
         }
@@ -141,7 +143,13 @@ public sealed partial class ChaseGame {
                 Round(new Rect(r.x+12,r.y+27,39,20),owned?cream:Color.gray,6);
                 if(!owned)Letter(r,"ﻞﻔﻗ",13,navy);
             }
-            Letter(new Rect(20,y+195,360,34),"ﺩﺭﺍﺩ ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ ﮏﯾ ﺢﻄﺳ ﺮﻫ",16,cream);
+            int hero=locker.Runner;
+            Letter(new Rect(20,y+198,360,30),Digits(journal.trials[hero])+" / "+Digits(Season.GoalFor(hero))+"   •   "+trialTitles[hero],16,honey);
+            if(journal.Rare(hero)){
+                if(Tile(new Rect(40,y+231,320,38),journal.Wearing(hero)?"ﯽﻟﻮﻤﻌﻣ ﺱﺎﺒﻟ ﻪﺑ ﺖﺸﮔﺯﺎﺑ":"ﯽﯾﻼﻃ ﯽﯾﺎﭙﻣﺩ ﻭ ﻩﺭﺎﺘﺳ ﺱﺎﺒﻟ",15,sea)){
+                    journal.wear^=1<<hero;RestoreLook();PaintPair();SaveLocker();
+                }
+            }else Letter(new Rect(20,y+231,360,30),"ﯽﯾﻼﻃ ﯽﯾﺎﭙﻣﺩ ﻭ ﻩﺭﺎﺘﺳ ﺱﺎﺒﻟ :ﺖﯾﺭﻮﻣﺄﻣ ﻩﺰﯾﺎﺟ",15,cream);
         }else{
             float row=(h-108)/4;
             for(int j=0;j<4;j++){
