@@ -69,7 +69,7 @@ public sealed partial class ChaseGame {
                     float a=2.4f*f+variant;
                     var tip=V(x+.87f*Mathf.Cos(a),2.51f+.19f*f,z+.74f*Mathf.Sin(a));
                     m.Rod(cedar,V(x,1.55f,z),tip,.087f);
-                    for(int k=0;k<7;k++)m.Leaf(k%2==0?leafGreen:pistachio,tip,k%2==0?1:-1,2.8f,a+k);
+                    for(int petal=0;petal<7;petal++)m.Leaf(petal%2==0?leafGreen:pistachio,tip,petal%2==0?1:-1,2.8f,a+petal);
                     m.Orb(amber.linear,tip,V(.18f,.18f,.18f));
                 }
                 for(int j=0;j<3;j++)
