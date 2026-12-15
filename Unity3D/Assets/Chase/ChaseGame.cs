@@ -611,7 +611,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
         if(run.Capturing)return;
         if(!run.Paused&&run.Alive&&race?.trace!=null&&race.trace.Length>0)
-            Badge(new Rect(115,bottom-147,170,32),Digits(race.trace[race.trace.Length-1]/10000)+" ﻑﺪﻫ ﺮﺘﻣ",15);
+            Badge(new Rect(63,bottom-147,274,32),RaceLabel(),15);
         if(run.Paused||!run.Alive){Results(top,bottom);return;}
         RunHeader(top);
         if(run.Festival)Badge(new Rect(83,bottom-147,234,32),FestivalText(),15);

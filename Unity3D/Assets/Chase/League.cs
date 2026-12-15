@@ -7,7 +7,8 @@ public sealed partial class ChaseGame {
     [System.Serializable] class BoardRow {public string code;public int meters;}
     [System.Serializable] class Reply {
         public string code,save,token,ticket;
-        public int revision,seed,meters;
+        public int revision,seed,meters,weeklyRank,overallRank;
+        public string[] following,mutual;
         public int[] trace;
         public BoardRow[] weekly,overall,friends;
     }
@@ -24,7 +25,17 @@ public sealed partial class ChaseGame {
     }
     const string Service="https://flyingslippers.liara.run/v1/chase/";
     string auth="",loginName="",pass="",friendCode="",status="",confirm="";
-    bool pending;
+    bool pending,manage;
+    int ghostMargin;
+    bool compared;
+    Reply rematch;
+    string RaceLabel(){
+        int[] trace=race.trace;
+        float delta=RaceTrack.Margin(trace,run.Track.Elapsed,run.Distance);
+        int tenth=Mathf.RoundToInt(Mathf.Abs(delta)*10);
+        return Digits(trace[trace.Length-1]/10000)+" ﻑﺪﻫ   •   "+Digits(tenth/10)+"٫"+Digits(tenth%10)+
+            (delta<0?" ﺐﻘﻋ ﺮﺘﻣ":" ﻮﻠﺟ ﺮﺘﻣ");
+    }
     int board,page;
     Reply hub,race;
     Cast phantom;
@@ -57,9 +68,9 @@ public sealed partial class ChaseGame {
         status="";
         switch(route){
             case "session":auth=data.token;Send("hub");break;
-            case "hub":hub=data;page=0;break;
+            case "hub":hub=data;page=0;friendCode="";break;
             case "save":hub.revision=data.revision;hub.save=body.save;status="ﺪﺷ ﻩﺮﯿﺧﺫ";break;
-            case "friend":board=2;Send("hub");break;
+            case "unfollow":case "friend":board=2;Send("hub");break;
             case "start":
                 if(ready&&book&&tab==3)LaunchRace(data);
                 break;
@@ -91,12 +102,19 @@ public sealed partial class ChaseGame {
         LaunchRace(saved);
     }
     void EndRace(){
+        rematch=null;
+        compared=false;
         if(run.Track==null)return;
+        if(race?.trace!=null&&race.trace.Length>0){
+            compared=true;
+            rematch=new Reply{seed=race.seed,trace=race.trace};
+            ghostMargin=(run.Track.Samples.Count>0?run.Track.Samples[run.Track.Samples.Count-1]/10000:0)-race.trace[race.trace.Length-1]/10000;
+        }
         var samples=run.Track.Samples;
         if(samples.Count>=5&&samples.Count<RaceTrack.Limit){
             if(!string.IsNullOrEmpty(sessionTicket)){
                 Send("finish",new RequestBody{ticket=sessionTicket,trace=samples.ToArray()});
-            }else if(race.trace==null||race.trace.Length==0||samples[samples.Count-1]/1000>race.trace[race.trace.Length-1]/1000){
+            }else if(race.seed==19203&&(race.trace==null||race.trace.Length==0||samples[samples.Count-1]/1000>race.trace[race.trace.Length-1]/1000)){
                 PlayerPrefs.SetString("localRival",JsonUtility.ToJson(new Reply{seed=run.Seed,trace=samples.ToArray()}));
                 PlayerPrefs.Save();
             }
@@ -151,9 +169,11 @@ public sealed partial class ChaseGame {
             if(Tile(new Rect(210,y+99,150,46),"ﻮﻐﻟ",17,sea))confirm="";
         }else{
             Letter(new Rect(26,y,200,34),hub.code+"   ﻦﻣ ﺪﮐ",17,honey);
-            if(Tile(new Rect(237,y,120,31),"ﯼﺯﺎﺳ‌ﻩﺯﺎﺗ",13,sea))Send("hub");
+            int myRank=board==0?hub.weeklyRank:board==1?hub.overallRank:0;
+            if(myRank>0)Letter(new Rect(184,y,64,32),"#"+Digits(myRank),14,cream);
+            if(Tile(new Rect(248,y,110,31),"ﯼﺯﺎﺳ‌ﻩﺯﺎﺗ",13,sea))Send("hub");
             string[] headings={"ﯽﮕﺘﻔﻫ","ﯽﻧﺎﻬﺟ","ﻥﺎﺘﺳﻭﺩ","ﺏﺎﺴﺣ"};
-            for(int i=0;i<4;i++)if(Tile(new Rect(24+i*89,y+43,84,33),headings[i],14,board==i?red:sea)){board=i;page=0;status="";}
+            for(int i=0;i<4;i++)if(Tile(new Rect(24+i*89,y+43,84,33),headings[i],14,board==i?red:sea)){board=i;page=0;manage=false;status="";}
             if(board==3){
                 if(Tile(new Rect(37,y+95,150,40),"ﯼﺮﺑﺍ ﻩﺮﯿﺧﺫ",15,sea))confirm="up";
                 if(!string.IsNullOrEmpty(hub.save)&&Tile(new Rect(209,y+95,150,40),"ﯽﺑﺎﯾﺯﺎﺑ",15,sea))confirm="down";
@@ -161,16 +181,33 @@ public sealed partial class ChaseGame {
             }else{
                 float start=y+88;
                 if(board==2){
-                    friendCode=GUI.TextField(new Rect(32,start,170,34),friendCode,12,text);
-                    if(Tile(new Rect(210,start,155,33),"ﺪﮐ ﺎﺑ ﻥﺩﻭﺰﻓﺍ",14,sea))Send("friend",new RequestBody{code=friendCode});
+                    friendCode=GUI.TextField(new Rect(28,start,141,34),friendCode,12,text);
+                    if(Tile(new Rect(175,start,100,33),"ﺪﮐ ﺎﺑ ﻥﺩﻭﺰﻓﺍ",14,sea))Send("friend",new RequestBody{code=friendCode});
+                    if(hub.following!=null&&Tile(new Rect(280,start,91,33),manage?"ﺖﺑﺎﻗﺭ":"ﺖﺳﺮﻬﻓ",14,sea)){
+                        manage=!manage;page=0;
+                    }
                     start+=45;
                 }
                 var rows=board==0?hub.weekly:board==1?hub.overall:hub.friends;
                 int visible=Mathf.Clamp((int)((height-(start-y)-88)/39),1,6);
+                if(board==2&&manage&&hub.following!=null){
+                    var list=hub.following;
+                    if(list.Length==0)Letter(new Rect(30,start,340,36),"ﺖﺳﺍ ﯽﻟﺎﺧ ﺖﺳﺮﻬﻓ",15,cream);
+                    for(int j=0;j<visible&&page+j<list.Length;j++){
+                        string code=list[page+j];
+                        bool both=hub.mutual!=null&&System.Array.IndexOf(hub.mutual,code)>=0;
+                        Letter(new Rect(27,start+j*39,212,32),code+(both?"  •  ﻪﻓﺮﻃﻭﺩ":""),15,cream);
+                        if(Tile(new Rect(250,start+j*39,112,32),"ﻑﺬﺣ",14,red))Send("unfollow",new RequestBody{code=code});
+                    }
+                    if(list.Length>visible&&Tile(new Rect(95,y+height-78,210,38),"ﯼﺪﻌﺑ",15,sea))
+                        page=page+visible<list.Length?page+visible:0;
+                    return;
+                }
+                if(rows==null)rows=new BoardRow[0];
                 if(rows.Length==0)Letter(new Rect(27,start,340,36),"ﻩﺪﺸﻧ ﺖﺒﺛ ﯼﺩﺭﻮﮐﺭ ﺯﻮﻨﻫ",15,cream);
                 for(int j=0;j<visible&&page+j<rows.Length;j++){
                     var row=rows[page+j];
-                    string label=row.code+"    "+Digits(row.meters)+" ﺮﺘﻣ";
+                    string label=Digits(page+j+1)+"   "+row.code+"    "+Digits(row.meters)+" ﺮﺘﻣ";
                     Rect r=new Rect(30,start+j*39,336,32);
                     if(board==1)Letter(r,label,15,cream);
                     else if(Tile(r,label+"    •   ﺖﺑﺎﻗﺭ",14,sea))Send("start",new RequestBody{code=row.code});

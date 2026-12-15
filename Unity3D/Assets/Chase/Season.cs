@@ -91,6 +91,13 @@ public sealed class RaceTrack {
         int pose=(int)Math.Round((r.X+Run.Width)*10)*10+(r.Slide>0?9:(int)Math.Round(r.Y*5));
         Samples.Add((int)(r.Distance*10)*1000+pose);
     }
+    public static float Margin(int[] trace,double seconds,double distance){
+        if(trace==null||trace.Length==0)return 0;
+        double frame=Math.Clamp(seconds*5,0,trace.Length);
+        int n=(int)frame;
+        int a=n==0?0:trace[n-1]/1000,b=n==trace.Length?a:trace[n]/1000;
+        return (float)(distance-(a+(b-a)*(frame-n))*.1);
+    }
     public static float X(int sample)=>(sample%1000/10-13)*.1f;
     public static float Y(int sample)=>sample%10==9?0:sample%10*.2f;
 }

@@ -782,6 +782,8 @@ Console.WriteLine("Phase 36 score layers and parent step levels passed");
     Require(new Run(festival:true,mastery:3).Mastery==0&&new Run(powers:false,mastery:3).Mastery==0,"equal races");
 }
 Console.WriteLine("Phase 37 mastery, migration, collectibles and equal races passed");
+Require(Math.Abs(RaceTrack.Margin(new[]{15000,30000},.3,2.5)-.25f)<.001f&&RaceTrack.Margin(new[]{15000},2,3)==1.5f,"ghost interpolation and finish");
+Console.WriteLine("Phase 38 ghost margins passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

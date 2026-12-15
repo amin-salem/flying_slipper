@@ -3,7 +3,7 @@ from datetime import timedelta
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import select, update, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
@@ -66,6 +66,15 @@ async def friend(body: Friend, db: DB, user: User):
     return {"code": code}
 
 
+@router.post("/unfollow")
+async def unfollow(body: Friend, db: DB, user: User):
+    row = await profile(db, user)
+    code = body.code.strip().upper()
+    row.follows = [c for c in row.follows if c != code]
+    await db.commit()
+    return {"code": code}
+
+
 def visible():
     return (Player.banned.is_(False), Player.suspicious < get_settings().suspicious_threshold)
 
@@ -83,7 +92,20 @@ async def hub(db: DB, user: User):
         rows = await db.execute(q.order_by(ChaseBest.meters.desc(), Player.invite_code).limit(51 if friends else 10))
         return [{"code": c, "meters": m} for c, m in rows]
 
-    data = dict(code=user.invite_code, revision=row.revision, save=row.snapshot.get("save", ""),
+    async def rank(key):
+        best = await db.get(ChaseBest, (user.id, key))
+        if not best or user.suspicious >= get_settings().suspicious_threshold:
+            return 0
+        ahead = or_(ChaseBest.meters > best.meters,
+                    and_(ChaseBest.meters == best.meters, Player.invite_code < user.invite_code))
+        return 1 + await db.scalar(select(func.count()).select_from(ChaseBest).join(Player).where(
+            ChaseBest.period == key, ahead, *visible()))
+
+    contacts = await db.execute(select(Player.invite_code, ChaseProfile.follows).join(ChaseProfile)
+                                .where(Player.invite_code.in_(row.follows), *visible()))
+    mutual = [code for code, follows in contacts if user.invite_code in follows]
+    data = dict(weeklyRank=await rank(period), overallRank=await rank(0), mutual=mutual,
+                code=user.invite_code, revision=row.revision, save=row.snapshot.get("save", ""),
                 weekly=await board(period), overall=await board(0), friends=await board(period, True),
                 following=row.follows)
     await db.commit()
@@ -120,6 +142,7 @@ def distance(trace, seconds):
     prev = misses = 0
     gate = 210
     cleared = False
+    truck_side = 0
     for sample in trace:
         dm, pose = divmod(sample, 1000)
         # 200 ms steps, normal pace <=14.2 m/s, no boosts in ranked mode.
@@ -128,11 +151,17 @@ def distance(trace, seconds):
         # A player with three hearts cannot ignore three full-width gates.
         # Use a wide sampling window to allow short slides and interpolated frames.
         if abs(dm-gate) <= 42:
+            # A raised truck replaces the carpet every third section.
+            # Require a consistent outside lane across its wheel tracks.
+            if gate % 1920 == 1260 and abs(dm-gate) <= 16:
+                lane = -1 if pose//10 <= 3 else 1 if pose//10 >= 23 else 0
+                truck_side = lane if lane and truck_side in (0, lane) else 2
             action = pose % 10
             if (gate % 640 == 210 and 0 < action < 9) or (gate % 640 == 620 and action == 9):
                 cleared = True
         if dm > gate + 42:
-            misses += int(not cleared)
+            misses += int(not cleared and abs(truck_side) != 1)
+            truck_side = 0
             if misses >= 3:
                 raise HTTPException(422, "missed_gates")
             gate += 410 if gate % 640 == 210 else 230

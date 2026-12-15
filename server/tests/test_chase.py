@@ -53,3 +53,34 @@ def test_impossible_run():
     from app.routers.chase import distance
     with pytest.raises(HTTPException, match="missed_gates"):
         distance([dm*1000+130 for dm in range(15,1000,15)],15)
+
+
+async def test_social_ranks(client):
+    a, b = [(await new_player(client, d))["headers"] for d in ("friend-38a", "friend-38b")]
+    async def get(h):
+        return (await client.get(ROOT+"hub", headers=h)).json()
+    ca, cb = (await get(a))["code"], (await get(b))["code"]
+    assert (await get(a))["weeklyRank"] == 0
+    for h, code in ((a, cb), (b, ca)):
+        assert (await client.post(ROOT+"friend", headers=h, json={"code":code})).status_code == 200
+        ticket = (await client.post(ROOT+"start", headers=h, json={})).json()["ticket"]
+        payload = {"ticket":ticket, "trace":[16000*i+130 for i in range(1,6)]}
+        assert (await client.post(ROOT+"finish", headers=h, json=payload)).status_code == 200
+    assert (await get(a))["mutual"] == [cb]
+    for h, code in ((a, ca), (b, cb)):
+        result = await get(h)
+        for key in ("weekly", "overall"):
+            assert result[key][result[key+"Rank"]-1]["code"] == code
+    assert (await client.post(ROOT+"unfollow", headers=a, json={"code":cb})).status_code == 200
+    assert (await get(a))["following"] == [] and (await get(b))["mutual"] == []
+
+
+def test_truck_bypass():
+    from app.routers.chase import distance
+    def pose(dm):
+        if abs(dm%640-210)<20:
+            return 135
+        if abs(dm%640-620)<20:
+            return 260 if abs(dm%1920-1260)<20 else 139
+        return 130
+    assert distance([dm*1000+pose(dm) for dm in range(15,6001,15)],81)==600
