@@ -92,8 +92,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.24.0";
-        PlayerSettings.Android.bundleVersionCode=2400;
+        PlayerSettings.bundleVersion="0.24.1";
+        PlayerSettings.Android.bundleVersionCode=2401;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -229,7 +229,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.24.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.24.1.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

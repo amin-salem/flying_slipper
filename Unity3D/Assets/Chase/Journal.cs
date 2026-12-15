@@ -5,7 +5,7 @@ public sealed partial class ChaseGame {
     bool book;
     int tab,lastBonus;
     Material hat;
-    readonly System.Collections.Generic.List<Material> slipperPaint=new System.Collections.Generic.List<Material>();
+    readonly System.Collections.Generic.Dictionary<Material,Color> slipperPaint=new System.Collections.Generic.Dictionary<Material,Color>();
     static readonly string[] tasks={"ﻪﻧﺍﺯﻭﺭ ﻪﯾﺪﻫ","ﻪﮑﺳ ﻥﺩﺮﮐ ﻊﻤﺟ","ﺮﺘﻣ ﻪﺑ ﻥﺪﯾﻭﺩ","ﻊﻧﺎﻣ ﺯﺍ ﺭﻮﺒﻋ",
         "ﻪﻘﺑﺎﺴﻣ ﺞﻨﭘ","ﺮﺘﻣ ﺪﺼﻧﺎﭘ ﻭ ﺭﺍﺰﻫ","ﺞﻨﭘ ﺢﻄﺳ","ﻞﺼﻓ ﺖﻓﺎﺴﻣ"};
     static readonly string[] pages={"ﻪﻧﺍﺯﻭﺭ","ﺎﻫ‌ﻥﺎﺸﻧ","ﯽﯾﺎﭙﻣﺩ","ﺖﺑﺎﻗﺭ"};
@@ -16,12 +16,24 @@ public sealed partial class ChaseGame {
         journal.Refresh(System.DateTime.UtcNow);
         foreach(var root in new[]{props[0],shots[0],emblem})
             foreach(var surface in root.GetComponentsInChildren<Renderer>(true))
-                slipperPaint.Add(surface.material);
+            {
+                // Cast creates private runtime materials. Keep each original pigment
+                // for the hand prop, flying copy and courtyard emblem.
+                var paint=surface.sharedMaterial;
+                slipperPaint[paint]=paint.GetColor("_Tint");
+            }
         PaintPair();
     }
     void PaintPair(){
-        Color tint=journal.selected==0?Color.white:Color.Lerp(Color.white,dyes[journal.selected],.73f);
-        foreach(var material in slipperPaint)material.SetColor("_Tint",tint);
+        int pick=journal.selected;
+        foreach(var pair in slipperPaint){
+            Color original=pair.Value;
+            bool sole=original.b>original.r&&original.b>original.g;
+            Color tint=pick>0&&pick<dyes.Length&&sole
+                ?Color.Lerp(original,dyes[pick]*original.maxColorComponent,.8f):original;
+            tint.a=original.a;
+            pair.Key.SetColor("_Tint",tint);
+        }
     }
     void Deposit(int amount){
         for(int i=0;i<amount;i++)locker.Earn();

@@ -9,7 +9,25 @@ public sealed partial class ChaseGame {
         Directory.CreateDirectory(dir);
         view.aspect=9f/16;
         Start();
+        // Camera.Render in this synchronous editor loop reuses the same engine
+        // frame. Explicitly skin each pose for capture only. Android uses the
+        // normal animation/player loop and never creates these temporary meshes.
+        var skins=GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        var poses=new Mesh[skins.Length];
+        for(int i=0;i<skins.Length;i++){
+            var skin=skins[i];
+            var preview=new GameObject("Review pose");
+            preview.transform.SetParent(skin.transform,false);
+            var mesh=poses[i]=new Mesh();
+            mesh.indexFormat=skin.sharedMesh.indexFormat;
+            mesh.MarkDynamic();
+            preview.AddComponent<MeshFilter>().sharedMesh=mesh;
+            preview.AddComponent<MeshRenderer>().sharedMaterials=skin.sharedMaterials;
+            skin.enabled=false;
+        }
         void Capture(string name,bool still){
+            for(int i=0;i<skins.Length;i++)
+                if(skins[i].gameObject.activeInHierarchy)skins[i].BakeMesh(poses[i],false);
             int w=still?720:360,h=still?1280:640;
             var target=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             var prior=RenderTexture.active;
