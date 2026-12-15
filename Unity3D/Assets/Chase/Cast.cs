@@ -16,6 +16,7 @@ public sealed class Cast {
         for(int id=1;id<=4;id++)portrait.SetBlendShapeWeight(6+id,id==runner?100:0);
         facePaint.SetColor("_Jersey",shirt);
         facePaint.SetFloat("_Style",style);
+        facePaint.SetFloat("_Identity",runner);
         facePaint.SetFloat("_Runner",runner==2?.4f:runner==3?.76f:runner==4?.24f:runner);
     }
     public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0,bool tethered=false,Motion body=null){

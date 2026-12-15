@@ -37,8 +37,8 @@ public sealed partial class ChaseGame {
             Box(phones,amberBand,V(.302f*Mathf.Cos(a),.16f+.442f*Mathf.Sin(a),.018f),
                 V(.044f,.095f,.089f)).localRotation=Quaternion.Euler(0,0,a*Mathf.Rad2Deg);
         }
-        Oval(visor,teal,V(0,.348f,.012f),V(.72f,.164f,.72f));
-        Oval(visor,amberBand,V(0,.342f,-.265f),V(.658f,.043f,.454f));
+        Oval(visor,teal,V(0,.389f,.012f),V(.72f,.164f,.72f));
+        Oval(visor,amberBand,V(0,.402f,-.265f),V(.658f,.043f,.454f));
         Oval(visor,scarlet,V(0,.38f,.37f),V(.22f,.13f,.106f));
         satchel=Group("Nima",ali["Chest"],Vector3.zero);
         var canvas=Cast.Paint(new Color32(143,43,32,255));
@@ -102,7 +102,7 @@ public sealed partial class ChaseGame {
             for(int i=0;i<Locker.Runners;i++){
                 bool locked=journal.Level<unlockLevels[i];
                 if(Tile(new Rect(24+i*71,y+10,66,40),locked?Digits(unlockLevels[i])+" ﺢﻄﺳ":runnerNames[i],15,previewRunner==i?red:sea)){
-                    if(locked)continue;
+                    // All runners can be previewed, including locked ones.
                     previewRunner=i;Preview();noticeUntil=0;
                 }
             }
@@ -115,9 +115,11 @@ public sealed partial class ChaseGame {
                 Letter(swatch,i==0?"ﯽﻠﺻﺍ":styles[i],13,Color.white);
                 if(!locker.Has(i))EmblemAt(coinStamp,swatch.xMax-4,swatch.y+3,16);
             }
+            bool available=journal.Level>=unlockLevels[previewRunner];
             int cost=locker.Price(previewShirt);
             string label=cost==0?"ﺏﺎﺨﺘﻧﺍ":Digits(cost)+"  "+Labels.Coins+"  •  ﺪﯾﺮﺧ";
-            if(Tile(new Rect(26,y+117,167,47),label,17,red)){
+            if(!available)Badge(new Rect(26,y+117,167,47),Digits(unlockLevels[previewRunner])+" ﺢﻄﺳ ﻪﺑ ﺯﺎﯿﻧ",15);
+            else if(Tile(new Rect(26,y+117,167,47),label,17,red)){
                 if(locker.Equip(previewRunner,previewShirt)){SaveLocker();ClosePanel();Notify(true);}
                 else Notify(false);
             }

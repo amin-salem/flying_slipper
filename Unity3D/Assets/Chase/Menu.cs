@@ -130,15 +130,16 @@ public sealed partial class ChaseGame {
         if(Medallion(0,32,top+23,45)){options=true;return;}
         if(Tile(new Rect(69,top+4,104,37),Digits(journal.Level)+"   ﺢﻄﺳ",15,sea)){book=true;tab=1;profileRunner=locker.Runner;profilePage=true;return;}
         Symbol(4,77,top+20,46);
-        float width=322*Mathf.Min(1,k+.06f);
+        // Keep the lower corners of the title between the two parents.
+        float width=Mathf.Clamp((bottom-top)*.34f,170,286);
         if(Event.current.type==EventType.Repaint){
             var matrix=GUI.matrix;
             GUIUtility.RotateAroundPivot(-2+1.3f*Mathf.Sin(clock*1.65f),new Vector2(200,top+110*k));
-            GUI.DrawTexture(new Rect(200-width/2,top+44+3*Mathf.Sin(clock*2),width,width/2),titleArt);
+            GUI.DrawTexture(new Rect(200-width/2,top+41+2*Mathf.Sin(clock*2),width,width/2),titleArt);
             GUI.matrix=matrix;
         }
         float low=bottom-53*k-16;
-        float middle=low-120*k;
+        float middle=low-Mathf.Max(89,116*k);
         if(Medallion(3,40,middle,54,"ﻪﻧﺍﺯﻭﺭ")){book=true;tab=0;return;}
         if(journal.boxes>0||!journal.Taken(0)){
             Round(new Rect(53,middle-34,18,18),red,9);

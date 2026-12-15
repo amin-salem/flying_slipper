@@ -109,6 +109,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void InitializeScene(){
         if(!titleArt)titleArt=Artwork("Title");
         symbolArt=Artwork("Symbols");
+        Shader.SetGlobalTexture("_RunnerFaces",Artwork("Runners"));
         Shader.SetGlobalTexture("_ParentFaces",Artwork("Parents"));
         LoadStats();
         QualitySettings.vSyncCount=0;Application.targetFrameRate=60;

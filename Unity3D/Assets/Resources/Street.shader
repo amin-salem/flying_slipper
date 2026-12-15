@@ -7,6 +7,7 @@ Shader "Tehran/Street"
         _Jersey("Jersey", Color) = (1,1,1,1)
         _Style("Style", Float) = 0
         _Runner("Runner", Float) = 0
+        _Identity("Roster", Float) = 0
         _Parent("Expression", Float) = 0
         _Character("Character", Float) = 0
         _Water("Pool water", Float) = 0
@@ -31,6 +32,7 @@ Shader "Tehran/Street"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            TEXTURE2D(_RunnerFaces); SAMPLER(sampler_RunnerFaces);
             TEXTURE2D(_ParentFaces); SAMPLER(sampler_ParentFaces);
             TEXTURE2D(_Mountains); SAMPLER(sampler_Mountains);
             TEXTURE2D(_ShadeMap); SAMPLER(sampler_ShadeMap);
@@ -38,7 +40,7 @@ Shader "Tehran/Street"
             float4 _TehranLight;
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _Jersey;
-                half _Parent, _Style, _Runner, _Ghost, _Masonry, _Lacquer;
+                half _Identity, _Parent, _Style, _Runner, _Ghost, _Masonry, _Lacquer;
                 half _Sky, _Character, _Lid, _Water, _Metal, _Street, _Jewel;
             CBUFFER_END
             half _ChaseDetail, _Sprint;
@@ -67,6 +69,18 @@ Shader "Tehran/Street"
                     return half4(.06,.85,1.3,1);
                 }
                 half3 albedo=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb*i.color;
+                if(_Identity>.5){
+                    // Match the eye separation and roll of the front UV island. Retain the
+                    // original animated jawline, ears, hairline and side/rear islands.
+                    float2 d=float2(i.uv.x,1-i.uv.y)*float2(1774,887)-float2(364,178);
+                    d=float2(.985*d.x-.174*d.y,.174*d.x+.985*d.y);
+                    float2 origin=_Identity<1.5?float2(320,329):_Identity<2.5?float2(945,328):
+                                  _Identity<3.5?float2(328,951):float2(945,941);
+                    float2 uv=(origin+d*float2(2.56,2.88))/1254;
+                    half weight=1-smoothstep(.815,1,length((d-float2(0,5))/float2(92,81)));
+                    half3 face=SAMPLE_TEXTURE2D(_RunnerFaces,sampler_RunnerFaces,float2(uv.x,1-uv.y)).rgb;
+                    albedo=lerp(albedo,face*i.color,weight);
+                }
                 if(_Parent>.5){
                     // Register each face to the eye line in its original turnaround.
                     float2 xy=float2(i.uv.x,1-i.uv.y)*float2(1536,1024);
@@ -148,6 +162,8 @@ Shader "Tehran/Street"
                         rgb=dye*albedo.r*1.35*(ambient+sun.color*saturate(dot(n,sun.direction))*sun.shadowAttenuation);
                     }
                     rgb*=1-_Runner*i.surface.x*half3(.65,.53,.31);
+                    if(_Identity>3.5)rgb+=i.surface.x*half3(.116,.019,.004);
+                    else if(_Identity>1.5&&_Identity<2.5)rgb+=i.surface.x*half3(.055,.016,.005);
                     rgb=lerp(rgb,half3(.073,.026,.015),_Lid*i.surface.z);
 
                     half edge=1-saturate(dot(n,eye));
