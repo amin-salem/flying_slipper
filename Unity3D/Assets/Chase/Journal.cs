@@ -12,7 +12,7 @@ public sealed partial class ChaseGame {
     static readonly string[] eventsFa={"ﺭﺎﻬﺑ ﻦﺸﺟ","ﻥﺎﺘﺴﺑﺎﺗ","ﻥﺍﺰﯾﺭ‌ﮒﺮﺑ","ﺍﺪﻠﯾ"};
     void LoadJournal(){
         journal=JsonUtility.FromJson<Season>(PlayerPrefs.GetString("season.v1","{}"))??new Season();
-        journal.pairs|=1;
+        journal.Restore();journal.pairs|=1;
         journal.Refresh(System.DateTime.UtcNow);
         foreach(var root in new[]{props[0],shots[0],emblem})
             foreach(var surface in root.GetComponentsInChildren<Renderer>(true))
@@ -69,22 +69,55 @@ public sealed partial class ChaseGame {
         int level=journal.Level;
         journal.Finish((int)run.Distance,run.Coins,run.Clears);
         lastBonus=journal.Level-level;
+        newBoxes=journal.Train(locker.Runner,run);
         festivalPrize=run.Festival?journal.FestivalReward(festivalDay,
             journal.FestivalProgress((int)run.Distance,run.Coins,run.Clears,run.LongestChain)):0;
         for(int n=0;n<festivalPrize;n++)locker.Earn();
         SaveLocker();
         EndRace();
     }
+    int newBoxes,profileRunner;
+    bool profilePage;
+    static readonly string[] stampNames={"ﻪﭼﻮﮐ","ﺭﺍﺯﺎﺑ","ﻡﺎﺑ","ﻍﺎﺑ","ﻥﺎﺑﺎﯿﺧ","ﺪﻨﺑﺭﺩ","ﺭﺍﺯ ﻪﻟﻻ"};
+    static readonly string[] medalNames={"ﻩﺮﯿﺠﻧﺯ ۲۴","ﺭﺍﻮﯾﺩ ﯼﻭﺭ","ﺐﯾﺮﻓ ﻭﺩ","ﻪﻠﺤﻣ ﺖﻔﻫ"};
+    void ProfileCard(float y,float height){
+        float u=height/10;
+        for(int i=0;i<Locker.Runners;i++)
+            if(Tile(new Rect(25+i*71,y,66,u*.9f),runnerNames[i],15,profileRunner==i?red:sea))profileRunner=i;
+        int tier=journal.Tier(profileRunner),xp=journal.mastery[profileRunner];
+        Letter(new Rect(26,y+u,348,u),Digits(xp)+" / "+Digits(900)+"   •   "+Digits(tier)+" ﺕﺭﺎﻬﻣ",18,honey);
+        Round(new Rect(43,y+u*2,314,6),sea,3);
+        if(xp>0)Round(new Rect(43,y+u*2,314*xp/900f,6),honey,3);
+        string[] labels={"ﯽﻧﻻﻮﻃ ﻩﺮﯿﺠﻧﺯ","ﯼﻮﻗ ﯼﺎﺑﺮﻨﻫﺁ","ﺮﺗﺩﻭﺯ ﺵﺮﭘ"};
+        int[] limits={120,400,900};
+        for(int j=0;j<3;j++)
+            Letter(new Rect(24+j*118,y+u*2.35f,115,u),labels[j]+" "+Digits(limits[j]),13,tier>j?honey:cream);
+        Letter(new Rect(20,y+u*3.5f,360,u),"ﺮﯿﮕﺑ ﺍﺭ ﻪﻠﺤﻣ ﺮﻫ ﮒﺭﺰﺑ ﻪﮑﺳ",17,cream);
+        for(int i=0;i<7;i++){
+            float x=47+51*i;
+            bool found=(journal.stamps&(1<<i))!=0;
+            Round(new Rect(x-18,y+u*4.6f,36,36),found?honey:sea,18);
+            if(found)EmblemAt(flowerStamp,x,y+u*4.6f+18,28);
+            Letter(new Rect(x-25,y+u*4.6f+37,50,24),stampNames[i],11,cream);
+        }
+        for(int j=0;j<4;j++){
+            Rect r=new Rect(32+j%2*171,y+u*(6.55f+j/2),165,u*.92f);
+            Round(r,(journal.medals&(1<<j))!=0?red:lagoon,10);
+            Letter(r,medalNames[j],15,cream);
+        }
+        if(Tile(new Rect(70,y+u*8.92f,260,u),"ﺎﻫ ﻥﺎﺸﻧ ﻪﺑ ﺖﺸﮔﺯﺎﺑ",16,sea))profilePage=false;
+    }
     void JournalView(float top,float bottom){
         float h=Mathf.Min(492,bottom-top-76),y=top+62+(bottom-top-h-76)*.5f;
         Card(new Rect(10,y,380,h));
         for(int i=0;i<pages.Length;i++)
             if(Tile(new Rect(312-73*i,y+9,68,40),pages[i],13,tab==i?red:sea)){
-                tab=i;noticeUntil=0;
+                tab=i;profilePage=false;noticeUntil=0;
             }
         y+=62;h-=70;
         if(tab==3){LeagueView(y,h);return;}
         journal.Refresh(System.DateTime.UtcNow);
+        if(tab==1&&profilePage){ProfileCard(y,h);return;}
         if(tab==4){FestivalCard(y,h);return;}
         Letter(new Rect(23,y,354,32),Digits(journal.Level)+" ﺢﻄﺳ   •   "+Digits(journal.xp)+" ﻪﺑﺮﺠﺗ   •   "+Digits(journal.boxes)+" ﻕﻭﺪﻨﺻ",17,honey);
         int floor=journal.Level-1;
@@ -122,7 +155,11 @@ public sealed partial class ChaseGame {
                 }else Letter(new Rect(22,a,95,row),Digits(journal.Reward(i))+" "+Labels.Coins,14,honey);
             }
         }
-        if(journal.boxes>0){
+        if(tab==1){
+            if(Tile(new Rect(49,y+h-51,302,40),"ﺎﻫ ﻪﻠﺤﻣ ﻪﻋﻮﻤﺠﻣ ﻭ ﺕﺭﺎﻬﻣ",17,red)){
+                profileRunner=locker.Runner;profilePage=true;
+            }
+        }else if(journal.boxes>0){
             if(Tile(new Rect(73,y+h-51,254,39),"ﻕﻭﺪﻨﺻ ﻥﺩﺮﮐ ﺯﺎﺑ",17,red)){
                 int amount=journal.Open(Random.Range(0,100));PaintPair();Deposit(amount);tab=2;
             }

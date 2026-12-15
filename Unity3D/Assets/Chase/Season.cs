@@ -4,6 +4,28 @@ namespace Tehran {
 [Serializable]
 public class Season {
     public int day,streak,daily,coins,meters,clears,total,plays,xp,awards,boxes,pairs=1,selected,season,eventMeters;
+    public int[] mastery=new int[Locker.Runners];
+    public int stamps,medals;
+    public void Restore(){
+        if(mastery==null||mastery.Length!=Locker.Runners)Array.Resize(ref mastery,Locker.Runners);
+        for(int i=0;i<mastery.Length;i++)mastery[i]=Math.Clamp(mastery[i],0,900);
+        stamps&=127;medals&=15;
+    }
+    public int Tier(int runner)=>mastery[runner]>=900?3:mastery[runner]>=400?2:mastery[runner]>=120?1:0;
+    public int Train(int runner,Run r){
+        Restore();
+        int old=Tier(runner),before=medals;
+        mastery[runner]=Math.Min(900,mastery[runner]+(int)(r.Distance/4)+r.Coins+r.Clears*3);
+        stamps|=r.Stamps;
+        if(r.LongestChain>=24)medals|=1;
+        if(r.WallClears>0)medals|=2;
+        if(r.Feints>=2)medals|=4;
+        if(stamps==127)medals|=8;
+        int earned=Tier(runner)-old;
+        for(int i=0;i<4;i++)if(((medals^before)&(1<<i))!=0)earned++;
+        boxes+=earned;
+        return earned;
+    }
     public int festivalPaid,festivalBest;
     public int FestivalGoal=>EventGoal(season%4);
     public static int EventGoal(int theme)=>theme switch{0=>35,1=>140,2=>6,_=>45};

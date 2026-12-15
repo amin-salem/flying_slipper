@@ -768,6 +768,20 @@ Require(Run.Countermelody(1,18,1,1)<.2f&&Run.Countermelody(0,0,1,0)>.5f,"focus a
     Require(Run.ParentGain(footsteps.Dad)==0&&Run.ParentGain(footsteps.Mum)==0,"distant footsteps silent");
 }
 Console.WriteLine("Phase 36 score layers and parent step levels passed");
+{
+    var profile=new Season{mastery=null};profile.Restore();
+    Require(profile.mastery.Length==5&&profile.Tier(0)==0,"old save");
+    var training=EmptyStreet(42);
+    Put(training,0,Kind.Coin,50);training.Advance(6.5);
+    Require(training.Stamps==1,"first district stamp");
+    profile.mastery[1]=119;profile.stamps=126;
+    Require(profile.Train(1,training)==2&&profile.Tier(1)==1&&profile.Tier(0)==0,"runner unlock and collector");
+    Require(profile.Train(1,training)==0,"no repeat award");
+    var veteran=new Run(mastery:3);veteran.Input(Move.Jump);veteran.Advance(.59);veteran.Input(Move.Jump);veteran.Advance(.24);
+    Require(veteran.Y>0&&veteran.JumpTime<.1,"mastery buffer");
+    Require(new Run(festival:true,mastery:3).Mastery==0&&new Run(powers:false,mastery:3).Mastery==0,"equal races");
+}
+Console.WriteLine("Phase 37 mastery, migration, collectibles and equal races passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

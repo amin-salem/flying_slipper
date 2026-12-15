@@ -223,7 +223,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             journal.Refresh(System.DateTime.UtcNow);
             festivalDay=journal.day;festivalTheme=journal.season%4;
             run=festivalMode?new Run(festivalDay,festival:true):
-                race==null?new Run(Random.Range(1,int.MaxValue),progress):new Run(race.seed,powers:false){Track=new RaceTrack()};
+                race==null?new Run(Random.Range(1,int.MaxValue),progress,mastery:journal.Tier(locker.Runner)):new Run(race.seed,powers:false){Track=new RaceTrack()};
             run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
             for(int i=0;i<coinTimes.Length;i++)coinTimes[i]=-1;
             dustAt=sparkle=close=-1;StartAudio();
@@ -544,7 +544,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
                     if(m.Attraction>0||Mathf.Abs(m.Lane*Run.Width-run.X)<.59f)
                         t.position=Vector3.Lerp(t.position,V(run.X,run.Ground+.84f+run.Height,.26f),Ease(pull-dz,0,pull-.5f));
                 }
-                t.localScale=Vector3.one*.66f;
+                bool stamp=Run.Stamp(m);
+                t.localScale=Vector3.one*(stamp?.92f+.07f*Mathf.Sin(6*run.Time):.66f);
                 t.rotation=Quaternion.Euler(0,36*Mathf.Sin(5*run.Time+i*.58f),0);
                 continue;
             }
@@ -622,7 +623,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             Color previous=GUI.color;
             GUI.color=Color.Lerp(new Color(1,.79f,.26f),Color.white,Cinematics.Pulse(run.Time-coinTimes[run.Coins%5],.18f));
             Badge(new Rect(148,bottom-51,90,40),"×"+Digits(run.Multiplier),19);
-            Round(new Rect(158,bottom-20,70*Mathf.Clamp01(run.ChainTime/Run.ChainWindow),3),honey,1.5f);
+            Round(new Rect(158,bottom-20,70*Mathf.Clamp01(run.ChainTime/(Run.ChainWindow+(run.Mastery>=1?.24f:0))),3),honey,1.5f);
             GUI.color=previous;
         }
         Badge(new Rect(248,bottom-51,140,40),Digits((int)run.Distance)+" ﺮﺘﻣ",19);

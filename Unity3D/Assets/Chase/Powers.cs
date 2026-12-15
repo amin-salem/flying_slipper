@@ -27,7 +27,7 @@ public sealed partial class Run {
     public float Left(Power p)=>remaining[(int)p];
     public bool Active(Power p)=>Left(p)>0;
     public float Boost=>Active(Power.Skates)?1.16f+.02f*Level(Power.Skates):1;
-    public float Pull=>Active(Power.Magnet)?4+Level(Power.Magnet):0;
+    public float Pull=>Active(Power.Magnet)?4+Level(Power.Magnet)+(Mastery>=2?1:0):0;
     public bool Flying=>Active(Power.Balloon);
     public bool Safe=>Flying||Active(Power.Slipper)||Guard>0;
     public float Height=>Y+Altitude;

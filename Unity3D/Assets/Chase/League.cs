@@ -73,7 +73,7 @@ public sealed partial class ChaseGame {
         try{s=JsonUtility.FromJson<Snapshot>(hub.save);}catch(System.ArgumentException){s=null;}
         if(s==null||s.levels==null||s.levels.Length!=7||s.season==null||s.season.selected<0||s.season.selected>4||
            s.season.xp<0||s.season.xp>100000000||s.season.season<0||s.balance<0){status="ﺮﺒﺘﻌﻣﺎﻧ ﻩﺮﯿﺧﺫ";return;}
-        journal=s.season;journal.Refresh(System.DateTime.UtcNow);
+        journal=s.season;journal.Restore();journal.Refresh(System.DateTime.UtcNow);
         best=Mathf.Max(0,s.record);PlayerPrefs.SetInt("best",best);
         locker=new Locker(s.balance,s.owned,s.runner,s.shirt);
         for(int i=0;i<7;i++){

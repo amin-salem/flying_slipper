@@ -58,8 +58,12 @@ public sealed partial class Run {
     public int Multiplier=>1+Math.Min(3,Chain/6);
     public float ChainTime {get;private set;}
     int chainScore;
-    void Coin(){
-        Chain++;LongestChain=Math.Max(Chain,LongestChain);ChainTime=ChainWindow;
+    public int Stamps {get;private set;}
+    public int Mastery {get;private set;}
+    public static bool Stamp(Marker m)=>m.Kind==Kind.Coin&&m.At%Span==50;
+    void Coin(Marker m){
+        if(Stamp(m))Stamps|=1<<(int)Journey.Route((int)(m.At/Span),Festival);
+        Chain++;LongestChain=Math.Max(Chain,LongestChain);ChainTime=ChainWindow+(Mastery>=1?.24f:0);
         chainScore+=25*(Multiplier-1);
         Coins++;Signal?.Invoke(Cue.Coin);
     }
@@ -81,10 +85,11 @@ public sealed partial class Run {
     public float Slip {get; private set;}
     public RaceTrack Track;
     public readonly Motion Body=new Motion();
-    public Run(int seed=0,int[] progress=null,bool powers=true,bool festival=false){
+    public Run(int seed=0,int[] progress=null,bool powers=true,bool festival=false,int mastery=0){
         Festival=festival;
         Signal+=cue=>Body.CueAt(cue,this);
         PowersEnabled=powers&&!festival;
+        Mastery=PowersEnabled?Math.Clamp(mastery,0,3):0;
         if(progress!=null)for(int j=0;j<Math.Min(PowerCount,progress.Length);j++)collected[j]=Math.Clamp(progress[j],0,8);
         Seed=seed;InitFamily();
         for(int i=0;i<Items.Length;i++) Items[i]=new Marker();
@@ -180,7 +185,7 @@ public sealed partial class Run {
         }
         if(m==Move.Jump){
             if(JumpTime==0) Takeoff();
-            else if(JumpTime>=Flight-.17f)buffer=.19f;
+            else if(JumpTime>=Flight-(Mastery>=3?.24f:.17f))buffer=Mastery>=3?.26f:.19f;
         }else if(m==Move.Slide){
             if(Slide>.18f)return;
             buffer=0;Slide=.78f;
@@ -269,10 +274,10 @@ public sealed partial class Run {
                 if(m.Attraction==0&&Pull>0&&dz<=Pull)m.Attraction=Pull;
                 if(dz<-.5)m.Done=true;
                 else if(dz<.55&&(m.Attraction>0||(Flying&&dx<.59f))){
-                    m.Done=true;Coin();
+                    m.Done=true;Coin(m);
                 }
                 else if(dz<.5&&dx<.59f&&Math.Abs(Y-m.Lift)<1.07f){
-                    m.Done=true;Coin();
+                    m.Done=true;Coin(m);
                 }
                 continue;
             }
