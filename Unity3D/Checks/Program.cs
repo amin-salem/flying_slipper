@@ -577,6 +577,28 @@ Require(testStore.consumes==1&&testStore.requests==3,"rewarded proof");
 session.Request("coins_small",true);session.Cancel();testStore.reply(true);
 Require(testStore.consumes==1,"late callback");
 Console.WriteLine("Phase 22 local diagnostics and simulated reward handoff passed");
+for(int i=0;i<1000;i++){
+    float u=i*.001f;
+    Require(Math.Abs(Motion.Arm(u,-1)+Motion.Arm(u,1))<.00001f,"opposite arm swing");
+    Require(Math.Abs(Motion.Arm(u,1)-Motion.Arm(u+1,1))<.00001f,"arm loop seam");
+}
+foreach(int hz in new[]{12,30,60,120}){
+    var rehearsal=new Run(42,powers:false);
+    float hairPeak=0,clothPeak=0;
+    for(int f=0;f<hz*2;f++){
+        if(f==hz/2)rehearsal.Input(Move.Jump);
+        rehearsal.Advance(1d/hz);
+        var pose=rehearsal.Body;
+        hairPeak=Math.Max(hairPeak,Math.Abs(pose.FollowHair));
+        clothPeak=Math.Max(clothPeak,Math.Abs(pose.FollowShirt));
+        Require(Math.Abs(pose.WeightShift)<=1&&pose.Drive>=0&&pose.Drive<=1,"gait bounds");
+    }
+    Require(hairPeak>.1&&hairPeak<2&&clothPeak>.1&&clothPeak<2,"secondary motion");
+    float held=rehearsal.Body.FollowHair;
+    rehearsal.Pause(true);rehearsal.Advance(.4);
+    Require(held==rehearsal.Body.FollowHair,"freeze secondary motion");
+}
+Console.WriteLine("Phase 23 arm symmetry, jump, damping and pause passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

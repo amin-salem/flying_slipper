@@ -17,7 +17,7 @@ public sealed class Cast {
         facePaint.SetFloat("_Style",style);
         facePaint.SetFloat("_Runner",runner==2?.4f:runner);
     }
-    public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0,bool tethered=false){
+    public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0,bool tethered=false,Motion body=null){
         if(!portrait)return;
         float blink=CharacterMotion.Blink(time,actor);
         facePaint.SetFloat("_Lid",Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,.95f,blink)));
@@ -25,15 +25,21 @@ public sealed class Cast {
         portrait.SetBlendShapeWeight(1,100*Mathf.Clamp01(.14f+.11f*Mathf.Sin(time*2.7f)+reaction)*(1-blink));
         float smile=Mathf.Clamp01(.63f+.21f*Mathf.Sin(time*1.95f+actor)-.48f*tension+.12f*talk);
         portrait.SetBlendShapeWeight(2,100*smile);
-        portrait.SetBlendShapeWeight(4,100*talk);
-        portrait.SetBlendShapeWeight(5,100*(.5f+.48f*Mathf.Sin(motion-.75f)));
+        float effort=body==null?0:body.Drive;
+        float breath=effort*(.12f+.07f*Mathf.Sin(6.7f*time));
+        float startled=body==null?0:.46f*body.Impact+.25f*body.Look;
+        portrait.SetBlendShapeWeight(4,100*Mathf.Clamp01(talk+breath+startled));
+        portrait.SetBlendShapeWeight(5,50+48*Mathf.Clamp(body==null?Mathf.Sin(motion-.75f):body.FollowShirt*1.6f,-1,1));
         portrait.SetBlendShapeWeight(6,100*tension*(1-blink));
-        portrait.SetBlendShapeWeight(3,50+48*Mathf.Sin(motion*2+actor));
+        portrait.SetBlendShapeWeight(3,50+48*Mathf.Clamp(body==null?Mathf.Sin(motion*2+actor):body.FollowHair*1.8f,-1,1));
         foreach(var f in fingers){
             // The keyed fist is the closed limit. Stagger extension along the knuckles.
             float lag=f.digit*.17f;
             float wave=.5f+.5f*f.side*Mathf.Cos(motion-lag);
-            float extension=release*(1-.055f*f.digit)+.135f*wave*(1-tension);
+            float extension=release*(1-.095f*f.digit)+(.09f+.18f*wave)*(1-tension);
+            extension+=effort*(.17f-.035f*f.digit);
+            // Keep the thumb opposed and open the index before the little finger.
+            extension=Mathf.SmoothStep(0,1,Mathf.Clamp01(extension));
             if(tethered&&f.side==1)extension=.045f;
             f.bone.localRotation=Quaternion.Slerp(f.bone.localRotation,f.rest,Mathf.Clamp01(extension*f.weight));
         }
@@ -143,7 +149,7 @@ public sealed class Cast {
             var n=d["nodes"][i];
             string label=nodes[i].name;
             if(actor==0&&(label.StartsWith("Digit")||label.StartsWith("Tip")||label.StartsWith("Thumb"))){
-                float weight=label.StartsWith("Tip")?.67f:label.StartsWith("Thumb")?.32f:.56f;
+                float weight=label.StartsWith("Tip")?.83f:label.StartsWith("Thumb")?.36f:.72f;
                 int digit=label.StartsWith("Thumb")?0:label[label.IndexOf('.')-1]-'0';
                 fingers.Add((nodes[i],nodes[i].localRotation,weight,label.EndsWith("-1")?-1:1,digit));
             }

@@ -5,6 +5,20 @@ namespace Tehran {
 public sealed class Motion {
     public float Bank,Trail,Low,Touchdown,Recover,Look,LookSide,Impact;
     public int Lead=1;
+    public float Drive,WeightShift,FollowHair,FollowShirt,StartLean;
+    float hairRate,shirtRate,previousPace=7.6f;
+    // Critically damped response evaluated at simulation frequency. The two
+    // masses settle at different rates after a landing, turn or stumble.
+    static void Spring(ref float position,ref float velocity,float goal,float omega,float dt){
+        float error=position-goal,decay=(float)Math.Exp(-omega*dt);
+        float b=velocity+omega*error;
+        position=goal+(error+b*dt)*decay;
+        velocity=(velocity-omega*b*dt)*decay;
+    }
+    public static float Arm(float phase,int side){
+        float angle=(phase-.17f)*2*(float)Math.PI;
+        return side*(float)Math.Sin(angle);
+    }
     float lookAge=2,hitAge=2,landAge=2,slideAge=2;
     bool jumping;
     public static float Ease(float a,float b,float t){
@@ -38,6 +52,18 @@ public sealed class Motion {
         Touchdown=Cinematics.Pulse(landAge,.23f)*(1-Low);
         Impact=Cinematics.Pulse(hitAge,.39f);
         Recover=Cinematics.Pulse(hitAge-.22f,.48f);
+        float phase=Phase(r.Stride,1);
+        float contact=(float)Math.Cos((phase-.17f)*2*Math.PI);
+        float load=speed*(1-Low)*(1-Ease(0,.55f,r.Height));
+        float acceleration=Math.Clamp((r.Speed-previousPace)/Math.Max(dt,.0001f),-8,8);
+        previousPace=r.Speed;
+        StartLean=Follow(StartLean,speed*(1-Ease(.15f,.95f,r.Time))+.055f*acceleration,13,dt);
+        Drive=Follow(Drive,load*(.52f+.48f*Ease(7,14,r.Speed))*(1-Impact),17,dt);
+        WeightShift=contact*Drive;
+        float bounce=2*contact*contact-1;
+        float kick=Touchdown+.72f*Impact-.6f*Recover;
+        Spring(ref FollowHair,ref hairRate,.66f*bounce*load+kick-.34f*StartLean,36,dt);
+        Spring(ref FollowShirt,ref shirtRate,.53f*contact*load+.68f*Bank-kick,21,dt);
         Look=Ease(0,.23f,lookAge)*(1-Ease(.34f,.68f,lookAge))*(1-Low)*(1-r.Caught);
     }
     // The animation starts 0.122 seconds into a 40-frame clip recorded at 60 Hz.

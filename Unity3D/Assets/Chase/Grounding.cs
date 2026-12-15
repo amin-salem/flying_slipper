@@ -42,6 +42,12 @@ public sealed class Grounding {
         float pitch=Mathf.Lerp(stride.Pitch*(1-skating),side>0?-23:0,crouch);
         float lateral=(actor==0?.087f:actor==1?.175f:.205f)+.024f*(1-stride.Contact)*stride.Lift*6;
         lateral+=skating*.05f+crouch*.05f;
+        // Rotate around the heel on arrival and the ball of the foot on push-off.
+        // Fade the pivot offset out as the shoe clears the surface.
+        float roll=pitch*Mathf.Deg2Rad;
+        float pivot=pitch>=0?toe:-heel;
+        float anchor=1-Motion.Ease(0,.085f,stride.Lift);
+        reach+=(pivot*(1-Mathf.Cos(roll))+sole*Mathf.Sin(roll))*anchor*(1-crouch)*(1-skating);
         float slope=Mathf.Atan(Motion.Slope(distance+reach))*Mathf.Rad2Deg;
         float angle=pitch-slope;
         float rad=angle*Mathf.Deg2Rad;

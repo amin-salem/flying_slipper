@@ -285,7 +285,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float x=Mathf.Lerp(parent.Track*.74f+s*(.91f+.045f*step),run.X*.55f+s*.79f,stop);
         float gap=Mathf.Lerp(1.65f+5.25f*(1-parent.Pressure)+i*.22f,-.38f,stop);
         float bank=Mathf.Clamp((run.X-parent.Track)*.72f,-1,1)*stride;
-        float spring=(i==0?.064f:.044f)*(1-.28f*tired);
+        float spring=(i==0?.069f:.048f)*(1-.28f*tired);
         float hop=.21f*run.Hop;
         float pelvis=-.105f+spring*step*step-.028f*tired-.055f*run.Duck;
         actor.Root.position=ready?V(.91f*s,0,1.27f):V(x,Course.Floor(run.Distance-gap)+stride*(pelvis+hop),-gap);
@@ -316,7 +316,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
                 float gesture=freeze?(i==1&&holding?-1.35f:0):
                     search?(holding?-.27f*beat:-.67f*beat):-(.82f+.5f*laugh);
                 Pitch("Arm"+j,((i==0?.55f:.38f)*swing+.09f)*effort,gesture);
-                Pitch("Elbow"+j,-.72f*effort,freeze?-.12f:-.55f);
+                float bend=(i==0?.79f:.62f)+.16f*j*Mathf.Sin(phase-.42f)-.09f*tired;
+                Pitch("Elbow"+j,-bend*effort,freeze?-.12f:-.55f);
             }
         }
         float clock=ready?Time.time:run.Time;
@@ -329,6 +330,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             float wave=call*(1-wind)*(1-stop);
             actor["Arm"+free].Rotate(actor.Root.right,(i==0?43:32)*wave,Space.World);
             actor["Elbow"+free].Rotate(actor.Root.right,31*wave,Space.World);
+            actor["Root"].Rotate(0,-step*(i==0?3.5f:5)*stride,0);
             actor["Chest"].Rotate(0,step*(i==0?5:8)*stride+bank*5,-bank*3);
             // Recover the throwing arm on a slower arc than the free one.
             float follow=wind*(1-Ease(eta,-.05f,.49f));
@@ -342,7 +344,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             }
         }
         actor.Express(clock,wind*.72f+stop*.5f+speaking,ready?clock*1.7f:phase,0,speaking,effortLevel);
-        actor["Head"].Rotate(4*speaking-6*call,ready?5*Mathf.Sin(clock*1.7f+i):Mathf.Clamp((run.X-x)*7,-11,11)*stride,0,Space.Self);
+        actor["Head"].Rotate((ready?0:(i==0?1.6f:2.5f)*Mathf.Sin(2*phase-.6f)*stride)+4*speaking-6*call,ready?5*Mathf.Sin(clock*1.7f+i):Mathf.Clamp((run.X-x)*7,-11,11)*stride,0,Space.Self);
         // Mum searches the pavement while the slipper balances on Ali's head.
         if(!ready&&!run.Alive&&run.Ending==Finale.LostSlipper&&i==0&&run.Caught>.25f){
             float f=Ease(run.Caught,.25f,.76f);
@@ -398,10 +400,13 @@ public sealed partial class ChaseGame : MonoBehaviour {
         var local=hip.localPosition;
         float compression=.068f*land+.068f*trip+.025f*recover+.024f*Mathf.Abs(bank);
         local.y=Mathf.Lerp(Mathf.Lerp(local.y-compression,.278f,tuck),.652f,caught);
-        local.x+=.033f*lag+.021f*trip;
+        float swingPhase=Motion.Phase(run.Stride,1);
+        float counter=Motion.Arm(swingPhase,1)*body.Drive;
+        local.x+=.033f*lag+.021f*trip+.016f*body.WeightShift;
+        local.y-=.018f*body.WeightShift*body.WeightShift;
         hip.localPosition=local;
-        hip.Rotate(0,-5*bank,0);
-        ali["Chest"].Rotate(0,-6*lag,-4*bank+6*trip);
+        hip.Rotate(0,-5*bank+5*counter,2*body.WeightShift);
+        ali["Chest"].Rotate(-7*body.StartLean-2.5f*body.Drive,-6*lag-10*counter,-4*bank+6*trip-3*body.WeightShift);
         Aim(ali["Chest"],V(0,1,.85f),trip);
         Aim(ali["Chest"],V(0,1,.42f),land*.75f);
         Aim(ali["Chest"],V(0,1,-.12f),recover*.64f);
@@ -440,21 +445,25 @@ public sealed partial class ChaseGame : MonoBehaviour {
                 float plant=(1-air)*(1-caught)*(1-kick)*(1-.55f*trip)*(1-Ease(dip,0,.12f));
                 feet[0,j].Track(run.Distance,Motion.Phase(run.Stride,side),run.Speed,Motion.Frequency(run.Speed),
                     plant,run.Height+skate*.083f,tuck,skate);
-                float swing=Mathf.Cos(cycle-.35f)*side;
+                float swing=Motion.Arm(swingPhase,side);
+                float pump=body.Drive*(1-skate)*(1-trip)*(1-land)*running;
+                // Aim the elbow independently so the forearm can lead the hand.
+                Aim(ali[arms[j]],V(side*(.21f+.12f*Mathf.Abs(bank)),-1,.91f*swing-.14f),.68f*pump);
+                Aim(lower,V(-side*.105f,.13f+.78f*Motion.Arm(swingPhase-.048f,side),1),.72f*pump);
                 ali[arms[j]].Rotate(ali.Root.right,(5*swing-9*bank*side)*running,Space.World);
                 lower.Rotate(ali.Root.right,3.8f*running*side*Mathf.Sin(cycle-.52f),Space.World);
             }
         }
         float animTime=ready?Time.time:run.Time;
         float open=ready?.52f+.12f*Mathf.Sin(animTime*2):Mathf.Clamp01(.1f+air*.52f+trip*.78f+caught*.88f+tuck*.87f+land*.33f+Mathf.Abs(bank)*.2f);
-        ali.Express(animTime,ready?.24f:trip+caught*.62f+air*.32f,ready?animTime*1.6f:cycle,open,.34f*trip,Mathf.Clamp01(trip+land*.6f+run.Focus*.8f),run.Flying);
+        ali.Express(animTime,ready?.24f:trip+caught*.62f+air*.32f,ready?animTime*1.6f:cycle,open,.34f*trip,Mathf.Clamp01(trip+land*.6f+run.Focus*.8f),run.Flying,ready?null:body);
         float breath=ready?Mathf.Sin(animTime*2.6f):0;
         ali["Chest"].Rotate(-1.6f*breath,bank*6.5f,0);
-        ali["Head"].Rotate(.9f*breath,ready?Mathf.Sin(animTime*1.38f)*6:bank*7+lag*8,0);
+        ali["Head"].Rotate(.9f*breath+4*body.StartLean-2*body.FollowHair,ready?Mathf.Sin(animTime*1.38f)*6:bank*7+lag*8+4*counter,body.WeightShift);
         for(int j=0;j<2;j++){
             float side=j==0?-1:1;
             var hand=ali[j==0?"Hand-1":"Hand1"];
-            hand.Rotate((ready?breath*3:Mathf.Sin(cycle-.68f)*side*7*running)*(1-tuck),0,side*(air*8+trip*11+tuck*17)+lag*8);
+            hand.Rotate((ready?breath*3:Motion.Arm(swingPhase-.09f,(int)side)*5*running)*(1-tuck),0,side*(air*8+trip*11+tuck*17)+lag*8);
         }
         if(!run.Alive){
             float gag=Ease(run.Caught,.32f,.77f);
