@@ -87,6 +87,49 @@ public sealed partial class ChaseGame {
         }
         Festoon(m,variant);
     }
+    readonly Transform[] holidayLights=new Transform[3];
+    void Decorations(){
+        for(int i=0;i<holidayLights.Length;i++){
+            bool active=!ready&&run.Festival&&holiday==i+1;
+            if(active&&!holidayLights[i]){
+                var m=new StreetMesh();
+                for(int s=-1;s<=1;s+=2)for(int j=0;j<8;j++){
+                    var p=V(s*2.15f,2.38f,4+8*j);
+                    m.Rod(brass,p+V(0,.15f,0),p+V(s*.5f,1.05f,0),.026f);
+                    if(i==0){
+                        for(int k=0;k<6;k++){
+                            float a=k*Mathf.PI/3;
+                            m.Orb(k%2==0?roseGold:ruby,p+V(.15f*Mathf.Cos(a),.15f*Mathf.Sin(a),0),V(.18f,.18f,.1f));
+                        }
+                        m.Orb(bulb,p,V(.18f,.18f,.18f));
+                    }else if(i==1){
+                        m.Orb(ruby,p,V(.44f,.42f,.42f));
+                        for(int k=-1;k<=1;k++)m.Box(brass,p+V(.062f*k,.22f,0),V(.059f,.14f,.07f),0,-k*24);
+                        m.Orb(roseGold,p+V(-.065f,.08f,-.175f),V(.072f,.1f,.04f));
+                    }else{
+                        m.Box(bulb,p,V(.24f,.41f,.24f));
+                        for(int k=-1;k<=1;k+=2){
+                            m.Box(brass,p+V(0,.22f*k,0),V(.33f,.068f,.33f));
+                            m.Box(lapis,p+V(.13f*k,0,-.13f),V(.032f,.41f,.032f));
+                        }
+                        m.Box(brass,p+V(0,.32f,0),V(.27f,.16f,.27f),0,0,.2f);
+                    }
+                }
+                var root=holidayLights[i]=Group("Festival ornaments",transform,Vector3.zero);
+                var mesh=m.Bake("Seasonal lanterns");
+                var finish=Cast.Paint(Color.white);
+                for(int n=0;n<2;n++)ShowMesh(root,mesh,Vector3.zero,finish);
+            }
+            if(!holidayLights[i])continue;
+            holidayLights[i].gameObject.SetActive(active);
+            if(!active)continue;
+            for(int n=0;n<2;n++){
+                var node=holidayLights[i].GetChild(n);
+                node.gameObject.SetActive(road[n].gameObject.activeSelf);
+                node.position=road[n].position+Vector3.up*(.055f*Mathf.Sin(run.Time*2));
+            }
+        }
+    }
     void BuildFestivalProps(){
         var crate=new StreetMesh();var drums=new StreetMesh();
         for(int s=-1;s<=1;s+=2){

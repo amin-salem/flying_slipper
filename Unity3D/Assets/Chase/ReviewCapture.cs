@@ -109,6 +109,10 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         run=new Run(42,festival:true);tick=0;
+        for(holiday=1;holiday<=3;holiday++){
+            Present();Capture("celebration-"+holiday,true);
+        }
+        holiday=2;
         previewRunner=3;previewShirt=5;Preview();
         for(int i=0;i<2;i++){
             int d=i*64;
@@ -119,7 +123,7 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
-        Debug.Log("Phase 36 review frames "+index);
+        Debug.Log("Phase 39 review frames "+index);
     }
 }
 }

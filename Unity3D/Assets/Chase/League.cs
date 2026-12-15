@@ -9,6 +9,8 @@ public sealed partial class ChaseGame {
         public string code,save,token,ticket;
         public int revision,seed,meters,weeklyRank,overallRank;
         public string[] following,mutual;
+        public int[] neighborhoods;
+        public int team;
         public int[] trace;
         public BoardRow[] weekly,overall,friends;
     }
@@ -144,6 +146,25 @@ public sealed partial class ChaseGame {
         phantom.Root.localScale=V(1,b%10==9?.51f:1,1);
         phantom.Sample(Motion.Phase(d*.21f,1)*(2f/3));
     }
+    static readonly string[] teams={"ﺪﻨﺑﺭﺩ","ﺭﺍﺯ ﻪﻟﻻ","ﺭﺍﺯﺎﺑ"};
+    void TeamView(float y,float height){
+        if(hub.neighborhoods==null||hub.neighborhoods.Length!=3){
+            Letter(new Rect(30,y+103,340,56),"ﺖﺴﯿﻧ ﺱﺮﺘﺳﺩ ﺭﺩ ﺎﻫ ﻪﻠﺤﻣ ﻝﻭﺪﺟ",17,cream);
+        }else{
+            float row=Mathf.Min(49,(height-199)/3);
+            Letter(new Rect(23,y+79,354,37),"ﺎﻫ ﻪﻠﺤﻣ ﯽﮕﺘﻔﻫ ﻡﺎﺟ   •   ﺮﺗﺮﺑ ﺩﺭﻮﮐﺭ ﺞﻨﭘ",16,honey);
+            int peak=Mathf.Max(1,Mathf.Max(hub.neighborhoods));
+            for(int j=0;j<3;j++){
+                float top=y+118+j*row;
+                int score=hub.neighborhoods[j];
+                Round(new Rect(33,top,334,row-3),hub.team==j?red:lagoon,10);
+                Letter(new Rect(40,top,151,row-7),Digits(score)+" ﺮﺘﻣ",16,cream);
+                Letter(new Rect(191,top,165,row-7),teams[j]+(j==hub.team?" • ﻦﻣ ﻢﯿﺗ":""),16,cream);
+                if(score>0)Round(new Rect(48,top+row-9,304f*score/peak,3),honey,1);
+            }
+        }
+        if(Tile(new Rect(56,y+height-78,288,38),"ﯽﮕﺘﻔﻫ ﻪﻘﺑﺎﺴﻣ",16,red))Send("start",new RequestBody{code=""});
+    }
     void LeagueView(float y,float height){
         if(pending){Letter(new Rect(27,y+30,347,55),status,17,honey);return;}
         if(string.IsNullOrEmpty(auth)){
@@ -172,9 +193,10 @@ public sealed partial class ChaseGame {
             int myRank=board==0?hub.weeklyRank:board==1?hub.overallRank:0;
             if(myRank>0)Letter(new Rect(184,y,64,32),"#"+Digits(myRank),14,cream);
             if(Tile(new Rect(248,y,110,31),"ﯼﺯﺎﺳ‌ﻩﺯﺎﺗ",13,sea))Send("hub");
-            string[] headings={"ﯽﮕﺘﻔﻫ","ﯽﻧﺎﻬﺟ","ﻥﺎﺘﺳﻭﺩ","ﺏﺎﺴﺣ"};
-            for(int i=0;i<4;i++)if(Tile(new Rect(24+i*89,y+43,84,33),headings[i],14,board==i?red:sea)){board=i;page=0;manage=false;status="";}
-            if(board==3){
+            string[] headings={"ﯽﮕﺘﻔﻫ","ﯽﻧﺎﻬﺟ","ﻥﺎﺘﺳﻭﺩ","ﺏﺎﺴﺣ","ﻪﻠﺤﻣ"};
+            for(int i=0;i<5;i++)if(Tile(new Rect(22+i*72,y+43,68,33),headings[i],14,board==i?red:sea)){board=i;page=0;manage=false;status="";}
+            if(board==4)TeamView(y,height);
+            else if(board==3){
                 if(Tile(new Rect(37,y+95,150,40),"ﯼﺮﺑﺍ ﻩﺮﯿﺧﺫ",15,sea))confirm="up";
                 if(!string.IsNullOrEmpty(hub.save)&&Tile(new Rect(209,y+95,150,40),"ﯽﺑﺎﯾﺯﺎﺑ",15,sea))confirm="down";
                 if(Tile(new Rect(75,y+152,250,42),"ﺏﺎﺴﺣ ﺯﺍ ﺝﻭﺮﺧ",16,red)){auth="";hub=null;status="";}

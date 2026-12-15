@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 36")]
+    [MenuItem("Flying Slipper/Prepare Phase 39")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -98,8 +98,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.36.0";
-        PlayerSettings.Android.bundleVersionCode=3600;
+        PlayerSettings.bundleVersion="0.39.0";
+        PlayerSettings.Android.bundleVersionCode=3900;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -186,7 +186,7 @@ public static class ChaseSetup {
             if(alternate&&(alternate.channels!=1||alternate.length<.2f||alternate.length>2.3f))throw new IOException("Invalid alternate "+name);
             if(!clip||clip.channels!=1||clip.length<.2f||clip.length>2.3f)throw new IOException("Invalid voice "+name);
         }
-        Debug.Log("Phase 36 Unity audio import validated, 25 generated sounds and 8 voices");
+        Debug.Log("Phase 39 Unity audio import validated, 25 generated sounds and 8 voices");
         var source=File.ReadAllBytes("../Art/Ali/AliPaint.png");
         var staged=Resources.Load<TextAsset>("Staged/AliAtlas");
         if(!staged||!System.Linq.Enumerable.SequenceEqual(source,staged.bytes))
@@ -196,7 +196,7 @@ public static class ChaseSetup {
             if(district==District.Alley)continue;
             for(int v=0;v<2;v++){
                 var mesh=ChaseGame.DistrictBay(district,v);
-                Debug.Log($"Phase 36 {mesh.name}, {mesh.vertexCount} vertices");
+                Debug.Log($"Phase 39 {mesh.name}, {mesh.vertexCount} vertices");
                 if(mesh.vertexCount<100||mesh.vertexCount>=65535||mesh.bounds.size.z<7.9f)
                     throw new IOException("Invalid bay "+mesh.name);
                 foreach(var point in mesh.vertices)
@@ -239,7 +239,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.36.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.39.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)
@@ -251,7 +251,7 @@ public static class ChaseSetup {
             try{
                 EditorSceneManager.OpenScene(Scene);
                 UnityEngine.Object.FindFirstObjectByType<ChaseGame>().CaptureReview();
-            }catch(System.Exception ex){Debug.LogWarning("Phase 36 capture failed "+ex);}
+            }catch(System.Exception ex){Debug.LogWarning("Phase 39 capture failed "+ex);}
         }
     }
 }

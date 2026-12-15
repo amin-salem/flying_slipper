@@ -41,26 +41,33 @@ public sealed partial class ChaseGame {
         if(amount>0){sounds.PlayOneShot(bank["Chime"],.4f);notice="+"+Digits(amount)+" "+Labels.Coins;noticeUntil=Time.unscaledTime+1;Award(notice);}
     }
     bool festivalMode;
-    int festivalDay,festivalPrize,festivalTheme;
+    int festivalDay,festivalPrize,festivalTheme,festivalGoal,holiday;
+    static readonly string[] celebrations={"","ﺯﻭﺭﻮﻧ","ﺍﺪﻠﯾ ﺐﺷ","ﻥﺎﻀﻣﺭ ﻩﺎﻣ"};
     static readonly string[] challenges={"ﺭﻭﺩ ﮏﯾ ﺭﺩ ﻪﮑﺳ","ﺭﻭﺩ ﮏﯾ ﺭﺩ ﺮﺘﻣ","ﻖﻓﻮﻣ ﺭﻮﺒﻋ","ﯽﭘﺎﯿﭘ ﻪﮑﺳ"};
     static readonly string[] districtNames={"ﺪﻨﺑﺭﺩ","ﺭﺍﺯ‌ﻪﻟﻻ"};
     string FestivalText(){
         int n=Season.EventValue(festivalTheme,(int)run.Distance,run.Coins,run.Clears,run.LongestChain);
-        int goal=Season.EventGoal(festivalTheme);
+        int goal=festivalGoal;
         return challenges[festivalTheme]+"   "+Digits(Mathf.Min(n,goal))+" / "+Digits(goal);
     }
     void FestivalCard(float y,float h){
-        int theme=journal.season%4;
+        int theme=journal.Theme;
         bool paid=journal.festivalPaid==journal.day;
         float unit=h/8;
-        Letter(new Rect(24,y,352,unit),eventsFa[theme],24,honey);
+        Letter(new Rect(24,y,352,unit),journal.Holiday==0?eventsFa[theme]:celebrations[journal.Holiday],24,honey);
         Letter(new Rect(24,y+unit,352,unit),districtNames[1]+"  •  "+districtNames[0],19,cream);
         Letter(new Rect(24,y+unit*2,352,unit),Digits(journal.FestivalGoal)+"  "+challenges[theme],19,honey);
         Letter(new Rect(24,y+unit*3,352,unit),"ﯽﮑﻤﮐ ﺕﺭﺪﻗ ﻥﻭﺪﺑ   •   "+Digits(journal.festivalBest)+"  "+Labels.Best,15,cream);
         Round(new Rect(47,y+unit*4,306,7),sea,3);
         if(journal.festivalBest>0)Round(new Rect(47,y+unit*4,306*Mathf.Clamp01((float)journal.festivalBest/journal.FestivalGoal),7),honey,3);
-        Letter(new Rect(20,y+unit*4.4f,360,unit),paid?"ﯽﺘﻓﺮﮔ ﺍﺭ ﺯﻭﺮﻣﺍ ﻩﺰﯾﺎﺟ":"ﻪﻧﺍﺯﻭﺭ ﻩﺰﯾﺎﺟ   •   "+Digits(25)+" ﻕﻭﺪﻨﺻ ﮏﯾ ﻭ ﻪﮑﺳ",17,honey);
-        if(Tile(new Rect(64,y+unit*6,272,unit*1.25f),paid?"ﻩﺭﺎﺑﻭﺩ ﻦﯾﺮﻤﺗ":"ﺶﻟﺎﭼ ﻉﻭﺮﺷ",20,red)){
+        Letter(new Rect(20,y+unit*4.4f,360,unit),paid?"ﯽﺘﻓﺮﮔ ﺍﺭ ﺯﻭﺮﻣﺍ ﻩﺰﯾﺎﺟ":"ﻪﻧﺍﺯﻭﺭ ﻩﺰﯾﺎﺟ   •   "+Digits(journal.Prize)+" ﻕﻭﺪﻨﺻ ﮏﯾ ﻭ ﻪﮑﺳ",17,honey);
+        for(int i=1;i<=3;i++){
+            float x=82+(i-1)*118;
+            bool earned=(journal.keepsakes&(1<<(i-1)))!=0;
+            if(earned)EmblemAt(flowerStamp,x-40,y+unit*5.88f,19);
+            Letter(new Rect(x-37,y+unit*5.45f,89,unit*.85f),celebrations[i],13,earned?honey:cream);
+        }
+        if(Tile(new Rect(64,y+unit*6.48f,272,unit*1.16f),paid?"ﻩﺭﺎﺑﻭﺩ ﻦﯾﺮﻤﺗ":"ﺶﻟﺎﭼ ﻉﻭﺮﺷ",20,red)){
             ClosePanel();race=null;festivalMode=true;Begin();
         }
     }

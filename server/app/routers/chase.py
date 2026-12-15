@@ -79,6 +79,22 @@ def visible():
     return (Player.banned.is_(False), Player.suspicious < get_settings().suspicious_threshold)
 
 
+# Split the random public code alphabet into three groups. No location data.
+def neighborhood(code):
+    return 0 if code < "C" else 1 if code < "P" else 2
+
+
+async def cup(db, period):
+    totals = []
+    code = Player.invite_code
+    for group in (code < "C", and_(code >= "C", code < "P"), code >= "P"):
+        scores = await db.scalars(select(ChaseBest.meters).join(Player).where(
+            ChaseBest.period == period, group, *visible()
+        ).order_by(ChaseBest.meters.desc()).limit(5))
+        totals.append(sum(scores))
+    return totals
+
+
 @router.get("/hub")
 async def hub(db: DB, user: User):
     row = await profile(db, user)
@@ -104,7 +120,8 @@ async def hub(db: DB, user: User):
     contacts = await db.execute(select(Player.invite_code, ChaseProfile.follows).join(ChaseProfile)
                                 .where(Player.invite_code.in_(row.follows), *visible()))
     mutual = [code for code, follows in contacts if user.invite_code in follows]
-    data = dict(weeklyRank=await rank(period), overallRank=await rank(0), mutual=mutual,
+    data = dict(team=neighborhood(user.invite_code), neighborhoods=await cup(db, period),
+                weeklyRank=await rank(period), overallRank=await rank(0), mutual=mutual,
                 code=user.invite_code, revision=row.revision, save=row.snapshot.get("save", ""),
                 weekly=await board(period), overall=await board(0), friends=await board(period, True),
                 following=row.follows)

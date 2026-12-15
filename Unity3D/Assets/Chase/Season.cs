@@ -26,17 +26,40 @@ public class Season {
         boxes+=earned;
         return earned;
     }
-    public int festivalPaid,festivalBest;
-    public int FestivalGoal=>EventGoal(season%4);
+    public int festivalPaid,festivalBest,keepsakes;
+    [NonSerialized] int cachedDay=-1,holiday;
+    // Game windows use Tehran civil dates. HijriCalendar is tabular, not a local sighting.
+    public static int Celebration(DateTime local){
+        if(local.Year<1900||local.Year>2200)return 0;
+        var solar=new System.Globalization.PersianCalendar();
+        int month=solar.GetMonth(local),date=solar.GetDayOfMonth(local);
+        if(month==1&&date<=13)return 1;
+        if(month==9&&date>=24)return 2;
+        return new System.Globalization.HijriCalendar{HijriAdjustment=0}.GetMonth(local)==9?3:0;
+    }
+    public int Holiday{
+        get{
+            if(cachedDay!=day){
+                cachedDay=day;
+                holiday=day>0&&day<3652059?Celebration(new DateTime((long)day*TimeSpan.TicksPerDay)):0;
+            }
+            return holiday;
+        }
+    }
+    public int Theme=>Holiday switch{1=>0,2=>3,3=>2,_=>season%4};
+    public int Prize=>Holiday==0?25:40;
+    public int FestivalGoal=>Holiday switch{1=>50,2=>36,3=>9,_=>EventGoal(Theme)};
     public static int EventGoal(int theme)=>theme switch{0=>35,1=>140,2=>6,_=>45};
-    public int FestivalProgress(int distance,int gold,int passes,int combo)=>EventValue(season%4,distance,gold,passes,combo);
+    public int FestivalProgress(int distance,int gold,int passes,int combo)=>EventValue(Theme,distance,gold,passes,combo);
     public static int EventValue(int theme,int distance,int gold,int passes,int combo)=>theme switch{
         0=>gold,1=>distance,2=>passes,_=>combo};
     public int FestivalReward(int started,int value){
         if(started!=day||day<=0)return 0;
         festivalBest=Math.Max(festivalBest,value);
         if(festivalPaid==day||value<FestivalGoal)return 0;
-        festivalPaid=day;boxes++;return 25;
+        festivalPaid=day;boxes++;
+        if(Holiday>0)keepsakes|=1<<(Holiday-1);
+        return Prize;
     }
     public int Level=>1+(int)Math.Sqrt(xp/100.0);
     public static int Day(DateTime utc)=>(int)(utc.AddMinutes(210).Ticks/TimeSpan.TicksPerDay);

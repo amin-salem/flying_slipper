@@ -221,7 +221,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
             sessionTicket=race?.ticket;
             festivalPrize=0;
             journal.Refresh(System.DateTime.UtcNow);
-            festivalDay=journal.day;festivalTheme=journal.season%4;
+            festivalDay=journal.day;festivalTheme=journal.Theme;
+            festivalGoal=journal.FestivalGoal;holiday=festivalMode?journal.Holiday:0;
             run=festivalMode?new Run(festivalDay,festival:true):
                 race==null?new Run(Random.Range(1,int.MaxValue),progress,mastery:journal.Tier(locker.Runner)):new Run(race.seed,powers:false){Track=new RaceTrack()};
             run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
@@ -408,7 +409,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
         speech=Cinematics.Speech(speech,Mathf.Sqrt(energy/dialogue.Length),Time.deltaTime);
         float z=(float)(run.Distance%64);
-        Streets(z,ready?Time.time:run.Time);
+        Streets(z,ready?Time.time:run.Time);Decorations();
         var body=run.Body;
         float caught=Ease(run.Caught,.12f,.8f);
         float tuck=body.Low*(1-caught);

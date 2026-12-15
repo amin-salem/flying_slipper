@@ -84,3 +84,25 @@ def test_truck_bypass():
             return 260 if abs(dm%1920-1260)<20 else 139
         return 130
     assert distance([dm*1000+pose(dm) for dm in range(15,6001,15)],81)==600
+
+
+async def test_neighborhood_cup(client):
+    from app.models import Player, ChaseBest
+    from app.db import engine
+    from app.routers.chase import neighborhood, cup
+    from sqlalchemy.ext.asyncio import AsyncSession
+    assert [neighborhood(code) for code in ("B99999","C22222","N99999","P22222")]==[0,1,1,2]
+    h = (await new_player(client,"cup-test-user"))["headers"]
+    view = (await client.get(ROOT+"hub",headers=h)).json()
+    assert len(view["neighborhoods"])==3 and view["team"]==neighborhood(view["code"])
+    async with AsyncSession(engine) as db:
+        for i in range(8):
+            p = Player(device_id=f"cup-{i}", nickname="test", secret_hash="test",
+                       invite_code=f"2cup{i}", banned=i==7)
+            db.add(p)
+            await db.flush()
+            db.add(ChaseBest(player_id=p.id,period=101,meters=10+i,trace=[]))
+        await db.flush()
+        assert await cup(db,101)==[70,0,0]
+        assert await cup(db,102)==[0,0,0]
+        await db.rollback()

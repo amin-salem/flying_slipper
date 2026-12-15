@@ -647,7 +647,7 @@ for(int theme=0;theme<4;theme++){
     Require(s.FestivalReward(42,s.FestivalGoal)==25&&s.boxes==1,"prize");
     Require(s.FestivalReward(42,999)==0&&s.boxes==1&&s.festivalBest==999,"no repeat prize");
     s.Refresh(startDay);
-    Require(s.festivalBest==0&&s.FestivalReward(s.day,999)==25,"next day");
+    Require(s.festivalBest==0&&s.FestivalReward(s.day,999)==s.Prize,"next day");
 }
 for(int seed=1;seed<=64;seed++){
     var tour=new Run(seed,festival:true);
@@ -784,6 +784,26 @@ Console.WriteLine("Phase 36 score layers and parent step levels passed");
 Console.WriteLine("Phase 37 mastery, migration, collectibles and equal races passed");
 Require(Math.Abs(RaceTrack.Margin(new[]{15000,30000},.3,2.5)-.25f)<.001f&&RaceTrack.Margin(new[]{15000},2,3)==1.5f,"ghost interpolation and finish");
 Console.WriteLine("Phase 38 ghost margins passed");
+{
+    var eventSave=new Season();
+    foreach(var item in new[]{(new DateTime(2026,3,24),1,50),(new DateTime(2026,12,19),2,36),(new DateTime(2027,2,20),3,9)}){
+        eventSave.Refresh(item.Item1);
+        int start=eventSave.day;
+        Require(eventSave.Holiday==item.Item2&&eventSave.FestivalGoal==item.Item3,"calendar and objective");
+        Require(eventSave.FestivalReward(start,item.Item3-1)==0&&eventSave.FestivalReward(start,item.Item3)==40,"holiday prize");
+        Require(eventSave.FestivalReward(start,999)==0,"duplicate");
+        eventSave.Refresh(item.Item1.AddDays(1));
+        Require(eventSave.FestivalReward(start,999)==0,"expired attempt");
+    }
+    Require(eventSave.keepsakes==7&&eventSave.boxes==3,"keepsake collection");
+    var normalDay=new Season();normalDay.Refresh(new DateTime(2026,7,10));
+    Require(normalDay.Holiday==0&&normalDay.Prize==25,"ordinary festival");
+    var edge=new Season();edge.Refresh(new DateTime(2026,12,14,20,29,59));
+    Require(edge.Holiday==0,"before Yalda week");
+    edge.Refresh(new DateTime(2026,12,14,20,30,0));
+    Require(edge.Holiday==2,"Yalda week Tehran midnight");
+}
+Console.WriteLine("Phase 39 calendar, goals, keepsakes and rollover passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;
