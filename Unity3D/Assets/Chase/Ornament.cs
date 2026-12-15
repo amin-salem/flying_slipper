@@ -6,6 +6,39 @@ public sealed partial class ChaseGame {
     // All coordinates are in the export's facade space. The street is along -Z.
     static readonly Color lapis=Paint(0x123974).linear, enamel=Paint(0x0d999c).linear,
         sand=Paint(0xffe6b2).linear, brass=Paint(0xe4a341).linear, iron=Paint(0x293039).linear;
+    // Shaded courtyard seating and suspended lanterns share one static mesh.
+    void DressYard(){
+        var m=new StreetMesh();
+        var ruby=Paint(0xa32a37).linear;
+        for(int s=-1;s<=1;s+=2){
+            float x=1.88f*s;
+            m.Box(cedar,V(x,.35f,2.52f),V(1.47f,.12f,.78f));
+            m.Box(ruby,V(x,.45f,2.52f),V(1.49f,.11f,.8f));
+            for(int j=-1;j<=1;j+=2){
+                for(int k=-1;k<=1;k+=2)
+                    m.Box(cedar,V(x+j*.64f,.16f,2.52f+k*.32f),V(.106f,.32f,.11f));
+                m.Box(j==s?lapis:enamel,V(x+j*.34f,.716f,2.71f),V(.648f,.46f,.19f),-12);
+                m.Box(sand,V(x+j*.34f,.716f,2.59f),V(.21f,.21f,.034f),0,45);
+                m.Box(ruby,V(x+j*.34f,.716f,2.56f),V(.121f,.121f,.04f),0,45);
+            }
+            for(int j=-6;j<=6;j++){
+                m.Box(sand,V(x+j*.11f,.415f,2.106f),V(.018f,.15f,.018f));
+                m.Box(j%2==0?enamel:brass,V(x+j*.11f,.448f,2.11f),V(.065f,.065f,.024f),0,45);
+            }
+            Planter(m,s*1.52f,0,1.72f,s);
+            Lantern(m,x,2.48f,3.38f);
+            m.Rod(iron,V(x,2.77f,3.38f),V(x,3.06f,3.38f),.021f);
+        }
+        // Turquoise and lapis bands lead the eye from the gate to the pool.
+        for(int s=-1;s<=1;s+=2)for(int j=0;j<20;j++){
+            float z=j*.29f-2.85f;
+            m.Box(j%2==0?lapis:enamel,V(s*1.8f,.012f,z),V(.29f,.02f,.286f));
+            m.Box(sand,V(s*1.8f,.026f,z),V(.148f,.012f,.148f),0,0);
+            m.Box(brass,V(s*1.8f,.035f,z),V(.087f,.011f,.087f));
+        }
+        var finish=Cast.Paint(Color.white);finish.SetFloat("_Street",1);
+        ShowMesh(yard,m.Bake("Takht and courtyard tiles"),Vector3.zero,finish);
+    }
     void DressStreet(){
         var glaze=Cast.Paint(Color.white);
         glaze.SetFloat("_Street",1);
@@ -23,6 +56,16 @@ public sealed partial class ChaseGame {
                 m.Box(lapis,V(x,y,z-.012f),V(.3f*r,.3f*r,.008f));
             }
             if(Cinematics.Gate(side,id)){
+                // Bronze door knockers flanking the centre stile.
+                for(int j=-1;j<=1;j+=2){
+                    float cx=gate+j*.19f;
+                    m.Box(iron,V(cx,1.15f,-.255f),V(.124f,.185f,.035f));
+                    for(int k=0;k<10;k++){
+                        Vector3 Point(float a)=>V(cx+.062f*Mathf.Cos(a),1.12f+.078f*Mathf.Sin(a),-.301f);
+                        m.Rod(brass,Point(k*.628319f),Point((k+1)*.628319f),.023f);
+                    }
+                    m.Orb(brass,V(cx,1.19f,-.281f),V(.071f,.072f,.084f));
+                }
                 var panel=(id+side)%3==0?lapis:enamel;
                 m.Box(lapis,V(gate,2.636f,-.21f),V(2.62f,.35f,.036f));
                 for(int i=-5;i<=5;i++)

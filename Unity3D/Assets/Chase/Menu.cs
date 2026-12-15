@@ -42,74 +42,60 @@ public sealed partial class ChaseGame {
         for(int i=0;i<a.Length;i++)a[i]=(char)('۰'+a[i]-'0');
         return new string(a);
     }
-    readonly Transform[] menuKeys=new Transform[3];
-    // Rounded bevels in camera space with a gold lip and a deep blue base.
-    static Mesh KeyMesh(float width,float height,Color face){
-        var points=new System.Collections.Generic.List<Vector3>();
-        var colors=new System.Collections.Generic.List<Color>();
-        var triangles=new System.Collections.Generic.List<int>();
-        const int steps=8,ring=steps*4;
-        void Layer(float inset,float depth,Color shade){
-            int start=points.Count;
-            float radius=height*.36f-inset;
-            for(int corner=0;corner<4;corner++){
-                float x=(corner==0||corner==3?1:-1)*(width*.5f-height*.36f);
-                float y=(corner<2?1:-1)*(height*.5f-height*.36f);
-                for(int j=0;j<steps;j++){
-                    float a=(corner+j/(steps-1f))*Mathf.PI*.5f;
-                    points.Add(V(x+radius*Mathf.Cos(a),y+radius*Mathf.Sin(a),depth));
-                    colors.Add(shade.linear);
-                }
-            }
-            if(start==0)return;
-            for(int j=0;j<ring;j++){
-                int u=start+j,v=start+(j+1)%ring;
-                triangles.AddRange(new[]{u-ring,u,v,v,v-ring,u-ring});
-            }
-        }
-        Layer(2,9,navy);Layer(0,4,honey);Layer(1,1,honey);Layer(4,0,face);
-        Layer(7,-3,face);Layer(10,-4,face);
-        int last=points.Count-ring;
-        for(int i=1;i<ring-1;i++)triangles.AddRange(new[]{last,last+i+1,last+i});
-        var mesh=new Mesh{name="Porcelain key"};
-        mesh.SetVertices(points);mesh.SetColors(colors);mesh.SetTriangles(triangles,0);mesh.RecalculateNormals();
-        return mesh;
+    void Symbol(int index,float x,float y,float size){
+        if(Event.current.type!=EventType.Repaint||size<=0)return;
+        GUI.DrawTextureWithTexCoords(new Rect(x-size/2,y-size/2,size,size),symbolArt,
+            new Rect((index%3)/3f,(2-index/3)/3f,1f/3,1f/3));
     }
-    void BuildKeys(){
-        var glaze=Cast.Paint(Color.white);glaze.SetFloat("_Metal",1);
-        for(int i=0;i<3;i++){
-            var key=menuKeys[i]=Group("Porcelain key",yard,Vector3.zero);
-            key.gameObject.AddComponent<MeshFilter>().sharedMesh=i==0?KeyMesh(204,75,red):i==1?KeyMesh(78,63,sea):menuKeys[1].GetComponent<MeshFilter>().sharedMesh;
-            var surface=key.gameObject.AddComponent<MeshRenderer>();
-            surface.sharedMaterial=glaze;surface.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-        }
-    }
-    static Rect KeyRect(int i,float bottom,float k){
-        float y=bottom-86*k-11;
-        return i==0?new Rect(98,y,204,75*k):new Rect(i==1?11:311,y+6*k,78,63*k);
-    }
-    void PositionKeys(){
-        float unit=Screen.width/400f;
-        float bottom=Screen.height/unit-Screen.safeArea.y/unit;
-        float k=Mathf.Clamp((Screen.safeArea.height/unit-12)/760,.68f,1);
-        float scale=.8f*2*Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f)*unit/Screen.height;
-        for(int i=0;i<3;i++){
-            var key=menuKeys[i];
-            key.gameObject.SetActive(!Panel);
-            var center=KeyRect(i,bottom,k).center;
-            key.position=view.ScreenToWorldPoint(V(center.x*unit,Screen.height-center.y*unit,.8f));
-            key.rotation=view.transform.rotation;
-            key.localScale=V(scale,scale*k,scale)*(i==0?1+.025f*Mathf.Sin(Time.time*3):1);
-        }
-    }
-    bool MenuKey(Rect r,string value,int size){
-        bool clicked=GUI.Button(r,GUIContent.none,GUIStyle.none);
+    bool Medallion(int index,float x,float y,float d,string caption=""){
+        var r=new Rect(x-d/2,y-d/2,d,d);
+        bool hasLabel=caption.Length>0;
+        bool clicked=GUI.Button(new Rect(r.x,r.y,d,d+(hasLabel?12:0)),GUIContent.none,GUIStyle.none);
         if(clicked&&tap&&fxOn)sounds.PlayOneShot(tap,.22f);
-        if(Event.current.type==EventType.Repaint){
-            Letter(Shift(r,0,2),value,size,navy);
-            Letter(r,value,size,cream);
+        if(Event.current.type!=EventType.Repaint)return clicked;
+        if(GUIUtility.hotControl!=0&&r.Contains(Event.current.mousePosition))y+=3;
+        Round(new Rect(r.x,y-d/2+4,d,d),navy,d*.34f);
+        Round(new Rect(r.x,y-d/2,d,d),honey,d*.34f);
+        Round(new Rect(r.x+2,y-d/2+2,d-4,d-4),sea,d*.32f);
+        Round(new Rect(r.x+4,y-d/2+4,d-8,d-8),navy,d*.31f);
+        Symbol(index,x,y-(hasLabel?6:0),d*1.07f);
+        if(hasLabel){
+            Round(new Rect(x-d*.57f,y+d*.29f,d*1.14f,21),navy,9);
+            Letter(new Rect(x-d*.58f,y+d*.26f,d*1.16f,22),caption,13,cream);
         }
         return clicked;
+    }
+    void SettingsPanel(float top,float bottom){
+        var saved=GUI.matrix;
+        float scale=Mathf.Min(1,(bottom-top-65)/475);
+        float y=(bottom+top+48-475*scale)/2;
+        GUIUtility.ScaleAroundPivot(new Vector2(scale,scale),new Vector2(200,y));
+        Card(new Rect(18,y,364,475));
+        Letter(new Rect(45,y+6,310,49),"ﺕﺎﻤﯿﻈﻨﺗ",27,honey);
+        Symbol(0,66,y+31,47);
+        void Row(float at,string label){
+            Round(new Rect(42,y+at+15,316,2),lagoon,1);
+            Round(new Rect(136,y+at,128,30),navy,10);
+            Letter(new Rect(141,y+at,118,30),label,16,honey);
+        }
+        Row(53,"ﺮﯾﻮﺼﺗ ﺖﯿﻔﯿﮐ");
+        for(int i=0;i<3;i++){
+            if(Tile(new Rect(47+i*104,y+87,98,42),MobileProfile.All[i].Label,16,preset==i?red:sea)){
+                ApplyProfile(i);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
+            }
+        }
+        Row(144,"ﺵﺯﺮﻟ ﻭ ﺍﺪﺻ");
+        AudioToggle(49,y+181,"ﯽﻘﯿﺳﻮﻣ","scoreOn",ref scoreOn);
+        AudioToggle(153,y+181,"ﻮﮕﺘﻔﮔ","dialogueOn",ref dialogueOn);
+        AudioToggle(257,y+181,"ﺎﻫ ﻩﻮﻠﺟ","fxOn",ref fxOn);
+        AudioToggle(49,y+239,"ﻂﯿﺤﻣ","ambientOn",ref ambientOn);
+        AudioToggle(153,y+239,"ﺎﻤﻨﻫﺍﺭ","guideOn",ref guideOn);
+        if(Tile(new Rect(257,y+239,94,44),"ﺵﺯﺮﻟ",15,buzz?sea:navy))ToggleBuzz();
+        Round(new Rect(267,y+302,12,12),sea,6);
+        Letter(new Rect(124,y+292,138,30),"ﻦﺷﻭﺭ ﯽﻨﻌﯾ ﯼﺍ ﻩﺯﻭﺮﯿﻓ",14,cream);
+        Row(331,"ﯽﺻﻮﺼﺧ ﻢﯾﺮﺣ");
+        BetaPanel(y+371);
+        GUI.matrix=saved;
     }
     void DrawMenu(float top,float bottom){
         if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
@@ -121,54 +107,53 @@ public sealed partial class ChaseGame {
             if(book){JournalView(top,bottom);return;}
             if(dressing||upgrades){Boutique(top,bottom);return;}
         }
-        if(!Panel&&Event.current.type==EventType.Repaint){
-            var matrix=GUI.matrix;
-            GUIUtility.RotateAroundPivot(-5+1.6f*Mathf.Sin(Time.time*2),new Vector2(200,top+74*k));
-            GUI.DrawTexture(new Rect(41,top,326,145*k),crestStamp);
-            EmblemAt(flowerStamp,75,top+71*k,28*k);
-            EmblemAt(flowerStamp,332,top+71*k,28*k);
-            Relief(new Rect(34,top+8*k,340,69*k),"ﯽﯾﺎﭙﻣﺩ",(int)(49*k),cream);
-            Relief(new Rect(30,top+61*k,340,69*k),"ﻩﺪﻧﺮﭘ",(int)(53*k),honey);
-            GUI.matrix=matrix;
-        }
         if(records){
             float height=Mathf.Min(440,bottom-top-80),start=(top+bottom-height+55)*.5f;
             Card(new Rect(29,start,342,height));
+            Symbol(1,64,start+27,49);
             Letter(new Rect(36,start+6,328,44),Digits(best)+"   "+Labels.Best,25,honey);
             float row=(height-64)/Run.PowerCount;
             for(int i=0;i<Run.PowerCount;i++){
                 float y=start+53+i*row;
+                if(i%2==0)Round(new Rect(41,y+1,318,row-2),lagoon,12);
                 int n=progress[i],level=Run.Rank(n);
                 Letter(new Rect(191,y,168,row),powerNames[i],18,tints[i]);
                 Letter(new Rect(111,y,76,row),Digits(level)+"  ﺢﻄﺳ",16,cream);
-                Letter(new Rect(38,y,73,row),Digits(n)+" / "+Digits(n<3?3:8),16,honey);
+                Letter(new Rect(38,y,73,row),level==3?"ﻞﻣﺎﮐ":Digits(n)+" / "+Digits(n<3?3:8),16,honey);
             }
 
             return;
         }
-        if(options){
-            float y=(bottom+top)*.5f-148;
-            Card(new Rect(36,y,328,296));
-            Letter(new Rect(48,y+7,304,42),"ﺕﺎﻤﯿﻈﻨﺗ",25,honey);
-            if(Tile(new Rect(52,y+58,142,55),MobileProfile.All[preset].Label+" • ﺖﯿﻔﯿﮐ",16,sea)){
-                ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
-            }
-            if(Tile(new Rect(206,y+58,142,55),buzz?Labels.BuzzOn:Labels.BuzzOff,17,sea))ToggleBuzz();
-            AudioToggle(49,y+134,"ﯽﻘﯿﺳﻮﻣ","scoreOn",ref scoreOn);
-            AudioToggle(153,y+134,"ﻮﮕﺘﻔﮔ","dialogueOn",ref dialogueOn);
-            AudioToggle(257,y+134,"ﺎﻫﺍﺪﺻ","fxOn",ref fxOn);
-            BetaPanel(y+202);
-
-            return;
+        if(options){SettingsPanel(top,bottom);return;}
+        float clock=Time.unscaledTime;
+        Purse(268,top+3);
+        if(Medallion(0,32,top+23,45)){options=true;return;}
+        if(Tile(new Rect(69,top+4,104,37),Digits(journal.Level)+"   ﺢﻄﺳ",15,sea)){book=true;tab=1;profileRunner=locker.Runner;profilePage=true;return;}
+        Symbol(4,77,top+20,46);
+        float width=322*Mathf.Min(1,k+.06f);
+        if(Event.current.type==EventType.Repaint){
+            var matrix=GUI.matrix;
+            GUIUtility.RotateAroundPivot(-2+1.3f*Mathf.Sin(clock*1.65f),new Vector2(200,top+110*k));
+            GUI.DrawTexture(new Rect(200-width/2,top+44+3*Mathf.Sin(clock*2),width,width/2),titleArt);
+            GUI.matrix=matrix;
         }
-        Purse(267,top+150*k);
-        if(Tile(new Rect(12,top+148*k,100,39),"ﺕﺎﻤﯿﻈﻨﺗ",16,sea)){options=true;return;}
-        if(Tile(new Rect(127,top+148*k,126,39),"ﻩﺎﮕﺷﺎﺑ",17,red)){book=true;tab=0;return;}
-        if(journal.boxes>0||!journal.Taken(0))EmblemAt(flowerStamp,247,top+149*k,22+2*Mathf.Sin(Time.time*4));
-        if(MenuKey(KeyRect(0,bottom,k),Labels.Play,(int)(40*k)))Begin();
-        if(MenuKey(KeyRect(1,bottom,k),"",16)){dressing=true;entered=Time.unscaledTime;}
-        Icon(KeyRect(1,bottom,k),false);Icon(KeyRect(2,bottom,k),true);
-        if(MenuKey(KeyRect(2,bottom,k),"",17))records=true;
+        float low=bottom-53*k-16;
+        float middle=low-120*k;
+        if(Medallion(3,40,middle,54,"ﻪﻧﺍﺯﻭﺭ")){book=true;tab=0;return;}
+        if(journal.boxes>0||!journal.Taken(0)){
+            Round(new Rect(53,middle-34,18,18),red,9);
+            Letter(new Rect(53,middle-35,18,18),"!",15,cream);
+        }
+        if(Medallion(8,360,middle,54,"ﺎﻘﺗﺭﺍ")){upgrades=true;entered=clock;return;}
+        if(Medallion(7,40,middle-82,54,"ﻩﺭﺍﻮﻨﺸﺟ")){book=true;tab=4;return;}
+        if(Medallion(4,360,middle-82,54,"ﺖﺑﺎﻗﺭ")){book=true;tab=3;return;}
+        float pulse=2*Mathf.Sin(3*clock);
+        Round(new Rect(85-pulse,low-42*k-pulse,230+pulse*2,88*k+pulse*2),new Color(1,.82f,.24f,.28f),38*k);
+        if(Tile(new Rect(92,low-38*k,216,76*k),Labels.Play,(int)(39*k),red)){Begin();return;}
+        EmblemAt(flowerStamp,118,low,21*k);
+        EmblemAt(flowerStamp,282,low,21*k);
+        if(Medallion(5,46,low-4,65,"ﺎﻫ ﻩﺪﻧﻭﺩ")){dressing=true;entered=clock;return;}
+        if(Medallion(1,354,low-4,65,"ﺎﻫﺩﺭﻮﮐﺭ"))records=true;
     }
     void ToggleBuzz(){
         buzz=!buzz;PlayerPrefs.SetInt("buzz",buzz?1:0);PlayerPrefs.Save();

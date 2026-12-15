@@ -5,7 +5,7 @@ namespace Tehran {
 // Original six-eight piece "Koocheh". Rendered in the editor, never in the audio callback.
 public static class TehranScore {
     public const int Rate=24000;
-    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd","Splash","Santur","Skid","Sandal","Heel","Tile","RemoteClick","Underpass","BazaarBell"};
+    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd","Splash","Santur","Skid","Sandal","Heel","Tile","RemoteClick","Underpass","BazaarBell","Rise","Stay","Duck","StreetAir","CourtyardWater","CoinBell"};
     const double Tau=2*Math.PI;
     static double S(double cycles)=>Math.Sin(Tau*cycles);
     static double Env(double t,double d)=>Math.Min(1,t/.004)*Math.Min(1,(d-t)/.028);
@@ -22,6 +22,7 @@ public static class TehranScore {
         double duration=name switch{
             "Koocheh" or "Pursuit" or "Santur"=>16,"Skid"=>.43,"Underpass"=>.76,"BazaarBell"=>1.24,"Wind" or "Fountain" or "Crowd"=>4,
             "Splash"=>.94,"Engine"=>1.65,"Bird"=>1.08,"Laugh"=>.69,"Breath"=>.55,"Effort"=>.26,
+            "Rise" or "Stay" or "Duck"=>.39,"StreetAir"=>12,"CourtyardWater"=>8,"CoinBell"=>.26,
             "Horn"=>.44,"Chime"=>.85,"Wheel"=>.36,_=>.14};
         var a=new float[(int)(Rate*duration)];
         void Mix(double start,double length,double amp,Func<double,double> wave){
@@ -39,7 +40,40 @@ public static class TehranScore {
                     Math.Exp(-11*t)*(.34*S(3.008*x)+.15*S(5.015*x)+.14*Noise()));
             });
         }
-        if(name=="Santur"){
+        if(name=="Rise"||name=="Duck"||name=="Stay"){
+            // Ascending and descending reed-like phrases, or two muted wood taps.
+            for(int j=0;j<2;j++){
+                double hz=name=="Stay"?245:name=="Rise"?(j==0?530:890):(j==0?710:355);
+                double decay=name=="Stay"?26:13;
+                Mix(j*.125,.26,.56,t=>Math.Exp(-decay*t)*(S(hz*t)+.21*S(2.01*hz*t)+.35*Noise()*Math.Exp(-75*t)));
+            }
+        }else if(name=="CoinBell"){
+            Mix(0,.26,.45,t=>Math.Exp(-21*t)*(S(1190*t)+.31*S(1788*t)+.16*S(3203*t)));
+        }else if(name=="CourtyardWater"){
+            double mid=0,baseFlow=0;
+            Mix(0,duration,.39,t=>{
+                mid+=.36*(Noise()-mid);baseFlow+=.09*(mid-baseFlow);
+                return (mid-baseFlow)*(.61+.09*S(.5*t)+.055*S(1.875*t));
+            });
+            for(int j=0;j<310;j++){
+                double hz=560+1200*rng.NextDouble();
+                Mix(rng.NextDouble()*duration,.084,.085,t=>S(hz*t*(1+t*2))*Math.Exp(-66*t));
+            }
+        }else if(name=="StreetAir"){
+            double slow=0,fast=0;
+            Mix(0,duration,.8,t=>{
+                fast+=.081*(Noise()-fast);slow+=.022*(fast-slow);
+                return slow*.67+(fast-slow)*(.14+.035*S(.25*t));
+            });
+            for(int car=0;car<3;car++){
+                double hz=74+17*car,tires=0;
+                Mix(1+car*4,4,.16,t=>{
+                    tires+=.22*(Noise()-tires);
+                    double p=hz*t-2*t*t;
+                    return (tires+.17*S(p)+.1*S(2.01*p))*Math.Pow(Math.Sin(Math.PI*t/4),4);
+                });
+            }
+        }else if(name=="Santur"){
             // Paired hammered strings answer the lead in the second half of each bar.
             for(int i=0;i<Tune.Length;i++){
                 int note=Tune[i];

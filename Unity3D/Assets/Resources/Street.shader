@@ -7,6 +7,7 @@ Shader "Tehran/Street"
         _Jersey("Jersey", Color) = (1,1,1,1)
         _Style("Style", Float) = 0
         _Runner("Runner", Float) = 0
+        _Parent("Expression", Float) = 0
         _Character("Character", Float) = 0
         _Water("Pool water", Float) = 0
         _Metal("Glazed", Float) = 0
@@ -30,13 +31,14 @@ Shader "Tehran/Street"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            TEXTURE2D(_ParentFaces); SAMPLER(sampler_ParentFaces);
             TEXTURE2D(_Mountains); SAMPLER(sampler_Mountains);
             TEXTURE2D(_ShadeMap); SAMPLER(sampler_ShadeMap);
             float _WorldOffset;
             float4 _TehranLight;
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _Jersey;
-                half _Style, _Runner, _Ghost, _Masonry, _Lacquer;
+                half _Parent, _Style, _Runner, _Ghost, _Masonry, _Lacquer;
                 half _Sky, _Character, _Lid, _Water, _Metal, _Street, _Jewel;
             CBUFFER_END
             half _ChaseDetail, _Sprint;
@@ -65,6 +67,19 @@ Shader "Tehran/Street"
                     return half4(.06,.85,1.3,1);
                 }
                 half3 albedo=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).rgb*i.color;
+                if(_Parent>.5){
+                    // Register each face to the eye line in its original turnaround.
+                    float2 xy=float2(i.uv.x,1-i.uv.y)*float2(1536,1024);
+                    bool mum=_Parent<1.5;
+                    float2 d=xy-(mum?float2(296,128):float2(295,105));
+                    if(mum)d=float2(.973*d.x-.23*d.y,.23*d.x+.973*d.y);
+                    float2 uv=d*(mum?float2(3.96,4.1):float2(3.16,3.54))+(mum?float2(462,387):float2(1331,343));
+                    float2 mask=d/(mum?float2(76,76):float2(102,110));
+                    mask.y-=mum?0:.14;
+                    half coverage=1-smoothstep(.78,1,length(mask));
+                    half3 face=SAMPLE_TEXTURE2D(_ParentFaces,sampler_ParentFaces,float2(uv.x/1774,1-uv.y/887)).rgb;
+                    albedo=lerp(albedo,face*i.color,coverage);
+                }
                 half dusk=_TehranLight.x, night=_TehranLight.y;
                 half3 haze=lerp(lerp(half3(1,.84,.68),half3(.98,.42,.23),dusk),half3(.065,.092,.21),night);
                 if(_Sky>.5){
@@ -197,7 +212,13 @@ Shader "Tehran/Street"
                     half pool=saturate(1-dot(delta,delta)*.115);
                     rgb+=albedo*half3(.63,.28,.09)*pool*pool*night*saturate(1-i.world.y*.24);
                 }
-                return half4(lerp(rgb,haze,.91*smoothstep(18,62,dist)),1);
+                // Cooler skylight in recesses, luminous warm sun on the roofline.
+                half key=saturate(dot(n,sun.direction))*sun.shadowAttenuation;
+                rgb*=lerp(half3(.94,.985,1.055),half3(1.052,1.012,.975),key);
+                half scatter=pow(saturate(dot(-eye,sun.direction)),8)*(1-night);
+                rgb+=half3(.16,.085,.025)*scatter*smoothstep(6,37,dist);
+                rgb*=1-.085*dot(screen-.5,screen-.5);
+                return half4(lerp(rgb,haze,.83*smoothstep(14,65,dist)),1);
             }
             ENDHLSL
         }

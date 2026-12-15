@@ -13,7 +13,7 @@ public static class ChaseSetup {
     [InitializeOnLoadMethod]
     static void Boot(){
         EditorApplication.delayCall+=()=>{
-            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Stage+"sfx-click.ogg")||!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"sound-Koocheh.wav"))
+            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Stage+"sfx-click.ogg")||!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"sound-Koocheh.wav")||!File.Exists(Stage+"Parents.bytes"))
                 &&!UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) Prepare();
         };
     }
@@ -33,6 +33,9 @@ public static class ChaseSetup {
         foreach(string name in new[]{"Ali/Ali","Family/Mum","Family/Dad","Family/Slipper","Alley/Tehran"})
             Copy("Art/"+name+".glb",Path.GetFileName(name)+".bytes");
         foreach(string name in new[]{"coin","pot","ball"})Copy("Unity3D/Assets/Resources/"+name+".glb",name+".bytes");
+        Copy("Art/UI/Title.png","Title.bytes");
+        Copy("Art/UI/Symbols.png","Symbols.bytes");
+        Copy("Art/UI/Parents.jpg","Parents.bytes");
         Copy("Art/Ali/AliPaint.png","AliAtlas.bytes");
         Copy("Art/Alley/sky.png","sky.png");
         foreach(string name in new[]{"click","kick","coin","jump","land","whoosh","hit","nearmiss","windup","gameover"})
@@ -98,8 +101,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.39.0";
-        PlayerSettings.Android.bundleVersionCode=3900;
+        PlayerSettings.bundleVersion="0.39.1";
+        PlayerSettings.Android.bundleVersionCode=3901;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -219,7 +222,7 @@ public static class ChaseSetup {
                     var map=renderer.sharedMaterial.GetTexture("_MainTex");
                     valid=map&&map.width>1&&map.height>1;
                     if(name=="Ali"){
-                        valid=valid&&map.width==1774&&map.height==887;
+                        valid=valid&&renderer.sharedMesh.blendShapeCount==11&&map.width==1774&&map.height==887;
                         var mat=renderer.sharedMaterial;
                         for(int style=0;style<Locker.Shirts;style++){
                             actor.Dress(Color.cyan,style,1);
@@ -239,7 +242,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.39.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.39.1.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

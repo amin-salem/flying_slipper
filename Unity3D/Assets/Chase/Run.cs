@@ -22,6 +22,10 @@ public sealed partial class Run {
     public bool Capturing => !Alive && Capture<1.35f;
     public float Stumble => immune>.35f?(float)Math.Sin(Math.PI*(.88f-immune)/.53f):0;
     public static float Pace(double meters)=>(float)(7.6+6.6*(1-Math.Exp(-(meters-9*(1-Math.Exp(-meters/32)))/450)));
+    public static int ActionSign(Kind kind)=>Course.Overhead(kind)?3:kind==Kind.High?2:
+        kind==Kind.Low||kind==Kind.Gap?1:0;
+    public static float ArcadePace(double meters)=>(float)(9.6+5.9*(1-Math.Exp(-meters/290)));
+    readonly bool arcade;
     float pace=7.6f, skateSpeed=1;
     public float Speed=>pace*(1-.26f*Stumble)*skateSpeed;
     public float CameraSpeed {get;private set;}=7.6f;
@@ -85,10 +89,14 @@ public sealed partial class Run {
     public float Slip {get; private set;}
     public RaceTrack Track;
     public readonly Motion Body=new Motion();
-    public Run(int seed=0,int[] progress=null,bool powers=true,bool festival=false,int mastery=0){
+    public Run(int seed=0,int[] progress=null,bool powers=true,bool festival=false,int mastery=0,bool arcade=false,int runner=-1){
+        this.arcade=arcade;
+        if(arcade)pace=CameraSpeed=ArcadePace(0);
         Festival=festival;
         Signal+=cue=>Body.CueAt(cue,this);
         PowersEnabled=powers&&!festival;
+        if(PowersEnabled&&runner>=0&&runner<Locker.Runners)
+            remaining[(int)Signature(runner)]=5;
         Mastery=PowersEnabled?Math.Clamp(mastery,0,3):0;
         if(progress!=null)for(int j=0;j<Math.Min(PowerCount,progress.Length);j++)collected[j]=Math.Clamp(progress[j],0,8);
         Seed=seed;InitFamily();
@@ -236,7 +244,7 @@ public sealed partial class Run {
         }
         double previousDistance=Distance;
         float priorY=Y,priorX=X,priorSlide=Slide;
-        pace=Pace(Distance);
+        pace=arcade?ArcadePace(Distance):Pace(Distance);
         skateSpeed+=Math.Clamp(Boost-skateSpeed,-dt*.72f,dt*1.85f);
         CameraSpeed+=(Speed-CameraSpeed)*(1-(float)Math.Exp(-dt*9));
         if(Chain>0&&(ChainTime-=dt)<=0)BreakChain();

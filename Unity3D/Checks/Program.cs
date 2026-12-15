@@ -135,10 +135,20 @@ Console.WriteLine($"{layouts.Count} street orders, canopy bindings, football mes
 // Discover the open lane from the actual spawned markers, independently of Course.
 var seen=new HashSet<Kind>();
 var orders=new HashSet<string>();
+Require(Run.ActionSign(Kind.Low)==1&&Run.ActionSign(Kind.Gap)==1&&Run.ActionSign(Kind.High)==2&&
+    Run.ActionSign(Kind.Rug)==3&&Run.ActionSign(Kind.Laundry)==3&&Run.ActionSign(Kind.Truck)==3&&Run.ActionSign(Kind.Pot)==0,"cue mapping");
+Require(Run.ArcadePace(0)>Run.Pace(0)&&Run.ArcadePace(200)>Run.ArcadePace(100)&&Run.ArcadePace(3000)<15.51f,"pace");
+Require(Enumerable.Range(0,5).Select(Run.Signature).Distinct().Count()==5,"distinct perks");
+for(int id=0;id<5;id++){
+    var start=new Run(arcade:true,runner:id);
+    var perk=Run.Signature(id);
+    Require(start.Left(perk)==5&&start.Collected(perk)==0&&!new Run(powers:false,runner:id).Active(perk)&&!new Run(festival:true,runner:id).Active(perk),"starter isolation");
+}
+foreach(bool arcade in new[]{false,true})
 foreach(bool enabled in new[]{false,true}){
 int picked=0;
 for(int seed=1;seed<=64;seed++){
-    var sim=new Run(seed,Enumerable.Repeat(seed%3==0?8:seed%3==1?3:0,Run.PowerCount).ToArray(),enabled);
+    var sim=new Run(seed,Enumerable.Repeat(seed%3==0?8:seed%3==1?3:0,Run.PowerCount).ToArray(),enabled,arcade:arcade,runner:arcade?seed%5:-1);
     sim.Picked+=_=>picked++;
     int fps=new[]{12,30,60,120}[(seed-1)%4];
     void Until(double target){
@@ -650,7 +660,7 @@ for(int theme=0;theme<4;theme++){
     Require(s.festivalBest==0&&s.FestivalReward(s.day,999)==s.Prize,"next day");
 }
 for(int seed=1;seed<=64;seed++){
-    var tour=new Run(seed,festival:true);
+    var tour=new Run(seed,festival:true,arcade:true);
     Require(!tour.PowersEnabled&&tour.Drops.All(d=>d.Done),"power-free festival");
     void Reach(double at){while(tour.Distance<at){Require(tour.Alive,"festival route");tour.Advance(1d/60);}}
     void Change(int target){while(tour.Lane!=target)tour.Input(tour.Lane<target?Move.Right:Move.Left);}

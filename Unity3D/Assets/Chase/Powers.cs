@@ -11,6 +11,9 @@ public sealed class Pickup {
 }
 
 public sealed partial class Run {
+    public static Power Signature(int runner)=>runner switch{
+        1=>Power.Skates,2=>Power.Cushion,3=>Power.Star,4=>Power.Football,_=>Power.Magnet
+    };
     public const int PowerCount=7;
     static readonly float[] Seconds={8,4,12,5,6,9,6};
     readonly float[] remaining=new float[PowerCount];

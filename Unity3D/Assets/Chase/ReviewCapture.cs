@@ -8,7 +8,7 @@ public sealed partial class ChaseGame {
         const string dir="Builds/review/";
         Directory.CreateDirectory(dir);
         view.aspect=9f/16;
-        Start();
+        InitializeScene();
         // Camera.Render in this synchronous editor loop reuses the same engine
         // frame. Explicitly skin each pose for capture only. Android uses the
         // normal animation/player loop and never creates these temporary meshes.
@@ -44,7 +44,6 @@ public sealed partial class ChaseGame {
                 RenderTexture.ReleaseTemporary(target);DestroyImmediate(rgb);
             }
         }
-        foreach(var key in menuKeys)key.gameObject.SetActive(false);
         emblem.gameObject.SetActive(false);
         // Warm up URP before reading the opening frame on a headless editor.
         view.targetTexture=RenderTexture.GetTemporary(360,640,24);
@@ -60,25 +59,25 @@ public sealed partial class ChaseGame {
         opening=-1;
         foreach(string fx in new[]{"sound-Splash.wav","sound-Laugh.wav","sfx-kick.ogg","family-Close.ogg"})
             File.Copy("Assets/Resources/Staged/"+fx,dir+fx,true);
-        for(int outfit=3;outfit<=4;outfit++){
-            dressing=true;previewRunner=outfit;previewShirt=outfit+2;Preview();
+        for(int outfit=0;outfit<=4;outfit++){
+            dressing=true;previewRunner=outfit;previewShirt=0;Preview();
             Present();Capture("wardrobe-"+outfit,true);
         }
         dressing=false;RestoreLook();
         yard.gameObject.SetActive(false);ready=false;
-        run=new Run(42,powers:false);
+        run=new Run(42,powers:false,arcade:true);
         // Repeatable double-back and escape, rendered with the gameplay camera.
         for(int frame=0;frame<90;frame++){
             if(frame==2||frame==13)run.Input(Move.Right);
             if(frame==6)run.Input(Move.Left);
-            if(frame==35)run.Input(Move.Jump);
+            if(frame==26)run.Input(Move.Jump);
             if(frame==49){run.Input(Move.Left);run.Input(Move.Left);}
             run.Advance(1d/15);Present();
             Capture("pursuit-"+frame.ToString("D4"),false);
         }
         foreach(string name in new[]{"Pursuit","Santur","Skid","Heel","Sandal","Tile","Underpass"})
             File.Copy("Assets/Resources/Staged/sound-"+name+".wav",dir+name+".wav",true);
-        run=new Run(42,powers:false);
+        run=new Run(42,powers:false,arcade:true);
         int tick=0,index=0;
         int parkour=0;
         void To(double distance){
@@ -108,7 +107,7 @@ public sealed partial class ChaseGame {
             if(route.JumpAgain){To(d+43-.4*run.Speed);run.Input(Move.Jump);}
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
-        run=new Run(42,festival:true);tick=0;
+        run=new Run(42,festival:true,arcade:true);tick=0;
         for(holiday=1;holiday<=3;holiday++){
             Present();Capture("celebration-"+holiday,true);
         }

@@ -13,18 +13,20 @@ public sealed class Cast {
     Material facePaint;
     readonly List<(Transform bone,Quaternion rest,float weight,int side,int digit)> fingers=new List<(Transform,Quaternion,float,int,int)>();
     public void Dress(Color shirt,int style,int runner){
+        for(int id=1;id<=4;id++)portrait.SetBlendShapeWeight(6+id,id==runner?100:0);
         facePaint.SetColor("_Jersey",shirt);
         facePaint.SetFloat("_Style",style);
         facePaint.SetFloat("_Runner",runner==2?.4f:runner==3?.76f:runner==4?.24f:runner);
     }
     public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0,bool tethered=false,Motion body=null){
         if(!portrait)return;
+        if(actor>0)tension=Mathf.Max(.78f,tension);
         float blink=CharacterMotion.Blink(time,actor);
         facePaint.SetFloat("_Lid",Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,.95f,blink)));
         portrait.SetBlendShapeWeight(0,100*blink);
         portrait.SetBlendShapeWeight(1,100*Mathf.Clamp01(.14f+.11f*Mathf.Sin(time*2.7f)+reaction)*(1-blink));
         float smile=Mathf.Clamp01(.63f+.21f*Mathf.Sin(time*1.95f+actor)-.48f*tension+.12f*talk);
-        portrait.SetBlendShapeWeight(2,100*smile);
+        portrait.SetBlendShapeWeight(2,actor==0?100*smile:0);
         float effort=body==null?0:body.Drive;
         float breath=effort*(.12f+.07f*Mathf.Sin(6.7f*time));
         float startled=body==null?0:.46f*body.Impact+.25f*body.Look;
@@ -77,6 +79,25 @@ public sealed class Cast {
         mesh.AddBlendShapeFrame("Jaw",100,mouth,null,null);
         mesh.AddBlendShapeFrame("Cloth",100,hem,null,null);
         mesh.AddBlendShapeFrame("Squint",100,squint,null,null);
+        if(actor==0){
+            // Distinct bind-space profiles, with the original joint chain and paint.
+            for(int id=1;id<=4;id++){
+                var delta=new Vector3[n];
+                float width=id==1?-.10f:id==2?.115f:id==3?-.05f:.055f;
+                float height=id==1?.075f:id==2?-.065f:id==3?.115f:-.03f;
+                for(int j=0;j<n;j++){
+                    var p=points[j];
+                    float head=Mathf.InverseLerp(1.05f,1.18f,p.y);
+                    float jaw=Mathf.Clamp01(1-Mathf.Abs(p.y-1.21f)*8)*head;
+                    float chest=Mathf.Clamp01(1-Mathf.Abs(p.y-.91f)*4);
+                    float nose=Mathf.Clamp01(1-Vector2.Distance(new Vector2(p.x,p.y),new Vector2(0,1.30f))*19)*Mathf.Clamp01(-p.z*6);
+                    float curl=masks[j].x*(id==3?.028f*Mathf.Sin(p.x*34+p.z*6):id==2?-.038f:id==1?-.022f:.008f);
+                    delta[j]=new Vector3(p.x*(width*head+(id==4?.12f:-.035f)*jaw+width*chest*.65f),
+                        (p.y-1.26f)*head*height+curl,p.z*(width*chest+.45f*width*head)-nose*(id==2?.014f:id==3?.008f:-.004f));
+                }
+                mesh.AddBlendShapeFrame("Runner"+id,100,delta,null,null);
+            }
+        }
         mesh.RecalculateBounds();
     }
     readonly List<Curve> curves=new List<Curve>();
@@ -180,7 +201,7 @@ public sealed class Cast {
                     if(actor>=0&&(string)d["materials"][(int)p["material"]]["name"]=="Paint"){
                         Sculpt(mesh);portrait=r;
                         facePaint=materials[(int)p["material"]];
-                        facePaint.SetFloat("_Character",1);
+                        facePaint.SetFloat("_Character",1);facePaint.SetFloat("_Parent",actor);
                     }
                     r.bones=bones;r.sharedMesh=mesh;r.rootBone=bones[0];r.localBounds=new Bounds(Vector3.zero,Vector3.one*5);
                     renderer=r;

@@ -18,7 +18,7 @@ public sealed partial class ChaseGame {
     }
     void BuildYard(){
         yard=Group("Grandmother's courtyard",transform,Vector3.zero);
-        BuildKeys();
+        DressYard();
         emblem=Instantiate(props[0],yard);
         emblem.name="Flying slipper emblem";
         foreach(var r in emblem.GetComponentsInChildren<Renderer>()){
@@ -114,8 +114,8 @@ public sealed partial class ChaseGame {
             Aim(ali[j==0?"Lower-1":"Lower1"],V(-side*.65f,-.53f,.8f),1);
         }
         float push=launch<0?0:Ease(launch,0,.5f);
-        view.transform.position=V(.035f*Mathf.Sin(time*.63f),1.78f,-5.22f+.4f*push);
-        view.transform.rotation=Quaternion.Euler(8.7f,0,0);
+        view.transform.position=V(.109f*Mathf.Sin(time*.63f),1.78f,-5.22f+.4f*push+.052f*Mathf.Cos(time*.7f));
+        view.transform.rotation=Quaternion.Euler(8.7f,-1.02f*Mathf.Sin(time*.63f),0);
         float fit=2*Mathf.Atan(.166f/Mathf.Max(.28f,view.aspect))*Mathf.Rad2Deg;
         view.fieldOfView=Mathf.Max(41,fit)-2*push;
         if(dressing){
@@ -123,13 +123,7 @@ public sealed partial class ChaseGame {
             view.transform.position=V(-.17f,1.58f,-4.65f);
             view.transform.rotation=Quaternion.Euler(5,0,0);
         }
-        emblem.gameObject.SetActive(!Panel);
-        PositionKeys();
-        float unit=Screen.width/400f;
-        float y=Screen.safeArea.yMax-unit*(62+4*Mathf.Sin(2*time));
-        emblem.position=view.ScreenToWorldPoint(V(57*unit,y,1));
-        emblem.rotation=view.transform.rotation*Quaternion.Euler(-54,0,-49+4*Mathf.Cos(2*time));
-        emblem.localScale=Vector3.one*(1.55f*view.aspect*Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f));
+        emblem.gameObject.SetActive(false);
     }
 }
 }

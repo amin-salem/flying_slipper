@@ -27,11 +27,10 @@ public sealed partial class ChaseGame {
             voice.pitch=1;voice.panStereo=-.18f;voice.volume=.89f;
             voice.clip=phrases[Line.Close];voice.Play();music.volume=.08f;
         }
-        if(Cross(2.15f))runnerFx.PlayOneShot(bank["Laugh"],.24f);
+        if(Cross(2.15f))runnerFx.PlayOneShot(bank["Skid"],.29f);
         if(opening>=Cinematics.OpeningLength)EndOpening();
     }
     void OpeningPose(float t){
-        foreach(var key in menuKeys)key.gameObject.SetActive(false);
         emblem.gameObject.SetActive(false);
         float flight=Cinematics.BallFraction(t);
         float entry=t-Cinematics.SplashAt;
