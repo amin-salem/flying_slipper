@@ -25,14 +25,16 @@ public sealed partial class ChaseGame {
         Register(Kind.Laundry,details["Wash"]);
         for(Kind k=Kind.Paykan;k<=Kind.Barrier;k++)Register(k,details[k.ToString()]);
         // Every third block occupies the same pool index, even after recycling.
-        Roof=ShowMesh(road[2],Roofscape(),Vector3.zero,Cast.Paint(Color.white));
+        var finish=Cast.Paint(Color.white);
+        finish.SetFloat("_Street",1);finish.SetFloat("_Masonry",1);
+        Roof=ShowMesh(road[2],Roofscape(),Vector3.zero,finish);
         foreach(var node in road[2].GetComponentsInChildren<Transform>())
             if(node.name.StartsWith("Plane tree ")||node.name.StartsWith("Overhanging grapevine")||
                node.name=="Street lamps and overhead services")node.gameObject.SetActive(false);
     }
     static Mesh Roofscape(){
         var m=new StreetMesh();
-        var brick=Paint(0xbc714d);var stone=Paint(0xe4c49c);
+        var brick=Paint(0xbc714d).linear;var stone=Paint(0xe4c49c).linear;
         void Ramp(float start,float end,float y0,float y1){
             float pitch=-Mathf.Atan2(y1-y0,end-start)*Mathf.Rad2Deg;
             float length=Mathf.Sqrt((end-start)*(end-start)+(y1-y0)*(y1-y0));
@@ -41,7 +43,7 @@ public sealed partial class ChaseGame {
             m.Box(tan,center+tilt*V(0,-.085f,0),V(4.44f,.17f,length),pitch);
             for(int j=0;j<14;j++){
                 float z=length*((j+.5f)/14-.5f);
-                m.Box(j%2==0?stone:ivory,center+tilt*V(0,.002f,z),V(4.34f,.014f,length/14-.029f),pitch);
+                m.Box(j%2==0?stone:ivory.linear,center+tilt*V(0,.002f,z),V(4.34f,.014f,length/14-.029f),pitch);
                 if(j%3==0)for(int side=-1;side<=1;side+=2)
                     m.Rod(mint,center+tilt*V(side*.44f,.037f,z-.16f),center+tilt*V(0,.037f,z+.14f),.056f);
             }
@@ -54,6 +56,10 @@ public sealed partial class ChaseGame {
             m.Box(stone,V(0,2.375f,z),V(4.55f,.15f,end-start));
             for(int s=-1;s<=1;s+=2){
                 m.Box(brick,V(2.17f*s,2.575f,z),V(.17f,.25f,end-start));
+                for(float p=start+.25f;p<end;p+=.5f){
+                    m.Box(enamel,V(2.08f*s,2.58f,p),V(.028f,.19f,.43f));
+                    m.Box(sand,V(2.06f*s,2.58f,p),V(.021f,.118f,.118f),45);
+                }
                 m.Box(mint,V(2.17f*s,2.706f,z),V(.195f,.032f,end-start));
             }
             for(int j=-2;j<=2;j++){
@@ -67,7 +73,7 @@ public sealed partial class ChaseGame {
             float x=lane*Run.Width;
             m.Box(tan,V(x,2.328f,32),V(1.19f,.15f,12));
             for(int j=0;j<24;j++)
-                m.Box(j%2==0?stone:ivory,V(x,2.425f,26.25f+j*.5f),V(1.22f,.05f,.487f));
+                m.Box(j%2==0?stone:ivory.linear,V(x,2.425f,26.25f+j*.5f),V(1.22f,.05f,.487f));
         }
         for(int s=-1;s<=1;s+=2){
             for(int j=0;j<7;j++)m.Box(mint,V(s*1.98f,2.39f,26+j*2),V(.08f,1.2f,.08f));

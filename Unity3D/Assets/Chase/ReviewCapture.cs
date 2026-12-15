@@ -28,6 +28,10 @@ public sealed partial class ChaseGame {
         }
         foreach(var key in menuKeys)key.gameObject.SetActive(false);
         emblem.gameObject.SetActive(false);
+        // Warm up URP before reading the opening frame on a headless editor.
+        view.targetTexture=RenderTexture.GetTemporary(360,640,24);
+        view.Render();
+        var warm=view.targetTexture;view.targetTexture=null;RenderTexture.ReleaseTemporary(warm);
         Capture("family",true);
         yard.gameObject.SetActive(false);ready=false;
         run=new Run(42,powers:false);
@@ -38,13 +42,13 @@ public sealed partial class ChaseGame {
                 run.Advance(1d/60);tick++;
                 if(tick%4!=0)continue;
                 Present();
-                if(tick==72||tick==160||tick==480||tick==900)Capture("run-"+tick,true);
-                if(tick<=192||tick>420&&tick<=564||tick>816&&tick<=1008)
+                if(tick==72||tick==160||tick==480||tick==900||tick==1192||tick==1520||tick==1800)Capture("run-"+tick,true);
+                if(tick<=192||tick>420&&tick<=564||tick>816&&tick<=1008||tick>1420&&tick<=1552||tick>1692&&tick<=1824)
                     Capture("frame-"+(index++).ToString("D4"),false);
             }
         }
         void Lane(int lane){for(int j=0;j<2&&run.Lane!=lane;j++)run.Input(lane>run.Lane?Move.Right:Move.Left);}
-        for(int i=0;i<4&&tick<1008;i++){
+        for(int i=0;i<6&&tick<1800;i++){
             int d=i*64;
             var route=new Course(run.Seed,i);
             Lane(route.Entry);To(d+21-.4*run.Speed);run.Input(Move.Jump);To(d+24.5);
@@ -53,7 +57,7 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
-        Debug.Log("Phase 22 review frames "+index);
+        Debug.Log("Phase 24 review frames "+index);
     }
 }
 }

@@ -34,6 +34,12 @@ public sealed partial class ChaseGame {
                 m.Box(cedar,V(s*3.59f,2.4f,z+1.75f),V(.16f,4.8f,4));
                 m.Box(cedar,V(s*2.99f,.42f,z+1.9f),V(1.04f,.84f,3.24f));
                 m.Box(brass,V(s*2.99f,.84f,z+1.9f),V(1.09f,.056f,3.29f));
+                m.Rod(brass,V(s*3.27f,3.96f,z+.21f),V(s*3.27f,3.96f,z+3.38f),.055f);
+                for(int k=0;k<11;k++){
+                    var stripe=(k%2==0?sand:(s>0?enamel:cherry.linear));
+                    m.Box(stripe,V(s*2.99f,4.14f,z+.31f+k*.29f),V(1.11f,.05f,.29f),0,s*17);
+                    m.Box(stripe,V(s*2.47f,3.91f,z+.31f+k*.29f),V(.05f,.19f,.29f));
+                }
                 for(int k=0;k<5;k++){
                     float p=z+.64f+k*.63f;
                     var dye=(k+variant+j)%3==0?lapis:(k+j)%2==0?enamel:Paint(0xa32c32).linear;
@@ -41,7 +47,9 @@ public sealed partial class ChaseGame {
                     for(int t=-2;t<=2;t++)
                         m.Box(t%2==0?sand:brass,V(s*3.36f,2.53f+t*.47f,p),V(.032f,.275f,.275f),45);
                     m.Orb(tan.linear,V(2.86f*s,.91f,p),V(.56f,.29f,.55f));
-                    m.Box(k%2==0?amber.linear:cherry.linear,V(2.86f*s,1.087f,p),V(.38f,.19f,.38f),0,0,.15f);
+                    var spice=k%3==0?amber.linear:k%3==1?cherry.linear:pistachio;
+                    m.Orb(spice,V(2.86f*s,1.04f,p),V(.42f,.23f,.43f));
+                    m.Rod(brass,V(2.84f*s,1.14f,p),V(2.78f*s,1.29f,p+.11f),.024f);
                 }
             }
             m.Rod(iron,V(s*1.78f,6.94f,2),V(s*1.78f,5.51f,2),.034f);
@@ -57,6 +65,13 @@ public sealed partial class ChaseGame {
             for(int k=0;k<4;k++){
                 float x=s*(4.6f+k%2*2.6f),z=1+2*k;
                 m.Box(cedar,V(x,1.12f,z),V(.26f,2.24f,.27f));
+                for(int f=0;f<6;f++){
+                    float a=2.4f*f+variant;
+                    var tip=V(x+.87f*Mathf.Cos(a),2.51f+.19f*f,z+.74f*Mathf.Sin(a));
+                    m.Rod(cedar,V(x,1.55f,z),tip,.087f);
+                    for(int k=0;k<7;k++)m.Leaf(k%2==0?leafGreen:pistachio,tip,k%2==0?1:-1,2.8f,a+k);
+                    m.Orb(amber.linear,tip,V(.18f,.18f,.18f));
+                }
                 for(int j=0;j<3;j++)
                     m.Orb(j==2?pistachio:leafGreen*(.78f+j*.14f),V(x,2.37f+j*1.14f+variant*.44f,z),V(2.2f-j*.52f,3.62f,2.13f-j*.45f));
             }
@@ -83,6 +98,12 @@ public sealed partial class ChaseGame {
                 m.Box(j%2==0?enamel:sand,V(2.07f*s,.15f,1+j*2),V(.23f,.31f,2));
                 m.Box(sand,V(4.36f*s,.081f,1+j*2),V(.078f,.015f,1));
             }
+            Balcony(m,s,2.39f,2.15f+variant*3,variant);
+            Balcony(m,s,6.39f,5.45f-variant*3,variant+1);
+            for(int k=0;k<16;k++){
+                float p=.25f+.5f*k;
+                m.Box(k%2==0?sand:variant==0?enamel:cherry.linear,V(s*6.32f,2.1f,p),V(.93f,.07f,.5f),0,s*19);
+            }
             float height=8+variant*3+s;
             m.Box(variant==1?clay:tan.linear,V(7.76f*s,height*.5f,4),V(2,height,8));
             for(int floor=0;floor<height-1;floor+=2){
@@ -101,6 +122,7 @@ public sealed partial class ChaseGame {
     static void Windcatchers(StreetMesh m,int variant){
         for(int s=-1;s<=1;s+=2){
             float x=4.32f*s,z=4+variant*s;
+            RoofGarden(m,s,variant,z);
             m.Box(clay,V(x,1.23f,4),V(3.2f,2.4f,8));
             m.Box(sand,V(x,2.43f,4),V(3.36f,.18f,8));
             m.Box(tan.linear,V(x,4,z),V(1.34f,3.2f,1.34f));
@@ -127,7 +149,7 @@ public sealed partial class ChaseGame {
     }
     void BuildDistricts(){
         var finish=Cast.Paint(Color.white);
-        finish.SetFloat("_Street",1);
+        finish.SetFloat("_Street",1);finish.SetFloat("_Masonry",1);
         var water=Cast.Paint(Color.white);water.SetFloat("_Water",1);
         var channel=new StreetMesh();
         for(int s=-1;s<=1;s+=2)channel.Box(mint,V(s*2.78f,.305f,32),V(1.21f,.018f,64));
@@ -138,6 +160,9 @@ public sealed partial class ChaseGame {
             for(int v=0;v<2;v++){
                 var mesh=DistrictBay(district,v);
                 for(int j=v;j<8;j+=2)ShowMesh(group,mesh,V(0,0,8*j),finish);
+            }
+            if(district==District.Bazaar){
+                HangRugs(group,0,displayRed);HangRugs(group,1,displayBlue);
             }
             if(district==District.Garden)ShowMesh(group,channel.Bake("Garden canals"),Vector3.zero,water);
             group.gameObject.SetActive(false);

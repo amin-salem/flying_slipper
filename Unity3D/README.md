@@ -1,6 +1,12 @@
-# Flying Slipper · Phases 19 and 20
+# Flying Slipper · Phases 23 and 24
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## 0.24.0 playtest
+
+- Watch Ali accelerate, jump and switch lanes. The hips settle on the supporting foot, the opposite arm drives forward, and the fingers loosen during flight. Hair and fabric react separately to impacts. Mum and Dad use different arm flexion and head movement. Their throwing hands stay attached to the original props.
+- Inspect the folded woven panels, striped market stalls, tiled parapets and rooftop cooler vents. Continue through the orchard and avenue to check fruit trees, window boxes, balconies and traffic reflections. Compare medium and low graphics to check the optional material effects.
+- The editor replays a seeded route for the review artifact. These are off-screen renders without the Persian HUD. Confirm frame pacing, finger poses and lighting on a physical Android phone before release. See [beta instructions](BETA.md) for signing and install precautions.
 
 ## Phases 19 and 20 playtest
 

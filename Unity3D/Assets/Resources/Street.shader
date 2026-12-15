@@ -12,6 +12,8 @@ Shader "Tehran/Street"
         _Metal("Glazed", Float) = 0
         _Jewel("Pickup", Float) = 0
         _Street("Alley", Float) = 0
+        _Masonry("Terrace", Float) = 0
+        _Lacquer("Car clearcoat", Float) = 0
         _Ghost("Ghost", Float) = 0
         _Sky("Unlit", Float) = 0
     }
@@ -34,7 +36,7 @@ Shader "Tehran/Street"
             float4 _TehranLight;
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _Jersey;
-                half _Style, _Runner, _Ghost;
+                half _Style, _Runner, _Ghost, _Masonry, _Lacquer;
                 half _Sky, _Character, _Lid, _Water, _Metal, _Street, _Jewel;
             CBUFFER_END
             half _ChaseDetail, _Sprint;
@@ -93,6 +95,21 @@ Shader "Tehran/Street"
                         albedo*=1+edgeShade*1.35;
                     }
                 }
+                // Project the lime joints in street coordinates. Each 64 m
+                // repeat contains an integer number of paving slabs.
+                if(_Masonry>.5 && _ChaseDetail>.2 && albedo.r>albedo.b*1.28){
+                    float z=i.world.z+_WorldOffset;
+                    float2 cell=abs(n.y)>.75 ? float2(i.world.x*2,z*2) :
+                        float2((abs(n.x)>.6?z:i.world.x)*2.5,i.world.y*6);
+                    cell.x+=.5*fmod(abs(floor(cell.y)),2);
+                    float2 local=frac(cell);
+                    float2 edge=min(local,1-local);
+                    float2 aa=clamp(fwidth(cell),.001,.4);
+                    float2 joint=smoothstep(.024-aa,.024+aa,edge);
+                    half grain=frac(52.982*frac(dot(floor(cell),float2(.06711,.00584))));
+                    half nearFade=1-smoothstep(7,22,i.world.z);
+                    albedo*=1+nearFade*((grain-.5)*.13-.24*(1-joint.x*joint.y));
+                }
                 ambient*=aoWall;
                 half preserve=max(_Character,_Jewel);
                 ambient*=lerp(half3(1,1,1),half3(.24,.34,.62),night*(1-.64*preserve));
@@ -140,6 +157,14 @@ Shader "Tehran/Street"
                     half3 surroundings=lerp(half3(.31,.17,.086),sky,horizon);
                     rgb=lerp(rgb,surroundings,(.055+.29*fresnel*fresnel)*max(_Water,_Metal));
                 }
+                if(_Lacquer>.5 && _ChaseDetail>.2){
+                    half shine=pow(saturate(dot(n,SafeNormalize(eye+sun.direction))),64);
+                    half glassMask=saturate((albedo.b-albedo.r)*7);
+                    half strip=1-smoothstep(.02,.13,abs(reflection.y-.23));
+                    rgb+=sun.color*sun.shadowAttenuation*shine*.68;
+                    rgb+=half3(.52,.72,.92)*(.1+.22*glassMask)*strip*(1-.65*night);
+                    rgb*=.76+.24*smoothstep(.12,.55,i.world.y-_ChaseFloor);
+                }
                 if(_Jewel>.5){
                     half stripe=saturate(1-abs(frac(_AlleyTime*.68+i.world.y*.51+i.world.x*.24)-.5)*13);
                     rgb+=half3(1,.66,.2)*(.16+.48*stripe*stripe+.21*fresnel);
@@ -159,6 +184,12 @@ Shader "Tehran/Street"
                 // Warm lantern cores and lit windows stay visible past dusk.
                 half lamp=saturate((albedo.r-1.08)*4)*_Street;
                 rgb+=lamp*half3(1,.49,.11)*(.25+.85*night);
+                // Warm reflected pools under the lamps, strongest at night.
+                if(_Street>.5 && _ChaseDetail>.2){
+                    float2 delta=float2(abs(i.world.x)-2.55,frac((i.world.z+_WorldOffset+2.5)/8)*8-4);
+                    half pool=saturate(1-dot(delta,delta)*.115);
+                    rgb+=albedo*half3(.63,.28,.09)*pool*pool*night*saturate(1-i.world.y*.24);
+                }
                 return half4(lerp(rgb,haze,.91*smoothstep(18,62,dist)),1);
             }
             ENDHLSL

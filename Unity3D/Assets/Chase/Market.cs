@@ -11,6 +11,7 @@ public sealed partial class ChaseGame {
     readonly Dictionary<string,Transform> details=new Dictionary<string,Transform>();
 
     // Baked Unity coordinates. Decode once, then pool and clone the shared meshes.
+    Material displayRed,displayBlue;
     void LoadMarket(){
         var finishes=new Material[7];
         finishes[0]=Cast.Paint(Color.white);
@@ -24,8 +25,9 @@ public sealed partial class ChaseGame {
             textile.anisoLevel=4;
             finishes[i]=Cast.Paint(Color.white,textile);
         }
+        displayRed=finishes[2];displayBlue=finishes[5];
         var lacquer=new Material(finishes[1]);
-        lacquer.SetFloat("_Metal",.82f);
+        lacquer.SetFloat("_Metal",.82f);lacquer.SetFloat("_Lacquer",1);
         var fabric=new Material(finishes[0]);
         fabric.SetFloat("_Metal",.24f);
         for(int i=0;i<3;i++){
