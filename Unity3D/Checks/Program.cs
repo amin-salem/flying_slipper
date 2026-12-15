@@ -673,6 +673,27 @@ foreach(int i in new[]{3,4}){
     Require(saved.Runner==i&&saved.Shirt==i+2,"new wardrobe restore");
 }
 Console.WriteLine("Phase 28 district pooling, 64 festival routes, four goals, daily claims and wardrobe passed");
+foreach(int hz in new[]{24,30,60,90,120}){
+    var flick=new Run(powers:false);
+    flick.Input(Move.Left);flick.Advance(.16);
+    flick.Input(Move.Right);flick.Advance(.05);
+    float x0=flick.X;
+    flick.Input(Move.Right);flick.Advance(.005);
+    Require(flick.X>x0+.045f,"retain lateral momentum");
+    flick.Input(Move.Left);float edgeX=flick.X;
+    for(int i=0;i<hz/4;i++){
+        flick.Advance(1d/hz);
+        Require(flick.X>=edgeX&&flick.X<=0,"bounded reversal");
+        edgeX=flick.X;
+    }
+    Require(flick.X==0,"lane settled");
+}
+{
+    float ax=0,ay=0;
+    Require(Run.Drag(ref ax,ref ay,4,42,1000,Move.Right)==Move.Jump,"short corner");
+    Require(Run.Drag(ref ax,ref ay,-42,0,1000,Move.Right)==null,"reject reversal jitter");
+}
+Console.WriteLine("Phase 33 momentum, counter-steering and swipe corners passed");
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

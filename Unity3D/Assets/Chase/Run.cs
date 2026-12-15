@@ -45,6 +45,11 @@ public sealed partial class Run {
         float dx=x-originX,dy=y-originY;
         float major=Math.Max(Math.Abs(dx),Math.Abs(dy));
         if(major<width*.055f&&Math.Abs(Math.Abs(dx)-Math.Abs(dy))<major*.19f)return null;
+        // A deliberate corner can fire sooner than a complete reversal.
+        if(previous.HasValue&&major>=Math.Max(12,width*.039f)){
+            var corner=Swipe(dx,dy,width,null);
+            if(corner.HasValue&&((int)corner.Value<2)!=((int)previous.Value<2))return corner;
+        }
         return Swipe(dx,dy,width,previous);
     }
     public static bool IsTap(float age,float travel,float width)=>age<=.27f&&travel<Math.Max(12,width*.028f);
@@ -67,6 +72,7 @@ public sealed partial class Run {
     public bool Paused;
     public bool Alive => Hearts>0;
     float panVelocity,liftVelocity;
+    float lateralSpeed,launchSpeed,turnSpan=1;
     float startX, turn=1, buffer, immune, fall;
     int block;
     public readonly int Seed;
@@ -135,8 +141,25 @@ public sealed partial class Run {
             Signal?.Invoke(Cue.Slide);
         }else{
             int target=Math.Max(-1,Math.Min(1,Lane+(m==Move.Left?-1:1)));
-            if(target!=Lane){startX=X;Lane=target;turn=0;}
+            if(target!=Lane)Steer(target);
         }
+    }
+    void Steer(int target){
+        startX=X;Lane=target;turn=0;
+        float delta=Lane*Width-startX;
+        float lanes=Math.Abs(delta)/Width;
+        turnSpan=(.115f-.015f*Math.Clamp((pace-8)/6,0,1))*Math.Clamp((float)Math.Sqrt(lanes),.48f,1.48f);
+        // Monotone cubic with a zero arrival velocity. Keep momentum during a
+        // second flick, but brake immediately if the player changes direction.
+        launchSpeed=Math.Sign(delta)*Math.Clamp(lateralSpeed*Math.Sign(delta),0,3*Math.Abs(delta)/turnSpan);
+    }
+    void Turn(float dt){
+        if(turn<1){
+            float u=turn=Math.Min(1,turn+dt/turnSpan),v=1-u,delta=Lane*Width-startX;
+            X=u==1?Lane*Width:startX+delta*u*u*(3-2*u)+launchSpeed*turnSpan*u*v*v;
+            lateralSpeed=6*delta*u*v/turnSpan+launchSpeed*v*(1-3*u);
+        }
+        Lean+=(Math.Clamp(lateralSpeed/15,-1,1)-Lean)*(1-(float)Math.Exp(-21*dt));
     }
     public void Advance(double seconds){
         while(seconds>1e-8&&!Paused&&(Alive||Capturing)){
@@ -168,9 +191,7 @@ public sealed partial class Run {
         Slip=Math.Max(0,Slip-dt);
         Clean+=dt;
         if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
-        turn=Math.Min(1,turn+dt/(.115f-.015f*Math.Clamp((pace-8)/6,0,1)+.055f*Math.Max(0,Math.Abs(Lane-startX/Width)-1)));
-        X=startX+(Lane*Width-startX)*turn*turn*(3-2*turn);
-        Lean+=(Math.Sign(Lane*Width-startX)*(float)Math.Sin(turn*Math.PI)-Lean)*dt*18;
+        Turn(dt);
         Cinematics.Follow(ref CameraX,ref panVelocity,X,20,dt);
         Slide=Math.Max(0,Slide-dt);Landing=Math.Max(0,Landing-dt);
         Flash=Math.Max(0,Flash-dt);immune-=dt;buffer-=dt;
