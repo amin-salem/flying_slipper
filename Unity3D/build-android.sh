@@ -9,7 +9,7 @@ if [[ ! -x "$editor" ]]; then
 fi
 sdk="${ANDROID_SDK_ROOT:-$(dirname "$editor")/Data/PlaybackEngines/AndroidPlayer/SDK}"
 mkdir -p Builds
-apk=Builds/Flying-Slipper-0.58.0.apk
+apk=Builds/Flying-Slipper-0.59.0.apk
 if [[ -f "$apk" ]]; then mv "$apk" "$apk.previous"; fi
 "$editor" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile Builds/android.log || {
     tail -80 Builds/android.log; exit 1;

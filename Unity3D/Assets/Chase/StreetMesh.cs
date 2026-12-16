@@ -69,7 +69,10 @@ sealed class StreetMesh {
     public Mesh Bake(string name){
         var mesh=new Mesh{name=name};
         mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetTriangles(indices,0);
-        mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        mesh.RecalculateNormals();mesh.RecalculateBounds();
+        // These rigid meshes are only rendered after baking.
+        if(Application.isPlaying)mesh.UploadMeshData(true);
+        return mesh;
     }
 }
 }

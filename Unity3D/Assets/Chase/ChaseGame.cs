@@ -9,7 +9,12 @@ public sealed partial class ChaseGame : MonoBehaviour {
     readonly Grounding[,] feet=new Grounding[3,2];
     readonly Quaternion[] flatFeet=new Quaternion[2];
     Transform sky, pot, coin;
-    readonly Transform[] road = new Transform[3], items = new Transform[Run.Count*3];
+    readonly Transform[] road = new Transform[3], coinPool = new Transform[Run.Count*3];
+    int visibleCoins;
+    static void Visible(Transform node,bool show){
+        var go=node.gameObject;
+        if(go.activeSelf!=show)go.SetActive(show);
+    }
     readonly Cast[] parents=new Cast[2];
     readonly Transform[] props=new Transform[2], shots=new Transform[2];
     readonly string[] legs={"Leg-1","Leg1"}, arms={"Upper-1","Upper1"}, calves={"Calf-1","Calf1"};
@@ -64,6 +69,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         go.GetComponent<Renderer>().sharedMaterial=material;
         return go.transform;
     }
+    readonly FrameWindow window=new FrameWindow();
     readonly FrameBudget budget=new FrameBudget();
     UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset activePipeline;
     static void Discard(UnityEngine.Object target){if(Application.isPlaying)Destroy(target);else DestroyImmediate(target);}
@@ -79,11 +85,20 @@ public sealed partial class ChaseGame : MonoBehaviour {
             unloadPending=false;Resources.UnloadUnusedAssets();
         }
         bool running=opening>=0||launch>=0||(!ready&&!run.Paused&&(run.Alive||run.Capturing));
-        if(!ready&&run.Alive&&!run.Paused)stats?.Frame(Time.unscaledDeltaTime);
+
         int target=running&&!saver?60:30;
         if(Application.targetFrameRate!=target)Application.targetFrameRate=target;
-        if(budget.Sample(Time.unscaledDeltaTime,target==60))
-            activePipeline.renderScale=MobileProfile.All[preset].Scale-.08f*budget.Steps;
+        bool playing=!ready&&run.Alive&&!run.Paused&&launch<0;
+        if(playing&&stats!=null){
+            stats.Frame(Time.unscaledDeltaTime,target);
+            if(window.Add(Time.unscaledDeltaTime,target))
+                Debug.Log($"ChaseFrames target={target} frames={window.Count} ms={window.Millis} p95ms={window.P95} profile={preset} steps={budget.Steps}");
+        }else window.Clear();
+        if(budget.Sample(Time.unscaledDeltaTime,playing?target:0)){
+            var profile=MobileProfile.All[preset];
+            activePipeline.renderScale=profile.Scale-.08f*budget.Steps;
+            activePipeline.shadowDistance=profile.Range*(1-.18f*budget.Steps);
+        }
     }
     int preset;
     Light sun;
@@ -191,9 +206,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
         DressMarket();
         BuildMarket();BuildDistricts();BuildPowers();LoadLocker();LoadJournal();
         run=new Run();
-        for(int j=0;j<items.Length;j++)
-            if(run.Items[j].Kind==Kind.Coin)items[j]=Instantiate(coin,transform);
         coin.gameObject.SetActive(false);
+        // Prewarm four rows. Additional capacity is allocated only if course density grows.
+        for(int j=0;j<24;j++)coinPool[j]=Instantiate(coin,transform);
         PrepareEffects();
         BuildAudio();BuildEnamel();
         foreach(Line line in System.Enum.GetValues(typeof(Line))){
@@ -240,7 +255,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(cue==Cue.Lost){
             if(stats!=null){stats.finished++;SaveStats();}
             newRecord=run.Score>best;finished=Time.unscaledTime;
-            best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);PlayerPrefs.Save();
+            best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);
             CompleteRun();
             foreach(var layer in layers)if(layer.loop)layer.Stop();
             if(newRecord)sounds.PlayOneShot(bank["Chime"],.5f);
@@ -283,7 +298,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         tracking=false;
     }
     void Pause(){
-        if(ready||run==null||!run.Alive)return;
+        if(ready||run==null||!run.Alive||run.Paused)return;
         PlayerPrefs.Save();run.Pause(true);tracking=false;PauseAudio(true);
     }
     void OnApplicationPause(bool paused){if(paused){SaveStats();Pause();}}
@@ -349,8 +364,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         var parent=i==0?run.Mum:run.Dad;
         float tired=1-parent.Energy;
         bool visible=ready||parent.Pressure>0;
-        actor.Root.gameObject.SetActive(visible);shot.gameObject.SetActive(false);
-        if(!visible&&eta>.62f)return;
+        Visible(actor.Root,visible);
+        if(!visible&&eta>.62f){Visible(shot,false);return;}
         int s=i==0?1:-1;
         float phase=parent.Cycle*2*Mathf.PI+i*1.35f, step=Mathf.Sin(phase);
         float stop=Ease(run.Caught,.1f,.82f), stride=1-stop;
@@ -442,16 +457,16 @@ public sealed partial class ChaseGame : MonoBehaviour {
         // Mum searches the pavement while the slipper balances on Ali's head.
         if(!ready&&!run.Alive&&run.Ending==Finale.LostSlipper&&i==0&&run.Caught>.25f){
             float f=Ease(run.Caught,.25f,.76f);
-            prop.gameObject.SetActive(false);shot.gameObject.SetActive(true);
+            Visible(prop,false);Visible(shot,true);
             shot.position=Vector3.Lerp(prop.position,ali["Head"].position+V(0,.39f,0),f)+Vector3.up*(.86f*Mathf.Sin(f*Mathf.PI));
             shot.rotation=Quaternion.Slerp(prop.rotation,Quaternion.Euler(0,20,9),f)*Quaternion.Euler(360*f,0,0);
             shot.localScale=prop.lossyScale;return;
         }
-        prop.gameObject.SetActive(!run.Alive||ready||eta>.62f||eta<-.18f);
-        if(!run.Alive||ready||eta>.62f||eta<-.18f)return;
+        bool released=run.Alive&&!ready&&eta<=.62f&&eta>=-.18f;
+        Visible(prop,!released);Visible(shot,released);
+        if(!released)return;
         float u=1-eta/.62f;
         float arc=i==0?.59f:.19f;
-        shot.gameObject.SetActive(true);
         shot.position=Vector3.LerpUnclamped(prop.position,V(next.Locked?(i==next.Parent?next.Aim:next.OtherAim):run.X,run.Ground+(next.Kind==Kind.High?2.03f:.31f),0),u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*arc);
         shot.rotation=prop.rotation*Quaternion.Euler(i==0?-360*u:-55*u,0,i==0?360*u:90*u);
         shot.localScale=prop.lossyScale*(1+u*.85f);
@@ -618,7 +633,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
             ali.Root.position+=Vector3.up*((floor-lowest)*curl);
         }
         view.fieldOfView=ready?48:Cinematics.Lens(run.CameraSpeed,run.SkateSpeed,body.Trail,run.Focus,trip,caught)-glance;
-        float rebound=Cinematics.Pulse(run.Time-dustAt-.07f,.23f);
+        // Settle the landing in two smooth stages without a camera kick during rolls.
+        float rebound=Cinematics.Pulse(run.Time-dustAt-.07f,.23f)*(1-curl)*(1-caught);
+        rebound=rebound*rebound*(3-2*rebound);
         float bump=run.Flash*Mathf.Sin(run.Time*41)*.066f+.009f*land*Mathf.Sin(run.Time*57);
         float cameraBob=.011f*Mathf.Cos(run.Stride*6*Mathf.PI)*(1-air)*(1-caught)*(1-tuck);
         if(stableCamera){cameraBob=bump=rebound=0;}
@@ -637,12 +654,14 @@ public sealed partial class ChaseGame : MonoBehaviour {
         warning=null;
         Marker upcoming=null;
         float soonest=1.04f;
-        for(int i=0;i<items.Length;i++){
+        int coinsUsed=0;
+        for(int i=0;i<run.Items.Length;i++){
             Marker m=run.Items[i];float dz=(float)(m.At-run.Distance),eta=dz/run.Speed;
             if(m.Kind==Kind.Coin){
-                var t=items[i];
-                t.gameObject.SetActive(run.Alive&&!ready&&!m.Done&&dz<36);
-                if(!t.gameObject.activeSelf)continue;
+                if(ready||!run.Alive||m.Done||dz>=36||dz< -2)continue;
+                var t=coinPool[coinsUsed];
+                if(!t)t=coinPool[coinsUsed]=Instantiate(coin,transform);
+                if(coinsUsed++>=visibleCoins)Visible(t,true);
                 t.position=V(m.Lane*Run.Width,Course.Floor(m.At)+(run.OnBranch&&dz+run.SectionZ<37?Run.Deck(dz+run.SectionZ):0)+.79f+m.Lift+.05f*Mathf.Sin(run.Time*5+i),dz);
                 if(m.Attraction>0||run.Flying){
                     float pull=m.Attraction>0?m.Attraction:3;
@@ -665,6 +684,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
                     m.Kind==Kind.Gap?Labels.Roof:eta>.67f?Labels.Ready:Labels.Jump;
             }
         }
+        for(int j=coinsUsed;j<visibleCoins;j++)Visible(coinPool[j],false);
+        visibleCoins=coinsUsed;
         Prompt(upcoming,soonest);
         if(run.CanRide)warning=run.Lane<0?"←  ﺭﺍﻮﯾﺩ":"ﺭﺍﻮﯾﺩ  →";
         if(run.WallSide!=0&&run.WallWeight>.8f)warning=Labels.Jump;

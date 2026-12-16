@@ -1,4 +1,4 @@
-# Flying Slipper · 0.22.0 internal review
+# Flying Slipper · 0.59.0 internal review
 
 Only the ARM64 Unity playtest is distributed. No store upload. The package stays
 ir.flyingslipper.urp.playtest. Keep the existing app if Android refuses an upgrade.
@@ -15,7 +15,7 @@ Require a matching signer across two builds, increasing version code and a real
 install -r with preserved wardrobe, coins, missions, settings and cloud revision.
 Never include a keystore in the repo, artifact or logs.
 
-On a dedicated test device run bash Checks/device.sh Builds/Flying-Slipper-0.22.0.apk.
+On a dedicated test device run bash Checks/device.sh Builds/Flying-Slipper-0.59.0.apk.
 Repeat on Android 8 low RAM, midrange Samsung, and recent high refresh ARM64
 devices. Test offline launch, account recovery, interrupted race, background,
 audio ducking, screen cutouts and airplane mode. Record cold and warm time to

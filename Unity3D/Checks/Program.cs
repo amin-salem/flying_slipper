@@ -682,6 +682,23 @@ Frames(960,60);Require(governor.Steps==0,"restore preset");
 Console.WriteLine("Phase 21 frame governor passed");
 var local=new BetaStats();
 local.Frame(.016f);local.Frame(.033f);Require(local.SlowPercent==50,"slow frame ratio");
+var phase59Window=new FrameWindow();
+for(int i=0;i<240;i++)Require(!phase59Window.Add(1f/60,60),"short window");
+for(int i=0;i<149;i++)Require(!phase59Window.Add(1f/30,30),"mixed targets");
+Require(phase59Window.Add(1f/30,30)&&phase59Window.Count==150&&
+    phase59Window.Millis==5000&&phase59Window.P95==34,"battery window");
+local.Frame(1f/30,30);
+Require(local.SlowPercent==33,"30 fps budget");
+for(int i=0;i<120;i++)governor.Sample(.05f,30);
+Require(governor.Steps==2,"battery quality floor");
+for(int i=0;i<800;i++)governor.Sample(1f/30,30);
+Require(governor.Steps==0,"battery recovery");
+var phase59Route=new Run();
+for(int step=0;step<6400;step++){
+    double at=64+step*.01;
+    Require(phase59Route.Items.Count(m=>m.Kind==Kind.Coin&&m.At-at>=-2&&m.At-at<36)<=24,"coin prewarm");
+}
+Console.WriteLine("Phase 59 frame windows, battery adaptation and coin capacity passed");
 var testStore=new TestPlatform();
 var session=new StoreSession(testStore,testStore,"fixture");
 Require(!session.Request("unknown",true)&&!session.Request("rewarded",false)&&

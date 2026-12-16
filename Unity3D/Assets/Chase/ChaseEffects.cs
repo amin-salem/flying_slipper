@@ -146,7 +146,7 @@ public sealed partial class ChaseGame {
         float rain=ready?0:Journey.Rain(run.Distance);
         if(rain>.01f){
             // Short oblique streaks leave the centre clear. The same rain feeds the paving shader.
-            int count=preset==0?34:preset==1?85:148;
+            int count=(preset==0?34:preset==1?85:148)*(4-budget.Steps)/4;
             for(int j=0;j<count;j++){
                 float age=Mathf.Repeat(j*.381966f+t*(1.12f+.09f*(j%5)),1);
                 float x=Mathf.Repeat(j*1.7183f,7)-3.5f+.28f*age;
@@ -170,10 +170,9 @@ public sealed partial class ChaseGame {
             }
             foreach(var pair in models)
                 for(int i=0;i<used[(int)pair.Key];i++)ObstacleEffects(pair.Key,pair.Value[i],t);
-            for(int i=0;i<items.Length;i++){
-                var coinView=items[i];
-                if(!coinView||!coinView.gameObject.activeSelf||coinView.position.z>21)continue;
-                Vector3 p=coinView.position;
+            for(int i=0;i<visibleCoins;i++){
+                Vector3 p=coinPool[i].position;
+                if(p.z>21)continue;
                 float glint=Mathf.Max(0,Mathf.Cos(6*t+i*.83f));
                 Shine(p,sparkGold,.32f,.29f);
                 Shine(p+V(-.086f,.11f,-.104f),Color.white,.126f,glint*glint*glint,1);

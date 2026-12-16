@@ -45,7 +45,7 @@ public sealed class StoreSession {
 [Serializable]
 public sealed class BetaStats {
     public int runs,finished,errors,frames,slow;
-    public void Frame(float seconds){frames++;if(seconds>.022f)slow++;}
+    public void Frame(float seconds,int target=60){frames++;if(seconds>1.32f/target)slow++;}
     public int SlowPercent=>frames>0?(int)(100L*slow/frames):0;
 }
 }

@@ -50,7 +50,9 @@ public sealed partial class ChaseGame {
         RestoreLook();
     }
     void SaveLocker(){
-        PlayerPrefs.SetString("season.v1",JsonUtility.ToJson(journal));
+        string snapshot=JsonUtility.ToJson(journal);
+        PlayerPrefs.SetString("season.v1",snapshot);
+        PlayerPrefs.SetString("season.backup",snapshot);
         PlayerPrefs.SetInt("purse",locker.Balance);PlayerPrefs.SetInt("owned",locker.Owned);
         PlayerPrefs.SetInt("runner",locker.Runner);PlayerPrefs.SetInt("shirt",locker.Shirt);
         PlayerPrefs.Save();

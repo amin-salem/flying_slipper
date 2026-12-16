@@ -99,7 +99,9 @@ public sealed partial class ChaseGame {
         festivalMode=false;race=next;ClosePanel();Begin();
     }
     void Practice(){
-        var saved=JsonUtility.FromJson<Reply>(PlayerPrefs.GetString("localRival","{}"));
+        Reply saved=null;
+        try{saved=JsonUtility.FromJson<Reply>(PlayerPrefs.GetString("localRival","{}"));}
+        catch(System.ArgumentException){Debug.LogWarning("Ignoring invalid local rival");}
         if(saved==null||saved.seed==0)saved=new Reply{seed=19203};
         LaunchRace(saved);
     }
@@ -124,15 +126,15 @@ public sealed partial class ChaseGame {
         race=null;sessionTicket=null;
     }
     void Rival(){
-        if(phantom!=null)phantom.Root.gameObject.SetActive(false);
-        if(ready||!run.Alive||run.Track==null||race?.trace==null)return;
+        void Hide(){if(phantom!=null)Visible(phantom.Root,false);}
+        if(ready||!run.Alive||run.Track==null||race?.trace==null){Hide();return;}
         float frame=(float)run.Track.Elapsed*5;
         int n=(int)frame;
-        if(n>=race.trace.Length)return;
+        if(n>=race.trace.Length){Hide();return;}
         int a=n==0?130:race.trace[n-1],b=race.trace[n];
         float f=frame-n,d=Mathf.Lerp(a/1000,b/1000,f)*.1f,z=d-(float)run.Distance;
         float x=Mathf.Lerp(RaceTrack.X(a),RaceTrack.X(b),f);
-        if(z< -3||z>32||Mathf.Abs(z)<.5f&&Mathf.Abs(x-run.X)<.38f)return;
+        if(z< -3||z>32||Mathf.Abs(z)<.5f&&Mathf.Abs(x-run.X)<.38f){Hide();return;}
         if(phantom==null){
             phantom=new Cast("Ali",transform);
             var shader=Cast.Paint(Color.white);shader.SetFloat("_Ghost",1);
@@ -140,7 +142,7 @@ public sealed partial class ChaseGame {
                 r.sharedMaterial=shader;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
-        phantom.Root.gameObject.SetActive(true);
+        Visible(phantom.Root,true);
         phantom.Root.position=V(x,Course.Floor(d)+Mathf.Lerp(RaceTrack.Y(a),RaceTrack.Y(b),f),z);
         phantom.Root.rotation=Quaternion.Euler(0,180,0);
         phantom.Root.localScale=V(1,b%10==9?.51f:1,1);

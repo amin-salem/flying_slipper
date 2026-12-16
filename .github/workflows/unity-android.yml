@@ -72,6 +72,7 @@ jobs:
           runAsHostUser: true
       - name: Verify native libraries, Unity assets, signature and package
         env:
+          REQUIRE_PINNED_SIGNER: ${{ vars.REQUIRE_PINNED_SIGNER }}
           TEST_KEYSTORE: ${{ secrets.TEST_KEYSTORE }}
           TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
           TEST_ALIAS: ${{ secrets.TEST_ALIAS }}
@@ -119,7 +120,7 @@ jobs:
           tag="unity-android-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           gh release create "$tag" "$apk" "$apk.sha256" --target "$GITHUB_SHA" --prerelease \
             --title "Flying Slipper • Unity Android #$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
-            --notes "Native Unity 6 URP playtest for Android 8+ ARM64. $(cat signing.txt). A different signing key may require uninstalling an older test build and losing its local progress. Source $GITHUB_SHA."
+            --notes "Native Unity 6 URP playtest for Android 8+ ARM64. $(cat signing.txt). Preserve existing saves. If the certificate differs, use a separate device. Source $GITHUB_SHA."
           gh release download "$tag" -p "$apk" -D verify
           cmp "$apk" "verify/$apk"
           echo "[Download $apk]($GITHUB_SERVER_URL/$GH_REPO/releases/download/$tag/$apk)" >> "$GITHUB_STEP_SUMMARY"

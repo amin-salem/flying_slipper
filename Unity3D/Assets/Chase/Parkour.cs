@@ -260,7 +260,7 @@ public sealed partial class ChaseGame {
         int slot=used[(int)kind]++;
         if(slot==pool.Count)pool.Add(Instantiate(pool[0],transform));
         var t=pool[slot];
-        t.gameObject.SetActive(true);
+        Visible(t,true);
         float y=Course.Floor(marker.At);
         if(kind==Kind.Laundry||kind==Kind.Rug)
             t.localRotation=Quaternion.Euler(3.25f*Mathf.Sin(3*run.Time),0,0);
@@ -274,7 +274,7 @@ public sealed partial class ChaseGame {
     void RecycleHazards(){
         foreach(var pair in models){
             int k=(int)pair.Key;
-            for(int i=used[k];i<pair.Value.Count;i++)pair.Value[i].gameObject.SetActive(false);
+            for(int i=used[k];i<pair.Value.Count;i++)Visible(pair.Value[i],false);
             used[k]=0;
         }
     }

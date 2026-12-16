@@ -12,7 +12,13 @@ public sealed partial class ChaseGame {
     static readonly string[] pages={"ﻪﻧﺍﺯﻭﺭ","ﺎﻫ‌ﻥﺎﺸﻧ","ﯽﯾﺎﭙﻣﺩ","ﺖﺑﺎﻗﺭ","ﻩﺭﺍﻮﻨﺸﺟ"};
     static readonly string[] eventsFa={"ﺭﺎﻬﺑ ﻦﺸﺟ","ﻥﺎﺘﺴﺑﺎﺗ","ﻥﺍﺰﯾﺭ‌ﮒﺮﺑ","ﺍﺪﻠﯾ"};
     void LoadJournal(){
-        journal=JsonUtility.FromJson<Season>(PlayerPrefs.GetString("season.v1","{}"))??new Season();
+        foreach(string key in new[]{"season.v1","season.backup"}){
+            if(!PlayerPrefs.HasKey(key))continue;
+            try{journal=JsonUtility.FromJson<Season>(PlayerPrefs.GetString(key));}
+            catch(System.ArgumentException){Debug.LogWarning("Invalid season data in "+key);}
+            if(journal!=null)break;
+        }
+        journal??=new Season();
         journal.Restore();journal.pairs|=1;
         journal.Refresh(System.DateTime.UtcNow);
         foreach(var root in new[]{props[0],shots[0],emblem})

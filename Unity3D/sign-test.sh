@@ -1,5 +1,9 @@
 # Sourced only inside verify-android.sh. Never print private key material.
 set +x
+if [[ ${REQUIRE_PINNED_SIGNER:-false} == true && -z ${TEST_KEYSTORE:-} ]]; then
+    echo "Pinned test signing required. Refusing temporary signing." >&2
+    exit 1
+fi
 if [[ -n ${TEST_KEYSTORE:-}${TEST_PASSWORD:-}${TEST_ALIAS:-}${TEST_SHA256:-} ]]; then
     : "${TEST_KEYSTORE:?missing test keystore}" "${TEST_PASSWORD:?missing password}" "${TEST_ALIAS:?missing alias}" "${TEST_SHA256:?missing public fingerprint}"
     [[ $TEST_SHA256 =~ ^[[:xdigit:]]{64}$ ]]

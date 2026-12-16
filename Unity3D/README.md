@@ -1,6 +1,13 @@
-# Flying Slipper · 0.58.0
+# Flying Slipper · 0.59.0
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## 0.59.0 · phase 59
+
+- The coin pool prewarms 24 views and grows on demand. Rigid street meshes release CPU buffers. Sustained frame pressure reduces shadows, rain density and render scale at either 30 or 60 FPS. Landing rebound fades during rolls and capture.
+- Local statistics now respect the selected frame target. Enable them before running `bash Checks/performance.sh 1200` on a dedicated device with ANDROID_SERIAL set. Play continuously. Each complete five-second window reports the 95th percentile in milliseconds (rounded up, capped at 500). Compare sampled duration with session length because logcat can rotate. Battery temperature uses tenths of a degree Celsius. Test unplugged for drain. See BETA.md for the upgrade smoke test.
+- The package and save keys are unchanged. Season saves now include a second copy to recover from malformed JSON in the primary entry. Both live in PlayerPrefs and are lost on uninstall. Invalid local ghost JSON falls back to practice.
+- For persistent test signing provision the four secrets in BETA.md, then set the GitHub Actions variable REQUIRE_PINNED_SIGNER=true to block temporary signing. Compare the public certificate fingerprint in each prerelease before upgrading.
 
 ## 0.58.0 · phases 50–58
 
@@ -181,7 +188,7 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.58.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.59.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 
@@ -251,7 +258,7 @@ The editor import, URP shader, Android build, on-device performance, haptics and
 
 Push changes under Unity3D, Art, assets or the Android workflow to the feature/flying-slipper-3d branch. The workflow runs gameplay and model checks, then invokes ChaseSetup.Android. Configure UNITY_EMAIL, UNITY_PASSWORD and either UNITY_LICENSE (the activated Personal .ulf contents) or UNITY_SERIAL (Pro) under repository Actions secrets. Never commit credentials. After fixing secrets, re-run the failed jobs on the latest commit.
 
-The build job checks ARM64 Unity and IL2CPP libraries, APK signature, alignment, package and version. A separate release job publishes the APK and SHA-256 as a GitHub prerelease tagged with the run ID and attempt. These builds use the editor debug key. A change of signing key can require uninstalling the previous test build, which erases local saves.
+The build job checks ARM64 Unity and IL2CPP libraries, APK signature, alignment, package and version. A separate release job publishes the APK and SHA-256 as a GitHub prerelease tagged with the run ID and attempt. See BETA.md for signing requirements and safe upgrades.
 
 ## Native set dressing
 
