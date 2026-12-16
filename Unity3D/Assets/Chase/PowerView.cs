@@ -74,8 +74,8 @@ public sealed partial class ChaseGame {
                 token.position=V(drop.Lane*Run.Width,Course.Floor(drop.At)+deck+(p==Power.Football?.54f:.87f)+.115f*Mathf.Sin(t*4),(float)(drop.At-run.Distance));
                 float rhythm=t*3+i*.72f;
                 float tumble=p==Power.Football?-t*152:p==Power.Skates?12*Mathf.Sin(rhythm):0;
-                float yaw=p==Power.Star?110*t:spin+32*Mathf.Sin(rhythm);
-                token.rotation=Quaternion.Euler(tumble,yaw,(p==Power.Balloon?6:14)*Mathf.Cos(rhythm));
+                float pickupYaw=p==Power.Star?110*t:spin+32*Mathf.Sin(rhythm);
+                token.rotation=Quaternion.Euler(tumble,pickupYaw,(p==Power.Balloon?6:14)*Mathf.Cos(rhythm));
                 if(p==Power.Football)token.position+=Vector3.up*.29f-token.rotation*Vector3.up*.275f;
                 token.localScale=Vector3.one*(p==Power.Football?.55f:1.13f);
             }
