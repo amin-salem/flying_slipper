@@ -498,6 +498,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         shot.rotation=releaseTurn[i]*Quaternion.Euler(i==0?-360*u:-55*u,0,i==0?360*u:90*u);
         shot.localScale=prop.lossyScale*(1+.32f*Mathf.Min(1,u));
     }
+    static float Ease(float value,float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,value));
     // Aim the joint in actor space. The glTF reader mirrors the forward axis.
     void Aim(Transform bone,Vector3 direction,float weight){
         if(weight<=0)return;
