@@ -83,7 +83,7 @@ public sealed partial class ChaseGame {
         ali.Dress(silk?Color.Lerp(dyes[previewRunner],lagoon,.64f):dyes[dye],silk?9:dye,previewRunner);
     }
     void ClosePanel(){
-        purchase=-1;fromReport=overview=travelPage=chestPage=help=false;book=false;pass=confirm="";
+        privacyPage=false;purchase=-1;fromReport=overview=travelPage=chestPage=help=false;book=false;pass=confirm="";
         options=records=dressing=upgrades=false;
         noticeUntil=0;RestoreLook();if(journal!=null)PaintPair();
     }
@@ -93,92 +93,88 @@ public sealed partial class ChaseGame {
         if(success&&clips[Cue.Coin])sounds.PlayOneShot(clips[Cue.Coin],.45f);
     }
     void Card(Rect r){
-        Round(Shift(r,0,6),new Color(.025f,.045f,.11f,.86f),24);
-        Round(r,honey,24);
-        Round(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),paperIvory,22);
+        Round(Shift(r,0,5),new Color32(161,106,56,255),24);
+        Round(r,new Color32(255,218,132,255),24);
+        Surface(6,new Rect(r.x+2,r.y+2,r.width-4,r.height-4),22);
     }
     void Purse(float x,float y){
         Wallet(new Rect(x,y,119,38),locker.Balance,0);
     }
     float pickedAt;
-    bool RunnerCard(int id,float y){
-        float x=310-id*71;
-        bool selected=id==previewRunner;
-        float jump=selected?4*Cinematics.Pulse(Time.unscaledTime-pickedAt,.25f):0;
-        var r=new Rect(x,y-jump,64,76);
-        bool pressed=GUI.Button(r,GUIContent.none,GUIStyle.none);
-        if(Event.current.type!=EventType.Repaint)return pressed;
-        Round(Shift(r,0,3),lagoon,14);
-        Round(r,selected?honey:sea,14);
-        Round(new Rect(x+2,r.y+2,60,72),selected?sea:navy,12);
-        var face=id==0?new Rect(241f/1774,603f/887,258f/1774,258f/887):
-            new Rect((id-1)%2*.5f+.051f,id<3?.54f:.04f,.4f,.4f);
-        GUI.DrawTextureWithTexCoords(new Rect(x+9,r.y+5,46,46),id==0?ali.PortraitAtlas:portraits,face);
-        Letter(new Rect(x,r.y+49,64,24),runnerNames[id],14,cream);
-        if(unlockLevels[id]>journal.Level){
-            Round(new Rect(x-3,r.y-1,21,21),lagoon,10);
-            Letter(new Rect(x-3,r.y-1,21,21),Digits(unlockLevels[id]),13,honey);
-        }
-        return pressed;
+    void MenuFace(int id,float x,float y,float d){
+        var r=new Rect(x-d/2,y-d/2,d,d);
+        Round(Shift(r,0,3),new Color(.14f,.07f,.02f,.24f),d/2);
+        Round(r,d>70?new Color32(255,230,150,255):Color.white,d/2);
+        Surface(id,new Rect(r.x+2,r.y+2,d-4,d-4));
     }
     void Boutique(float top,float bottom){
-        float lift=26*(1-Locker.Reveal(Time.unscaledTime-entered));
-        float y=bottom-193+lift;
+        float y=top+66,h=Mathf.Min(dressing?604:704,bottom-y-14);
+        Card(new Rect(16,y,368,h));
         if(dressing){
-            var power=Run.Signature(previewRunner);
-            Badge(new Rect(56,top+62,288,53),"",15);
-            Letter(new Rect(62,top+63,276,24),runnerNames[previewRunner]+"   •   "+powerNames[(int)power],17,honey);
-            Letter(new Rect(62,top+85,276,26),Digits(36-2*journal.Tier(previewRunner))+" ﻩﺭﺎﺑﻭﺩ ﮊﺭﺎﺷ ﯼﺍﺮﺑ ﻪﮑﺳ",14,cream);
-            Prize((int)power,74,top+86,49);
-            Card(new Rect(13,y-36,374,218));
+            int slot=(int)Run.Signature(previewRunner);
+            float hero=h-392;
+            Surface(5,new Rect(34,y+17,332,hero));
+            float d=Mathf.Min(144,hero-49);
+            MenuFace(previewRunner,200,y+17+(hero-36)*.5f,d+5*Cinematics.Pulse(Time.unscaledTime-pickedAt,.25f));
+            Letter(new Rect(96,y+hero-20,208,37),runnerNames[previewRunner],22,navy);
+            Letter(new Rect(96,y+hero-22,208,37),runnerNames[previewRunner],22,Color.white);
+            Color dye=dyes[previewShirt==0?previewRunner:previewShirt];
+            Round(new Rect(46,y+hero-47,62,54),Color.white,14);
+            Round(new Rect(48,y+hero-45,58,50),dye,12);
+            Symbol(5,77,y+hero-20,42);
+            float a=y+hero+30;
             for(int i=0;i<Locker.Runners;i++){
-                if(RunnerCard(i,y-25)){
-                    pickedAt=Time.unscaledTime;
-                    // All runners can be previewed, including locked ones.
-                    previewRunner=i;Preview();noticeUntil=0;
+                float x=336-i*68;
+                var r=new Rect(x-30,a,60,90);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)){
+                    pickedAt=Time.unscaledTime;previewRunner=i;Preview();noticeUntil=0;
+                }
+                bool selected=i==previewRunner;
+                if(selected)Round(r,sea,12);
+                MenuFace(i,x,a+32,53);
+                Letter(new Rect(x-30,a+60,60,28),runnerNames[i],15,selected?Color.white:navy);
+                if(journal.Level<unlockLevels[i]){
+                    Round(new Rect(x-29,a+2,23,23),navy,12);
+                    Letter(new Rect(x-29,a+2,23,23),Digits(unlockLevels[i]),13,honey);
                 }
             }
+            Prize(slot,337,a+134,54);
+            Right(new Rect(37,a+101,263,32),powerNames[slot],18,navy);
+            Right(new Rect(37,a+132,263,28),"ﻩﺭﺎﺑﻭﺩ ﮊﺭﺎﺷ ﯼﺍﺮﺑ ﻪﮑﺳ  "+Digits(36-2*journal.Tier(previewRunner)),14,sea);
+            Round(new Rect(35,a+166,330,1),paperRow,0);
+            Right(new Rect(35,a+170,330,34),"ﯼﺯﺎﺑ ﺱﺎﺒﻟ",17,sea);
             for(int i=0;i<Locker.Shirts;i++){
-                var swatch=new Rect(25+51*i,y+63,45,40);
+                float x=344-48*i;
+                var swatch=new Rect(x-24,a+205,48,48);
                 if(GUI.Button(swatch,GUIContent.none,GUIStyle.none)){previewShirt=i;Preview();noticeUntil=0;}
-                Round(swatch,previewShirt==i?honey:sea,15);
-                Round(new Rect(swatch.x+3,swatch.y+3,39,34),dyes[i==0?previewRunner:i],13);
-                Letter(Shift(swatch,0,1),i==0?"ﯽﻠﺻﺍ":styles[i],13,navy);
-                Letter(swatch,i==0?"ﯽﻠﺻﺍ":styles[i],13,Color.white);
-                if(!locker.Has(i))EmblemAt(coinStamp,swatch.xMax-4,swatch.y+3,16);
+                if(previewShirt==i)Round(new Rect(x-23,a+206,46,46),navy,23);
+                Round(new Rect(x-21,a+208,42,42),Color.white,21);
+                Round(new Rect(x-19,a+210,38,38),dyes[i==0?previewRunner:i],19);
+                if(!locker.Has(i))Symbol(6,x+13,a+215,19);
             }
             bool available=journal.Level>=unlockLevels[previewRunner];
             int cost=locker.Price(previewShirt);
-            string label=cost==0?"ﺏﺎﺨﺘﻧﺍ":Digits(cost)+"  "+Labels.Coins+"  •  ﺪﯾﺮﺧ";
-            if(!available)Badge(new Rect(26,y+117,167,47),Digits(unlockLevels[previewRunner])+" ﺢﻄﺳ ﻪﺑ ﺯﺎﯿﻧ",15);
-            else if(Tile(new Rect(26,y+117,167,47),label,17,red)){
+            string label=cost==0?runnerNames[previewRunner]+" ﺏﺎﺨﺘﻧﺍ":Digits(cost)+"  "+Labels.Coins+"  •  ﺪﯾﺮﺧ";
+            var action=new Rect(43,y+h-87,314,55);
+            if(!available)Letter(action,Digits(unlockLevels[previewRunner])+" ﺢﻄﺳ ﻪﺑ ﺯﺎﯿﻧ",19,navy);
+            else if(Tile(action,label,21,red)){
                 if(cost>0)purchase=7;else CompletePurchase(7);
             }
-            if(Tile(new Rect(207,y+117,166,47),"ﺎﻘﺗﺭﺍ",18,sea)){
-                ClosePanel();upgrades=true;entered=Time.unscaledTime;
-            }
         }else{
-            float h=Mathf.Min(508,bottom-top-79);
-            y=top+66+(bottom-top-79-h)*.5f+lift;
-            Card(new Rect(13,y,374,h));
-            PaperText(new Rect(20,y+4,360,41),"ﺎﻫﺕﺭﺪﻗ ﯼﺎﻘﺗﺭﺍ",22,honey);
-            float row=(h-108)/7;
+            float banner=Mathf.Min(111,h*.16f);
+            Ribbon(new Rect(34,y+17,332,banner),8,"ﺮﯿﺴﻣ ﯼﺎﻫ‌ﺕﺭﺪﻗ","ﻦﮐ ﺖﯾﻮﻘﺗ ﺍﺭ ﺎﻫ‌ﺕﺭﺪﻗ ﯼﺯﺎﺑ ﯼﺎﻫ‌ﻪﮑﺳ ﺎﺑ");
+            float row=(h-banner-40)/7;
             for(int i=0;i<7;i++){
-                float a=y+46+i*row;
-                if(i%2==0)Round(new Rect(23,a,354,row-1),paperRow,10);
-                int count=progress[i],cost=Locker.Cost(count);
-                Prize(i,344,a+.48f*row,Mathf.Min(row-3,46));
-                PaperText(new Rect(211,a,110,row),powerNames[i],15,tints[i]);
-                PaperText(new Rect(137,a,78,row-7),Digits(Run.Rank(count))+" ﺢﻄﺳ",14,cream);
-                for(int j=0;j<3;j++)Round(new Rect(145+j*22,a+row-9,18,4),j<Run.Rank(count)?honey:sea,2);
-                var r=new Rect(25,a+2,103,row-9);
-                if(cost==0)PaperText(r,"ﻞﻣﺎﮐ",17,honey);
-                else if(Tile(r,Digits(cost)+" "+Labels.Coins,15,sea)){
-                    purchase=i;
-                }
-            }
-            if(Tile(new Rect(96,y+h-54,208,39),"ﺱﺎﺒﻟ ﺪﻤﮐ",18,red)){
-                ClosePanel();dressing=true;entered=Time.unscaledTime;
+                float a=y+banner+26+i*row;
+                int count=progress[i],cost=Locker.Cost(count),rank=Run.Rank(count);
+                Prize(i,338,a+.48f*row,Mathf.Min(row-3,53));
+                Right(new Rect(121,a,185,row*.41f),powerNames[i],17,navy);
+                Right(new Rect(121,a+row*.36f,185,row*.36f),"۳ ﺯﺍ "+Digits(rank)+" ﺢﻄﺳ",14,sea);
+                Meter(new Rect(121,a+row*.77f,185,8),rank/3f);
+                var r=new Rect(34,a+row*.5f-23,77,45);
+                if(cost==0)Letter(r,"ﻞﻣﺎﮐ",17,sea);
+                else if(Tile(r,Digits(cost)+" "+Labels.Coins,14,sea))purchase=i;
+                if(i<6)Round(new Rect(34,a+row-1,332,1),paperRow,0);
             }
         }
     }
@@ -196,7 +192,7 @@ public sealed partial class ChaseGame {
             if(Tile(new Rect(74,y+306,252,47),"ﻁﺎﯿﺣ ﻪﺑ ﺖﺸﮔﺯﺎﺑ",17,sea))GoHome();
             return;
         }
-        Round(new Rect(39,y+15,322,175),sea,18);
+        Surface(10,new Rect(39,y+15,322,175),18);
         Symbol(pause?0:1,200,y+55,72*u);
         Letter(new Rect(33,y+89,334,40),pause?Labels.Pause:newRecord?"ﺪﯾﺪﺟ ﺩﺭﻮﮐﺭ":Labels.Lost,24,cream);
         float count=pause?1:Locker.Reveal(elapsed*.44f);
@@ -227,16 +223,27 @@ public sealed partial class ChaseGame {
         else if(compared)PaperText(new Rect(35,y+h-146,330,46),ghostMargin==0?"ﯼﻭﺎﺴﻣ":Digits(Mathf.Abs(ghostMargin))+(ghostMargin>0?" ﺮﺗﻮﻠﺟ ﺮﺘﻣ":" ﺮﺗ ﺐﻘﻋ ﺮﺘﻣ"),17,honey);
         else if(newBoxes>0)PaperText(new Rect(35,y+h-146,330,46),Digits(newBoxes)+" ﻥﺎﺸﻧ ﻭ ﺕﺭﺎﻬﻣ ﻕﻭﺪﻨﺻ",16,honey);
         else if(lastBonus>0)PaperText(new Rect(35,y+h-146,330,46),Digits(journal.Level)+" ﺪﯾﺪﺟ ﺢﻄﺳ   •   ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ",17,honey);
-        else PaperText(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ    •    "+Digits(run.Near)+" ﯽﻟﺎﺧ ﺎﺟ",16,cream);
-        if(Tile(new Rect(39,y+h-80,187,57),pause?Labels.Resume:rematch!=null?"ﺐﯿﻗﺭ ﺎﺑ ﻦﯾﺮﻤﺗ":Labels.Retry,rematch!=null&&!pause?18:24,red)){
+        else {
+            int target=-1;
+            for(int i=1;i<=3;i++)
+                if(!journal.Taken(i)&&(target<0||journal.Current(i)*journal.Goal(target)>journal.Current(target)*journal.Goal(i)))target=i;
+            if(target>=0){
+                int left=journal.Goal(target)-journal.Current(target);
+                string hint=left<=0?"ﻩﺰﯾﺎﺟ ﺖﻓﺎﯾﺭﺩ  •  "+dock[2]:
+                    Digits(left)+"  •  "+tasks[target]+"  •  ﻩﺪﻧﺎﻣ";
+                if(left<=0){
+                    if(Tile(new Rect(74,y+h-143,252,37),hint,15,sea)){GoHome();OpenBook(0);return;}
+                }else Letter(new Rect(35,y+h-146,330,46),hint,16,sea);
+            }else Letter(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ",16,sea);
+        }
+        if(Tile(new Rect(45,y+h-91,310,49),pause?Labels.Resume:rematch!=null?"ﺐﯿﻗﺭ ﺎﺑ ﻦﯾﺮﻤﺗ":Labels.Retry,rematch!=null&&!pause?18:24,red)){
             if(!pause&&rematch!=null)race=rematch;
             Begin();return;
         }
-        if(!pause&&rematch==null)Prize(8,68,y+h-52,36);
-        if(Tile(new Rect(237,y+h-80,122,57),"ﻪﻧﺎﺧ",21,sea)){
+        if(!pause&&rematch==null)Prize(8,84,y+h-67,36);
+        if(Tile(new Rect(127,y+h-34,146,28),"ﻪﻧﺎﺧ",16,sea)){
             if(pause)exitQuestion=true;else GoHome();
         }
-        Prize(7,259,y+h-52,34);
     }
     void GoHome(){
         exitQuestion=false;arrived=Time.unscaledTime;SaveLocker();StopAudio();HomeAudio();

@@ -171,15 +171,19 @@ public sealed partial class ChaseGame {
     void LeagueView(float y,float height){
         if(pending){PaperText(new Rect(27,y+30,347,55),status,17,honey);return;}
         if(string.IsNullOrEmpty(auth)){
-            PaperText(new Rect(20,y,360,32),"ﻦﯾﻼﻧﺁ ﺏﺎﺴﺣ",20,honey);
-            PaperText(new Rect(227,y+40,140,38),"ﯽﺴﯿﻠﮕﻧﺍ ﻡﺎﻧ",15,cream);
-            loginName=GUI.TextField(new Rect(35,y+40,185,38),loginName,16,text);
-            PaperText(new Rect(227,y+87,140,38),"ﺭﻮﺒﻋ ﺰﻣﺭ",15,cream);
-            pass=GUI.PasswordField(new Rect(35,y+87,185,38),pass,'*',64,text);
-            for(int i=0;i<2;i++)if(Tile(new Rect(34+i*174,y+139,158,42),i==0?"ﺩﻭﺭﻭ":"ﺏﺎﺴﺣ ﺖﺧﺎﺳ",17,sea)){
+            Ribbon(new Rect(34,y,332,101),1,Digits(best)+"  •  "+Labels.Best,"ﻦﮑﺸﺑ ﺍﺭ ﺕﺩﻮﺧ ﺩﺭﻮﮐﺭ");
+            if(Tile(new Rect(42,y+118,316,52),PlayerPrefs.HasKey("localRival")?"ﻡﺩﻮﺧ ﺩﺭﻮﮐﺭ ﺎﺑ ﻪﻘﺑﺎﺴﻣ":"ﻦﯾﺮﻤﺗ ﻝﻭﺍ ﺭﻭﺩ",19,red)){Practice();return;}
+            Round(new Rect(34,y+198,332,1),paperRow,0);
+            PaperText(new Rect(20,y+216,360,32),"ﻦﯾﻼﻧﺁ ﺏﺎﺴﺣ",20,honey);
+            PaperText(new Rect(227,y+263,140,44),"ﯽﺴﯿﻠﮕﻧﺍ ﻡﺎﻧ",15,cream);
+            Round(new Rect(35,y+263,185,44),navy,12);
+            loginName=GUI.TextField(new Rect(35,y+263,185,44),loginName,16,text);
+            PaperText(new Rect(227,y+321,140,44),"ﺭﻮﺒﻋ ﺰﻣﺭ",15,cream);
+            Round(new Rect(35,y+321,185,44),navy,12);
+            pass=GUI.PasswordField(new Rect(35,y+321,185,44),pass,'*',64,text);
+            for(int i=0;i<2;i++)if(Tile(new Rect(34+i*174,y+389,158,46),i==0?"ﺩﻭﺭﻭ":"ﺏﺎﺴﺣ ﺖﺧﺎﺳ",17,sea)){
                 Send("session",new RequestBody{username=loginName.Trim(),password=pass,create=i==1});pass="";
             }
-            if(Tile(new Rect(55,y+199,290,43),"ﻡﺩﻮﺧ ﺩﺭﻮﮐﺭ ﺎﺑ ﻪﻘﺑﺎﺴﻣ",17,red))Practice();
         }else if(hub==null&&confirm==""){
             if(Tile(new Rect(60,y+40,280,48),"ﯽﻧﺎﺳﺭﺯﻭﺭ‌ﻪﺑ",17,sea))Send("hub");
             if(Tile(new Rect(60,y+106,280,48),"ﺏﺎﺴﺣ ﺯﺍ ﺝﻭﺮﺧ",16,sea))confirm="leave";

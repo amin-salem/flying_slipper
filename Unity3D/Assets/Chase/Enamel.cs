@@ -98,7 +98,7 @@ public sealed partial class ChaseGame {
         GUI.color=original;
     }
     void Wallet(Rect r,int amount,float pop){
-        Badge(r,"",16);
+        Pill(r);
         EmblemAt(coinStamp,r.x+20,r.center.y,28+pop*7);
         Letter(new Rect(r.x+37,r.y,r.width-42,r.height),Digits(amount),amount>=100000?14:18,honey);
     }
@@ -119,7 +119,7 @@ public sealed partial class ChaseGame {
         }
         if(Tile(new Rect(12,top,48,44),"II",19,lagoon))Pause();
         if(Event.current.type!=EventType.Repaint)return;
-        Badge(new Rect(133,top,121,42),"",16);
+        Pill(new Rect(133,top,121,42));
         var old=GUI.color;
         for(int i=0;i<3;i++){
             GUI.color=i<run.Hearts?old:new Color(1,1,1,.22f);

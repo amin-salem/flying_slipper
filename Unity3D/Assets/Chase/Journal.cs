@@ -126,17 +126,46 @@ public sealed partial class ChaseGame {
         if(Tile(new Rect(70,y+u*8.92f,260,u),"ﺎﻫ ﻥﺎﺸﻧ ﻪﺑ ﺖﺸﮔﺯﺎﺑ",16,sea))profilePage=false;
     }
     void JournalView(float top,float bottom){
-        float h=Mathf.Min(570,bottom-top-76),y=top+62+(bottom-top-h-76)*.5f;
-        Card(new Rect(10,y,380,h));
-        for(int i=0;i<pages.Length;i++)
-            if(Tile(new Rect(312-73*i,y+9,68,40),pages[i],13,tab==i?red:sea)){
-                tab=i;profilePage=false;noticeUntil=0;
-            }
-        y+=62;h-=70;
-        if(tab==3){LeagueView(y,h);return;}
+        float y=top+66,h=Mathf.Min(tab==0||tab==4?666:573,bottom-y-14);
+        if(tab==2)h=Mathf.Min(335,h);
+        Card(new Rect(16,y,368,h));
+        if(tab==3){LeagueView(y+18,h-33);return;}
         journal.Refresh(System.DateTime.UtcNow);
+        if(tab==0||tab==4){
+            Round(new Rect(34,y+19,332,54),paperRow,14);
+            if(Segment(new Rect(202,y+22,160,45),pages[0],tab==0))tab=0;
+            if(Segment(new Rect(38,y+22,160,45),pages[4],tab==4))tab=4;
+            if(tab==4){FestivalCard(y+83,h-100);return;}
+            float banner=Mathf.Min(108,h*.16f);
+            Ribbon(new Rect(34,y+81,332,banner),7,"ﻁﺎﯿﺣ ﺭﺩ ﺯﻭﺮﻣﺍ","ﻕﻭﺪﻨﺻ ﮏﯾ ،ﻪﯾﺪﻫ ﻭ ﺖﯾﺭﻮﻣﺄﻣ ﻪﺳ");
+            float a=y+banner+92,row=(h-banner-192)/4;
+            for(int i=0;i<4;i++){
+                float mid=a+row*.5f;
+                bool taken=journal.Taken(i);
+                int goal=journal.Goal(i),n=Mathf.Min(goal,journal.Current(i));
+                if(i==0)Symbol(3,335,mid,53);else Prize(i==1?0:i==2?3:2,335,mid,51);
+                Right(new Rect(122,mid-30,173,29),tasks[i],17,navy);
+                Right(new Rect(122,mid-1,173,28),i==0?Labels.Coins+" "+Digits(journal.Reward(i)):
+                    Digits(n)+" / "+Digits(goal),14,sea);
+                if(i>0)Meter(new Rect(37,a+row-10,258,8),(float)n/goal);
+                var action=new Rect(34,mid-24,80,43);
+                if(taken)Letter(action,"ﺪﺷ ﺖﻓﺎﯾﺭﺩ",15,sea);
+                else if(n>=goal){
+                    if(Tile(action,"ﺖﻓﺎﯾﺭﺩ",16,sea))Deposit(journal.Claim(i));
+                }else Letter(action,Labels.Coins+" "+Digits(journal.Reward(i)),14,sea);
+                a+=row;
+                Round(new Rect(34,a-1,332,1),paperRow,0);
+            }
+            if(journal.boxes>0){
+                if(Tile(new Rect(50,y+h-68,300,45),"ﻕﻭﺪﻨﺻ ﻥﺩﺮﮐ ﺯﺎﺑ",18,red)){
+                    int amount=journal.Open(Random.Range(0,100));PaintPair();Deposit(amount);tab=2;
+                }
+            }else if(GUI.Button(new Rect(55,y+h-69,290,51),GUIContent.none,GUIStyle.none))ClosePanel();
+            else Letter(new Rect(55,y+h-69,290,51),"ﻁﺎﯿﺣ ﻪﺑ ﺖﺸﮔﺯﺎﺑ",17,sea);
+            return;
+        }
+        y+=16;h-=31;
         if(tab==1&&profilePage){ProfileCard(y,h);return;}
-        if(tab==4){FestivalCard(y,h);return;}
         PaperText(new Rect(23,y,354,32),Digits(journal.Level)+" ﺢﻄﺳ   •   "+Digits(journal.xp)+" ﻪﺑﺮﺠﺗ   •   "+Digits(journal.boxes)+" ﻕﻭﺪﻨﺻ",17,honey);
         int floor=journal.Level-1;
         Round(new Rect(35,y+36,330,6),sea,3);
@@ -184,11 +213,7 @@ public sealed partial class ChaseGame {
             if(Tile(new Rect(49,y+h-51,302,40),"ﺎﻫ ﻪﻠﺤﻣ ﻪﻋﻮﻤﺠﻣ ﻭ ﺕﺭﺎﻬﻣ",17,red)){
                 profileRunner=locker.Runner;profilePage=true;
             }
-        }else if(journal.boxes>0){
-            if(Tile(new Rect(73,y+h-51,254,39),"ﻕﻭﺪﻨﺻ ﻥﺩﺮﮐ ﺯﺎﺑ",17,red)){
-                int amount=journal.Open(Random.Range(0,100));PaintPair();Deposit(amount);tab=2;
-            }
-        }else PaperText(new Rect(20,y+h-51,360,42),"ﺮﯿﮕﺑ ﺍﺭ ﻪﯾﺪﻫ ﻭ ﺖﯾﺭﻮﻣﺄﻣ ﻪﺳ ،ﻕﻭﺪﻨﺻ ﯼﺍﺮﺑ",15,cream);
+        }
     }
 }
 }

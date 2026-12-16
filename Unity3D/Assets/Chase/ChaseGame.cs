@@ -136,6 +136,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(!poster)poster=Artwork("Courtyard");
         families=Artwork("Families");roster=Artwork("ParentsRoster");
         Shader.SetGlobalTexture("_Households",roster);
+        menuArt=Artwork("MenuArt");
         symbolArt=Artwork("Symbols");
         prizes=Artwork("Prizes");
         portraits=Artwork("Runners");
@@ -314,7 +315,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(run==null)return;
         Pace();
         // Keep the camera alive for IMGUI, but skip the hidden street behind the poster.
-        bool covered=ready&&!dressing&&opening<0&&launch<0;
+        bool covered=ready&&opening<0&&launch<0;
         if(covered!=posterOnly){
             if(covered)sceneLayers=view.cullingMask;
             view.cullingMask=covered?0:sceneLayers;
@@ -337,7 +338,6 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
         if(ready||!run.Alive||run.Paused){
             if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space))Begin();
-            if(ready&&dressing)Present();
             return;
         }
         if(Input.GetKeyDown(KeyCode.LeftArrow))run.Input(Move.Left);
@@ -748,7 +748,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             return;
         }
         if(text==null){
-            Font font=Resources.Load<Font>("Staged/Vazirmatn-Bold");
+            Font font=Resources.Load<Font>("Staged/Vazirmatn-Black");
             text=new GUIStyle(GUI.skin.box){font=font,fontSize=20,alignment=TextAnchor.MiddleCenter};
             text.normal.textColor=Color.white;
             button=new GUIStyle(GUI.skin.button){font=font,fontSize=21};
@@ -769,7 +769,14 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
         if(ready){
             var prior=GUI.matrix;
-            DrawMenu(top,bottom);
+            // Use the entire safe width on phones. Fit a minimum-height portrait
+            // canvas on shorter screens so controls never leave the safe area.
+            float fit=Mathf.Min(1,(bottom-top)/662);
+            if(fit<1){
+                Round(new Rect(0,0,400,Screen.height/w),navy,0);
+                GUIUtility.ScaleAroundPivot(new Vector2(fit,fit),new Vector2(200,top));
+            }
+            DrawMenu(top,top+(bottom-top)/fit);
             GUI.matrix=prior;
             if(Time.unscaledTime-rewardStart<1.72f)RewardToast(top);
             else if(Time.unscaledTime<noticeUntil)Badge(new Rect(92,top+54,216,40),notice,18);

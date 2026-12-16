@@ -52,9 +52,8 @@ public sealed partial class ChaseGame {
             src.mute=src==guideSource?!guideOn:src==rain||src==airLoop||src==wind||src==water||src==streetFx||src==market?!ambientOn:
                 src==voice?!dialogueOn:src==tar||src==tombak||src==reed||src==music||src==drums||src==santur?!scoreOn:!fxOn;
     }
-    void AudioToggle(float x,float y,string title,string key,ref bool flag){
-        bool toggle=GUI.Button(new Rect(x,y,94,44),GUIContent.none,GUIStyle.none);
-        Switch(x,y,title,flag);
+    void AudioToggle(float height,float y,string title,string key,ref bool flag){
+        bool toggle=ToggleRow(y,height,title,flag);
         if(!toggle)return;
         flag=!flag;PlayerPrefs.SetInt(key,flag?1:0);PlayerPrefs.Save();MixOptions();
     }

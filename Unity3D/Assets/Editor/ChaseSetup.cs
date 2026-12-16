@@ -13,7 +13,7 @@ public static class ChaseSetup {
     [InitializeOnLoadMethod]
     static void Boot(){
         EditorApplication.delayCall+=()=>{
-            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Stage+"sfx-click.ogg")||!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"sound-Koocheh.wav")||!File.Exists(Stage+"Friend4.asset"))
+            if(!Application.isBatchMode&&!EditorApplication.isPlayingOrWillChangePlaymode&&(!File.Exists(Stage+"MenuArt.bytes")||!File.Exists(Stage+"sfx-click.ogg")||!File.Exists(Scene)||!File.Exists(Stage+"AliAtlas.bytes")||!File.Exists(Stage+"ball.bytes")||!File.Exists(Stage+"sound-Koocheh.wav")||!File.Exists(Stage+"Friend4.asset"))
                 &&!UnityEngine.SceneManagement.SceneManager.GetActiveScene().isDirty) Prepare();
         };
     }
@@ -26,7 +26,51 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare 0.59.1")]
+    // Bake reusable chrome and five portrait masks once in the editor.
+    // Origin is top left, with six 256px cells across and two rows.
+    static void BakeMenuArt(){
+        Texture2D Read(string name){
+            var t=new Texture2D(2,2,TextureFormat.RGBA32,false);
+            if(!t.LoadImage(File.ReadAllBytes(Stage+name+".bytes")))throw new IOException(name);
+            return t;
+        }
+        var poster=Read("Courtyard");var faces=Read("Runners");
+        const int d=256;
+        var map=new Texture2D(6*d,2*d,TextureFormat.RGBA32,false);
+        Color C(int rgb)=>new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+        for(int j=0;j<d;j++)for(int i=0;i<d;i++){
+            float x=(i+.5f)/d,y=(j+.5f)/d;
+            float radius=Vector2.Distance(new Vector2(x,y),new Vector2(.5f,.5f));
+            void Put(int n,Color c){
+                if(n>=5&&n<11){
+                    float dx=Mathf.Max(0,Mathf.Abs(x-.5f)-.36f),dy=Mathf.Max(0,Mathf.Abs(y-.5f)-.36f);
+                    c.a=Mathf.Clamp01((.14f-Mathf.Sqrt(dx*dx+dy*dy))*d);
+                }
+                map.SetPixel(n%6*d+i,(2-n/6)*d-1-j,c);
+            }
+            for(int n=0;n<5;n++){
+                int k=n-1;
+                Color face=n==0?poster.GetPixelBilinear(.41f+(x-.41f)/2.3f,1-.41f-(y-.41f)/4.09f):
+                    faces.GetPixelBilinear((k%2+x)/2,1-(k/2+y)/2);
+                face.a=Mathf.Clamp01((.486f-radius)*d);
+                Put(n,face);
+            }
+            float angle=Mathf.Atan2(y-.54f,x-.5f)*Mathf.Rad2Deg;
+            Color hero=Color.Lerp(C(0x83eee3),C(0x0d909e),radius*1.52f);
+            Put(5,Mathf.Repeat(angle-2,24)<12?Color.Lerp(hero,Color.white,.2f):hero);
+            Put(6,Color.Lerp(C(0xfffcf0),C(0xffefd1),y));
+            Put(7,Color.Lerp(C(0xffe676),C(0xffb51e),y));
+            Put(8,Color.Lerp(C(0x088d90),C(0x00646e),y));
+            Put(9,Color.Lerp(C(0x115b80),C(0x082950),y));
+            Put(10,Color.Lerp(C(0x1da1aa),C(0x075175),Vector2.Distance(new Vector2(x,y*.66f),new Vector2(.7f,0))*1.55f));
+            Color shade=C(0x05223f);
+            shade.a=y<.17f?.3f*(1-y/.17f):Mathf.Clamp01((y-.55f)/.4f);
+            Put(11,shade);
+        }
+        File.WriteAllBytes(Stage+"MenuArt.bytes",map.EncodeToPNG());
+        Object.DestroyImmediate(poster);Object.DestroyImmediate(faces);Object.DestroyImmediate(map);
+    }
+    [MenuItem("Flying Slipper/Prepare 0.59.2")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -39,6 +83,7 @@ public static class ChaseSetup {
             Copy("Art/UI/"+key+".jpg",key+".bytes");
         Copy("Art/UI/Symbols.png","Symbols.bytes");
         Copy("Art/UI/Runners.jpg","Runners.bytes");
+        BakeMenuArt();
         Copy("Art/UI/Parents.jpg","Parents.bytes");
         Copy("Art/Ali/AliPaint.png","AliAtlas.bytes");
         Copy("Art/Alley/sky.png","sky.png");
@@ -57,7 +102,7 @@ public static class ChaseSetup {
             Copy(recorded?take:"assets/sfx/family/"+name+".ogg","family-"+name+".ogg");
             Debug.Log("Phase 18 "+name+(recorded?" recorded override":" synthetic fallback"));
         }
-        Copy("assets/fonts/Vazirmatn-Bold.ttf","Vazirmatn-Bold.ttf");
+        Copy("assets/fonts/Vazirmatn-Black.ttf","Vazirmatn-Black.ttf");
         Copy("assets/fonts/OFL.txt","OFL.txt");
         TehranScore.Bake(Stage);
         if(File.Exists(Stage+"music.ogg"))AssetDatabase.DeleteAsset(Stage+"music.ogg");
@@ -121,8 +166,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.59.1";
-        PlayerSettings.Android.bundleVersionCode=5901;
+        PlayerSettings.bundleVersion="0.59.2";
+        PlayerSettings.Android.bundleVersionCode=5902;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -271,7 +316,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.59.1.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.59.2.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)
