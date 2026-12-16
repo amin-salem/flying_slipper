@@ -305,6 +305,21 @@ Shader "Tehran/Street"
                     half pool=saturate(1-dot(delta,delta)*.115);
                     rgb+=albedo*half3(.63,.28,.09)*pool*pool*night*saturate(1-i.world.y*.24);
                 }
+                // Warm reflected light low on courtyard walls and a fine silhouette
+                // highlight against the cooler dusk sky. Leave low quality on one sun.
+                if(_ChaseDetail>.2){
+                    half footing=1-smoothstep(.04,1.45,i.world.y-_ChaseFloor);
+                    half localFade=1-smoothstep(7,22,dist);
+                    if(_Street>.5){
+                        half wallWeight=(1-abs(n.y))*footing*localFade;
+                        rgb*=1-.15*wallWeight*footing;
+                        rgb+=albedo*half3(.13,.062,.021)*wallWeight*(1-night)*(1-rain);
+                    }
+                    if(_Character>.5){
+                        half rim=fresnel*fresnel*saturate(.58+.42*n.y)*localFade;
+                        rgb+=lerp(half3(.114,.077,.038),half3(.06,.109,.19),night)*rim;
+                    }
+                }
                 // Cooler skylight in recesses, luminous warm sun on the roofline.
                 half key=saturate(dot(n,sun.direction))*sun.shadowAttenuation;
                 rgb*=lerp(half3(.94,.985,1.055),half3(1.052,1.012,.975),key);

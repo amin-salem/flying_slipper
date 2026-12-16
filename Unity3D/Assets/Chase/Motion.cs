@@ -8,6 +8,15 @@ public sealed class Motion {
     public float Bank,Trail,Low,Touchdown,Recover,Look,LookSide,Impact;
     public int Lead=1;
     public float Turn,RollWeight,Lift,ReachDown;
+    public float Plant,CounterTilt,Unfold;
+    float tiltRate;
+    // Shoulder mass follows the hips through a change in direction.
+    void Transfer(Run r,float dt){
+        float entry=Math.Clamp((r.Lane*Run.Width-r.X)/Run.Width,-1,1);
+        Plant=Follow(Plant,entry,28,dt);
+        Cinematics.Follow(ref CounterTilt,ref tiltRate,Bank,19,dt);
+        Unfold=Ease(.46f,.66f,r.JumpTime)*(1-Ease(.69f,.8f,r.JumpTime))*(1-Low);
+    }
     bool shoulderRoll;
     public static float RollPhase(float age)=>Ease(.095f,.63f,age);
     public float Drive,WeightShift,FollowHair,FollowShirt,StartLean;
@@ -55,6 +64,7 @@ public sealed class Motion {
         float speed=r.Alive?1:0;
         Bank=Follow(Bank,r.Lean*speed,24,dt);
         Trail=Follow(Trail,Bank,11,dt);
+        Transfer(r,dt);
         // Continue a committed rotation through an early jump, but release the
         // arms and legs promptly. A dive from a jump keeps the feet-first slide.
         Turn=shoulderRoll?RollPhase(slideAge):0;

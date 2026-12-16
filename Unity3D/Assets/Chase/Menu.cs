@@ -142,7 +142,8 @@ public sealed partial class ChaseGame {
         float a=y+188;
         AudioToggle(row,a,"ﯽﻘﯿﺳﻮﻣ","scoreOn",ref scoreOn);
         AudioToggle(row,a+row,"ﻂﯿﺤﻣ ﯼﺍﺪﺻ","ambientOn",ref ambientOn);
-        AudioToggle(row,a+row*2,"ﺭﺩﺎﻣ ﻭ ﺭﺪﭘ ﯼﺍﺪﺻ","dialogueOn",ref dialogueOn);
+        if(recordedLines.Count>0)AudioToggle(row,a+row*2,"ﺭﺩﺎﻣ ﻭ ﺭﺪﭘ ﯼﺍﺪﺻ","dialogueOn",ref dialogueOn);
+        else Right(new Rect(34,a+row*2,332,row),"ﺲﯾﻮﻧﺮﯾﺯ ﻂﻘﻓ  •  ﻮﮔﻭﺖﻔﮔ",15,sea);
         AudioToggle(row,a+row*3,"ﯽﺗﻮﺻ ﯼﺎﻫ‌ﻩﻮﻠﺟ","fxOn",ref fxOn);
         AudioToggle(row,a+row*4,"ﯽﺗﻮﺻ ﯼﺎﻤﻨﻫﺍﺭ","guideOn",ref guideOn);
         Right(new Rect(35,a+row*5,330,34),"ﯼﺯﺎﺑ ﻝﺮﺘﻨﮐ",17,sea);
@@ -163,7 +164,9 @@ public sealed partial class ChaseGame {
     }
     bool overview,help,exitQuestion,fromReport;
     int purchase=-1,helpStep;
+    bool fitting;
     void MenuBack(){
+        if(fitting){fitting=false;return;}
         if(clubPage!=ScreenPage.Closed){BackClub();return;}
         if(purchase>=0){purchase=-1;return;}
         if(help){help=false;return;}
@@ -211,15 +214,34 @@ public sealed partial class ChaseGame {
             Round(new Rect(46,rect.yMax-1,307,1),paperRow,0);
         }
     }
+    bool Shortcut(float x,float y,int symbol,string title){
+        var r=new Rect(x,y,89,46);
+        if(GUI.Button(r,GUIContent.none,GUIStyle.none)){
+            if(tap&&fxOn)sounds.PlayOneShot(tap,.22f);
+            return true;
+        }
+        Round(r,new Color32(100,185,203,255),23);
+        Round(new Rect(x+1,y+1,87,44),new Color32(8,38,65,247),22);
+        Symbol(symbol,x+69,y+23,30);
+        Letter(new Rect(x+5,y,50,46),title,14,cream);
+        return false;
+    }
     void DrawMenu(float top,float bottom){
         float height=Mathf.Max(bottom,Screen.height*400f/Screen.width);
+        if(Directing){EpisodeOverlay(top,bottom);return;}
+        if(fitting){
+            Badge(new Rect(87,top+6,226,47),runnerNames[previewRunner],21);
+            Badge(new Rect(50,bottom-154,300,42),"ﯼﺯﺎﺑ ﺭﺩ ﺱﺎﺒﻟ ﺶﯾﺎﻤﻧﺶﯿﭘ",17);
+            if(Tile(new Rect(55,bottom-92,290,60),"ﺎﻫﺱﺎﺒﻟ ﻪﺑ ﺖﺸﮔﺯﺎﺑ",21,red))fitting=false;
+            return;
+        }
         if(Panel){
             Round(new Rect(0,0,400,height),new Color32(0,35,56,255),0);
             Surface(10,new Rect(-200,-120,800,height+300));
             Surface(11,new Rect(0,-height*.85f,400,height*1.85f));
             top+=Mathf.Clamp((bottom-top)*.12f-78,0,32);
             Symbol(6,72,top+14,34);
-            Right(new Rect(3,top-8,50,44),Digits(locker.Balance),16,honey);
+            Right(new Rect(6,top-8,50,44),Digits(locker.Balance),16,honey);
             var back=new Rect(338,top-9,46,46);
             if(GUI.Button(back,GUIContent.none,GUIStyle.none)){MenuBack();return;}
             Pill(back);
@@ -273,19 +295,19 @@ public sealed partial class ChaseGame {
         float xp=Mathf.Clamp01((journal.xp-100*levelBase*levelBase)/(100f*(2*levelBase+1)));
         Round(new Rect(277,head+31,52,5),navy,2);
         if(xp>0)Round(new Rect(329-52*xp,head+31,52*xp,5),new Color32(67,240,212,255),2);
-        float w=Mathf.Min(320,span*.36f);
-        GUI.DrawTexture(new Rect(200-w/2,top+Mathf.Max(60,span*.087f)+2*Mathf.Sin(Time.unscaledTime*1.6f),w,w/2),titleArt);
-        float dockH=Mathf.Clamp(span*.126f,83,106),dockY=bottom-dockH;
-        float playH=Mathf.Clamp(span*.09f,58,79),playY=dockY-playH-span*.039f;
-        var tag=new Rect(117,playY-48-span*.019f,166,48);
+        var layout=new MenuMetrics(span);float w=layout.Logo;
+        GUI.DrawTexture(new Rect(200-w/2,top+layout.LogoY+2*Mathf.Sin(Time.unscaledTime*1.6f),w,w/2),titleArt);
+        float dockH=layout.Dock,dockY=bottom-dockH;
+        float playH=layout.Play,playY=top+layout.PlayY;
+        var tag=new Rect(117,top+layout.RunnerY,166,48);
         if(GUI.Button(tag,GUIContent.none,GUIStyle.none)){dressing=true;entered=Time.unscaledTime;return;}
         Round(tag,new Color32(132,193,211,255),24);
         Round(new Rect(118,tag.y+1,164,46),new Color32(8,38,65,255),23);
         int slot=(int)Run.Signature(locker.Runner);
         Prize(slot,257,tag.center.y,33);
         Letter(new Rect(125,tag.y,113,48),powerNames[slot]+"  •  "+runnerNames[locker.Runner],16,Color.white);
-        if(Tile(new Rect(15,tag.y+1,91,44),"ﻩﺎﮕﺷﺎﺑ",16,sea)){OpenClub(ScreenPage.Hub);return;}
-        if(Tile(new Rect(294,tag.y+1,91,44),"ﺯﻭﺭ ﺶﻟﺎﭼ",16,sea)){OpenClub(ScreenPage.Daily);return;}
+        if(Shortcut(15,tag.y+1,7,"ﻩﺎﮕﺷﺎﺑ")){OpenClub(ScreenPage.Hub);return;}
+        if(Shortcut(296,tag.y+1,1,"ﺯﻭﺭ ﺶﻟﺎﭼ")){OpenClub(ScreenPage.Daily);return;}
         var play=new Rect(56,playY,288,playH);
         if(Tile(play,"ﯼﺯﺎﺑ ﻉﻭﺮﺷ     ",27,red)){Begin();return;}
         for(int i=0;i<16;i++)Round(new Rect(256+i,play.center.y-10+i*.625f,1.1f,20-i*1.25f),new Color32(112,46,5,255),0);

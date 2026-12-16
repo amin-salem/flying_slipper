@@ -43,6 +43,8 @@ public sealed partial class ChaseGame {
         PlayerPrefs.SetString(ClubKey,JsonUtility.ToJson(club));PlayerPrefs.Save();
     }
     void OpenClub(ScreenPage next){
+        if(Directing)ClearEpisode();
+        if(next==ScreenPage.Episode)SetEpisode(chapter);
         ClubDate();clubPage=next;sceneStart=Time.unscaledTime;clubHint="";
         if(next==ScreenPage.Shop&&stats!=null)stats.shopViews++;
     }
@@ -107,18 +109,6 @@ public sealed partial class ChaseGame {
                     chapter=i;OpenClub(ScreenPage.Episode);return;
                 }
             }
-        }else if(clubPage==ScreenPage.Episode){
-            float t=Time.unscaledTime-sceneStart;
-            var stage=Row(0,4.7f);
-            Surface(5,stage);
-            float p=Mathf.SmoothStep(0,1,Mathf.Clamp01(t/1.35f));
-            MenuFace(locker.Runner,298-175*p,stage.center.y+16-9*Mathf.Abs(Mathf.Sin(t*6)),108);
-            Prize(propsArt[chapter],75+203*p,stage.center.y+38-99*4*p*(1-p),70);
-            if(t>1.3f)Badge(new Rect(226,stage.center.y-70,106,38),"!ﻪﻧ ﯼﺍﻭ",17);
-            ClubLine(4.85f,episodes[chapter],23);ClubLine(5.85f,setups[chapter]);
-            ClubLine(6.95f,targets[chapter],18);
-            ClubLine(7.85f,(club.episodes&(1<<chapter))==0?"ﯽﮕﻧﺭ ﺦﻧ ۱۰  •  ﻝﻭﺍ ﻩﺰﯾﺎﺟ":"ﯼﺍﻩﺩﺮﺑ ﺍﺭ ﻪﺼﻗ ﻦﯾﺍ");
-            if(ActionAt(9,"ﻦﮐ ﺭﺍﺮﻓ",true))PlayClub(chapter,false,false);
         }else if(clubPage==ScreenPage.Daily){
             Ribbon(Row(0,2),1,"ﻪﻤﻫ ﯼﺍﺮﺑ ﻥﺎﺴﮑﯾ ﺮﯿﺴﻣ","ﯽﻠﺤﻣ ﺩﺭﻮﮐﺭ  •  ﯽﮑﻤﮐ ﺕﺭﺪﻗ ﻥﻭﺪﺑ");
             ClubLine(2,Digits(club.best)+"  "+"ﺯﻭﺮﻣﺍ ﺖﻓﺎﺴﻣ ﻦﯾﺮﺘﻬﺑ");

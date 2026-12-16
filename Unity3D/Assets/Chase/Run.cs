@@ -15,13 +15,20 @@ public sealed class Marker {
         return Paired?Math.Min(gap,Math.Abs(x-OtherAim)):gap;
     }
     public bool Locked,Paired;
+    public bool Dangerous(int lane)=>Locked&&Clearance(lane*Run.Width)<=Run.ThrowRadius;
+    public bool Evaded(float x,int lane){
+        // Commit a last instant swipe once the runner has moved 40 percent
+        // out of the hit lane. Reversing towards danger cancels the grace.
+        return Clearance(x)>Run.ThrowRadius||
+            (!Dangerous(lane)&&Clearance(x)>=Run.Width*.40f);
+    }
     public float OtherAim=>Aim>0?-WidthForPair:WidthForPair;
     const float WidthForPair=Run.Width;
     public bool Done, Warned, Removed;
 }
 public sealed partial class Run {
     // Commit the lane before the action cue. No retargeting after the wind-up.
-    public const float LockLead=.79f, ThrowLead=.60f, ThrowRadius=.72f;
+    public const float LockLead=.92f, ThrowLead=.64f, ThrowRadius=.64f;
     public static float ActionLead(Kind kind)=>kind==Kind.High?.68f:kind==Kind.Low?.63f:.57f;
     public const float Width=1.28f, Flight=.8f;
     public const int Span=64, Count=39;
@@ -410,9 +417,9 @@ public sealed partial class Run {
                 float height=priorY+(Y-priorY)*fraction;
                 float slide=priorSlide+(Slide-priorSlide)*fraction;
                 if(m.Locked){
-                    float separation=m.Clearance(priorX+(X-priorX)*fraction);
+                    float contactX=priorX+(X-priorX)*fraction;
                     RememberThrow(height>.38f);
-                    if(separation>ThrowRadius){
+                    if(m.Evaded(contactX,Lane)){
                         m.Done=true;Clears++;Dodges++;Escape=.54f;
                         Signal?.Invoke(Cue.Clear);
                         continue;

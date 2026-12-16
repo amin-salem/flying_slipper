@@ -999,6 +999,42 @@ Console.WriteLine("Phase 39 calendar, goals, keepsakes and rollover passed");
     Require(activity.activeDays==5&&activity.returns==7,"local return windows");
     Console.WriteLine("Club episodes, daily challenges, invites, retention, cosmetics and pass checks passed");
 }
+{
+    foreach(var phone in new[]{(320,568,32,32),(360,640,24,24),(390,844,44,34),(412,915,35,25),(432,960,38,18),(768,1024,24,24)}){
+        float space=(phone.Item2-phone.Item3-phone.Item4)*400f/phone.Item1-12;
+        float h=Math.Max(space,MenuMetrics.Minimum);
+        var ui=new MenuMetrics(h);
+        Require(ui.LogoY-2>56&&ui.LogoY+ui.Logo/2+2<ui.RunnerY,"header spacing");
+        Require(ui.RunnerY+48+10<ui.PlayY&&ui.PlayY+ui.Play+10<h-ui.Dock,"play spacing");
+        Require(ui.Play>=58&&ui.Dock>=83,"native targets");
+    }
+    foreach(int aimLane in new[]{-1,0,1})foreach(bool doubleThrow in new[]{false,true}){
+        var m76=new Marker{Locked=true,Paired=doubleThrow,Aim=aimLane*Run.Width,Kind=Kind.Low};
+        int free=0;
+        for(int lane=-1;lane<=1;lane++){
+            bool threatened=m76.Dangerous(lane);
+            if(!threatened)free++;
+            Require(m76.Evaded(lane*Run.Width,lane)!=threatened,"lane diagram matches collision");
+        }
+        Require(free==(doubleThrow?1:2),"safe lanes");
+    }
+    foreach(int hz in new[]{24,30,60,90,120})foreach(int direction in new[]{-1,1}){
+        var test76=new Run(arcade:true);
+        foreach(var item in test76.Items)item.Done=true;
+        var marker76=Put(test76,0,Kind.Low,14);
+        while(!marker76.Locked)test76.Advance(1d/hz);
+        float startAim=marker76.Aim;
+        test76.Input(direction<0?Move.Left:Move.Right);
+        test76.Advance(.14);
+        Require(Math.Abs(test76.Body.Plant)<1&&Math.Abs(test76.Body.CounterTilt)<1,"counter rotation");
+        test76.Advance(.9);
+        Require(marker76.Aim==startAim&&test76.Dodges==1&&test76.Hearts==3,"early escape remains safe");
+    }
+    var edge76=new Marker{Locked=true,Aim=0,Kind=Kind.Low};
+    Require(edge76.Evaded(.42f*Run.Width,1)&&!edge76.Evaded(.42f*Run.Width,0)&&
+        !edge76.Evaded(.2f*Run.Width,1),"swipe commitment and reversal");
+    Console.WriteLine("Phase 70–76 phone layout, lane safety, timing, counterbalance and reversal checks passed");
+}
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

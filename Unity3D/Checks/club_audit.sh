@@ -5,10 +5,10 @@ set -euo pipefail
 app=ir.flyingslipper.urp.playtest
 out=${1:?pass a new output directory outside the repo}
 mkdir -m 700 "$out"
-adb shell dumpsys package "$app" | grep -F 'versionName=0.69.0' > "$out/version.txt"
-for view in home club stories intro daily album shop pass settings wardrobe run pause results; do
+adb shell dumpsys package "$app" | grep -F 'versionName=0.76.0' > "$out/version.txt"
+for view in home club stories intro daily album shop pass settings wardrobe fitting upgrades missions competition run pause results; do
     read -r -p "Open $view on the phone, then press Enter. " _
-    adb shell dumpsys window windows | grep -E 'mCurrentFocus=.*ir\.flyingslipper\.urp\.playtest/' >/dev/null || {
+    adb shell dumpsys window | grep -E 'mCurrentFocus=.*ir\.flyingslipper\.urp\.playtest/' >/dev/null || {
         echo 'Game is not in front. Stopping.'; exit 1;
     }
     adb exec-out screencap -p > "$out/$view.png"

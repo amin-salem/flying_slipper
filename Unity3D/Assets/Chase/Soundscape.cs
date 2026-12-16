@@ -39,6 +39,8 @@ public sealed partial class ChaseGame {
         courtyardEcho=calls.AddComponent<AudioEchoFilter>();
         courtyardEcho.delay=78;courtyardEcho.decayRatio=.21f;courtyardEcho.wetMix=.055f;
         voice.priority=8;voice.volume=.85f;
+        var cut=calls.AddComponent<AudioHighPassFilter>();
+        cut.cutoffFrequency=85;cut.highpassResonanceQ=1;
         layers=new[]{tar,tombak,reed,rain,guideSource,airLoop,music,drums,wind,water,market,steps,runnerFx,streetFx,sounds,voice,santur,mumSteps,dadSteps,turnFx,passFx};
         scoreOn=PlayerPrefs.GetInt("scoreOn",1)!=0;
         dialogueOn=PlayerPrefs.GetInt("dialogueOn",0)!=0;
@@ -77,10 +79,10 @@ public sealed partial class ChaseGame {
     void Prompt(Marker marker,float eta){
         guided=marker;
         sign=0;
-        if(!guideOn||marker==null||eta>Run.ActionLead(marker.Kind))return;
-        if(marker.Locked&&marker.Clearance(run.X)>Run.ThrowRadius)return;
+        if(!guideOn||marker==null||eta>(marker.Locked?Run.LockLead:Run.ActionLead(marker.Kind)))return;
         sign=Run.ActionSign(marker.Kind);
         signEta=eta;
+        if(marker.Locked&&(eta>Run.ActionLead(marker.Kind)||!marker.Dangerous(run.Lane)))return;
         if(soundedAt==marker.At||run.Paused)return;
         soundedAt=marker.At;
         guideSource.PlayOneShot(bank[sign==1?"Rise":sign==2?"Stay":"Duck"],.52f);
@@ -90,8 +92,26 @@ public sealed partial class ChaseGame {
         float time=Mathf.Clamp01(signEta/Run.ActionLead(guided.Kind));
         float y=top+64;
         Color tint=sign==1?honey:sign==2?cream:new Color32(90,240,240,255);
-        Badge(new Rect(151,y,235,54),"",16);
+        if(!guided.Locked)Badge(new Rect(151,y,235,54),"",16);
         string label=sign==1?Labels.Jump:sign==2?"ﺮﭙﻧ":Labels.Slide;
+        if(guided.Locked){
+            bool safe=!guided.Dangerous(run.Lane);
+            if(safe){label="ﻦﻣﺍ ﺮﯿﺴﻣ";tint=new Color32(90,240,205,255);}
+            else if(signEta>Run.ActionLead(guided.Kind)){label="ﻩﺪﺑ ﯽﻟﺎﺧ ﺎﺟ";tint=honey;}
+            Badge(new Rect(151,y,235,76),"",16);
+            for(int lane=-1;lane<=1;lane++){
+                bool danger=guided.Dangerous(lane);
+                float left=165+(lane+1)*70;
+                Round(new Rect(left,y+36,65,21),danger?red:sea,7);
+                Letter(new Rect(left,y+35,65,21),danger?"×":"–",17,Color.white);
+                if(run.Lane==lane)Round(new Rect(left+17,y+57,31,3),cream,1);
+            }
+            string propName=guided.Paired?"ﻭﺩ ﺮﻫ":guided.Parent==0?"ﯽﯾﺎﭙﻣﺩ":"ﻝﺮﺘﻨﮐ";
+            Letter(new Rect(160,y+1,217,33),label+"  •  "+propName,17,tint);
+            Round(new Rect(165,y+65,205,4),lagoon,2);
+            Round(new Rect(165,y+65,205*Mathf.Clamp01(signEta/Run.LockLead),4),tint,2);
+            return;
+        }
         if(guided.Throw){
             string item=guided.Paired?"ﻭﺩ ﺮﻫ":guided.Parent==0?"ﯽﯾﺎﭙﻣﺩ":"ﻝﺮﺘﻨﮐ";
             label=label+"  •  "+item;
@@ -142,7 +162,12 @@ public sealed partial class ChaseGame {
         void Fade(AudioSource src,float target,float rate){
             src.volume=Mathf.MoveTowards(src.volume,target*duck,dt*rate);
         }
-        float enclosure=place==District.Bazaar?.19f:place==District.Alley?.07f:0;
+        float enclosure=place==District.Bazaar?.14f:place==District.Alley?.06f:0;
+        float shelter=place==District.Bazaar?1:place==District.Alley?.42f:0;
+        courtyardEcho.delay=Mathf.MoveTowards(courtyardEcho.delay,88-43*shelter,dt*62);
+        airLoop.panStereo=Mathf.Sin(run.Time*.43f)*.16f;
+        water.panStereo=Mathf.Clamp(.36f+run.CameraX*.18f,-.56f,.56f);
+        market.panStereo=Mathf.Sin(run.Time*.73f)*.26f;
         courtyardEcho.wetMix=Mathf.MoveTowards(courtyardEcho.wetMix,enclosure,dt*.57f);
         float roses=Journey.RoseWind(run.Distance);
         Fade(tar,(place==District.Yazd||place==District.Kashan?.23f:run.OnBranch?.17f:.026f)*(1-run.Caught),.23f);
@@ -156,7 +181,8 @@ public sealed partial class ChaseGame {
         Fade(water,(place==District.Garden||place==District.Darband)?.28f:.025f+.23f*roses,.34f);
         Fade(market,(place==District.Bazaar||place==District.Lalehzar)?.18f:0,.31f);
         Fade(wind,Journey.Rain(run.Distance)*.18f+(run.Flying?.24f:place==District.Roofs?.14f:.045f),.27f);
-        sounds.volume=talking?.46f:.78f;
+        sounds.volume=Mathf.MoveTowards(sounds.volume,talking?.38f:.78f,dt*(talking?5:1.55f));
+        passFx.volume=Mathf.MoveTowards(passFx.volume,talking?.69f:1,dt*4);
         if(!run.Alive)return;
         ParentStep(run.Mum,mumSteps,ref mumPlant,true);
         ParentStep(run.Dad,dadSteps,ref dadPlant,false);

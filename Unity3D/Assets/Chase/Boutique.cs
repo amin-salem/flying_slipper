@@ -59,6 +59,15 @@ public sealed partial class ChaseGame {
             Oval(visor,teal,V(side*.254f,.356f,.085f),V(.095f,.074f,.23f));
         }
         Box(visor,creamThread,V(0,.38f,.402f),V(.115f,.043f,.025f));
+        // Distinct rear profiles stay visible throughout the chase.
+        Oval(cap,creamThread,V(0,.449f,.337f),V(.19f,.065f,.027f));
+        Box(cap,amberBand,V(.038f,.448f,.352f),V(.045f,.059f,.014f));
+        Box(satchel,creamThread,V(0,-.078f,.292f),V(.123f,.068f,.012f)).localRotation=Quaternion.Euler(0,0,-13);
+        for(int s=-1;s<=1;s+=2){
+            Oval(phones,creamThread,V(s*.36f,.15f,.022f),V(.012f,.082f,.074f));
+            var ribbon=Box(visor,scarlet,V(.056f*s,.313f,.40f),V(.052f,.175f,.021f));
+            ribbon.localRotation=Quaternion.Euler(19,0,s*27);
+        }
         RestoreLook();
     }
     void SaveLocker(){
@@ -83,6 +92,8 @@ public sealed partial class ChaseGame {
         ali.Dress(silk?Color.Lerp(dyes[previewRunner],lagoon,.64f):dyes[dye],silk?9:dye,previewRunner);
     }
     void ClosePanel(){
+        fitting=false;
+        if(Directing)ClearEpisode();
         clubPage=ScreenPage.Closed;privacyPage=false;purchase=-1;fromReport=overview=travelPage=chestPage=help=false;book=false;pass=confirm="";
         options=records=dressing=upgrades=false;
         noticeUntil=0;RestoreLook();if(journal!=null)PaintPair();
@@ -122,6 +133,11 @@ public sealed partial class ChaseGame {
             Round(new Rect(46,y+hero-47,62,54),Color.white,14);
             Round(new Rect(48,y+hero-45,58,50),dye,12);
             Symbol(5,77,y+hero-20,42);
+            var look=new Rect(259,y+hero-40,94,44);
+            Pill(look);Letter(look,"ﯼﺪﻌﺑﻪﺳ ﯼﺎﻤﻧ",14,cream);
+            if(GUI.Button(look,GUIContent.none,GUIStyle.none)){
+                fitting=true;pickedAt=Time.unscaledTime;Preview();return;
+            }
             float a=y+hero+30;
             for(int i=0;i<Locker.Runners;i++){
                 float x=336-i*68;

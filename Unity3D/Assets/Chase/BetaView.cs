@@ -22,6 +22,7 @@ public sealed partial class ChaseGame {
     void OnDestroy(){
         foreach(var icon in new[]{coinStamp,heartStamp,flowerStamp,crestStamp,inlay,glaze,menuArt,poster,families,roster,parentPortrait,titleArt,symbolArt,prizes,portraits})if(icon)Discard(icon);
         if(threadPaint)Discard(threadPaint);
+        if(porcelain)Discard(porcelain);
         Application.lowMemory-=LowMemory;Application.logMessageReceived-=CountErrors;
         SaveStats();
         if(activePipeline){

@@ -349,6 +349,8 @@ public sealed partial class ChaseGame {
         Shader.SetGlobalVector("_TehranLight",new Vector4(dusk,night,rain,0));
         sun.color=Color.Lerp(Color.Lerp(new Color(1,.875f,.71f),new Color(1,.49f,.24f),dusk),new Color(.49f,.66f,1),night);
         sun.intensity=(1.28f-.63f*night)*(1-.24f*rain);
+        sun.shadowStrength=Mathf.Lerp(.84f,.46f,Mathf.Max(night,rain));
+        sun.shadowNormalBias=Mathf.Lerp(.19f,.29f,dusk);
         sun.transform.rotation=Quaternion.Euler(46-24*dusk,-26+39*t,0);
         view.backgroundColor=Color.Lerp(Color.Lerp(new Color(.36f,.75f,1),new Color(.93f,.51f,.37f),dusk),new Color(.06f,.11f,.27f),night);
     }

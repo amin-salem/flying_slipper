@@ -62,7 +62,7 @@ public sealed partial class ChaseGame {
             if(frame==13||frame==20||frame==29)Capture("courtyard-"+frame,true);
         }
         opening=-1;
-        foreach(string fx in new[]{"sound-Splash.wav","sound-Laugh.wav","sfx-kick.ogg","family-Close.ogg"})
+        foreach(string fx in new[]{"sound-Splash.wav","sound-Laugh.wav","sfx-kick.ogg"})
             File.Copy("Assets/Resources/Staged/"+fx,dir+fx,true);
         for(int outfit=0;outfit<=4;outfit++){
             dressing=true;previewRunner=outfit;previewShirt=0;Preview();
@@ -71,6 +71,13 @@ public sealed partial class ChaseGame {
             Capture("kit-"+outfit,true);
         }
         dressing=false;RestoreLook();
+        for(int i=0;i<5;i++){
+            chapter=i;clubPage=ScreenPage.Episode;SetEpisode(i);
+            sceneStart=Time.unscaledTime-(i==0?1.06f:i==2?1.14f:.8f);
+            sceneBeat=4;Present();
+            Capture("story-"+i,true);
+            ClearEpisode();clubPage=ScreenPage.Closed;
+        }
         if(!movie){
             yard.gameObject.SetActive(false);ready=false;
             run=new Run(42,arcade:true);

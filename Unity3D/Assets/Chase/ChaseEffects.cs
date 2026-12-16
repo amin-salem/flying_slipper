@@ -163,10 +163,28 @@ public sealed partial class ChaseGame {
                 float eta=(float)(m.At-run.Distance)/run.Speed;
                 if(eta<0||eta>Run.LockLead)continue;
                 Color mark=m.Parent==0?new Color(1,.24f,.06f):new Color(.14f,.79f,1);
+                // Advance a pair of converging chevrons down each committed lane.
+                for(int lane=-1;lane<=1;lane++){
+                    if(!m.Dangerous(lane))continue;
+                    float z=.29f+eta*3.2f;
+                    Color laneInk=lane*Run.Width==m.Aim?mark:m.Parent==0?new Color(.14f,.79f,1):new Color(1,.24f,.06f);
+                    for(int side=-1;side<=1;side+=2)
+                        Stamp(V(lane*Run.Width+side*.16f,run.Ground+.058f,z),V(.16f*side,0,.14f),V(.035f,0,-.045f*side),laneInk,.93f);
+                }
                 Stamp(V(m.Aim,run.Ground+.045f,.06f),Vector3.right*Run.ThrowRadius,Vector3.forward*.6f,
                     mark,.58f+.29f*Mathf.Sin(eta*24),2);
                 if(m.Paired)Stamp(V(m.OtherAim,run.Ground+.045f,.06f),Vector3.right*Run.ThrowRadius,Vector3.forward*.6f,
                     m.Parent==0?new Color(.14f,.79f,1):new Color(1,.24f,.06f),.78f,2);
+            }
+            if(preset>0){
+                float wet=rain;
+                for(int j=0;j<20;j++){
+                    float a=2.4f*j;
+                    float z=Mathf.Repeat(j*1.77f-(float)(run.Distance%32),32);
+                    float x=(j%2==0?1:-1)*(2.18f+.36f*Mathf.Sin(a+t*.71f));
+                    float y=Course.Floor(run.Distance+z)+.76f+.74f*Mathf.Sin(t*.53f+a);
+                    Shine(V(x,y,z),sparkGold,.027f,.44f*(1-wet)*Ease(z,0,3)*(1-Ease(z,15,26)));
+                }
             }
             foreach(var pair in models)
                 for(int i=0;i<used[(int)pair.Key];i++)ObstacleEffects(pair.Key,pair.Value[i],t);

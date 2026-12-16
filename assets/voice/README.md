@@ -1,3 +1,20 @@
+# Native Unity • Iranian Persian family dialogue
+
+Use original performances cleared for this game, dry mono Ogg Vorbis, 0.2 to 2.3 seconds per clip. Keep consonants clear and leave headroom. Record two conversational takes, with a sharper second reading. The filenames are case-sensitive. An optional alternate uses the same stem with -2, for example Quick-2.ogg. The Android importer checks channel count and duration. Unrecorded lines use subtitles and no synthetic voice playback.
+
+| File | Role | Line | Direction |
+| --- | --- | --- | --- |
+| Wait.ogg | Mother | علی! وایسا ببینم! | Calling across the yard |
+| Remote.ogg | Father | علی! کنترل کو؟ | Short, disbelieving |
+| Quick.ogg | Mother | ای شیطون! | Exasperated, almost laughing |
+| Close.ogg | Father | آخ! نزدیک بود! | A sharp breath before the last words |
+| Shoes.ogg | Mother | دمپاییم کو؟ | Puzzled after stopping |
+| Pause.ogg | Father | بزن رو توقف! | Dry comic beat |
+| Dinner.ogg | Mother | علی! شام سرد شد! | Calling from the kitchen |
+| Breath.ogg | Father | وای! نفس ندارم! | Winded, with a slight smile |
+
+## Archived Flutter instructions
+
 # Voice lines (optional)
 
 Record Mom's and Dad's lines (your family, friends, or a voice actor) and put

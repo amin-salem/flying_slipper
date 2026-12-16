@@ -97,17 +97,18 @@ public sealed class Cast {
         if(!portrait)return;
         if(actor>0){
             tension=Mathf.Max(.78f,tension);
-            if(familyIndex>0)facePaint.SetFloat("_Scowl",Motion.Ease(.18f,.85f,reaction));
+            if(familyIndex>0)facePaint.SetFloat("_Scowl",.56f+.44f*Motion.Ease(.11f,.79f,reaction+.24f*talk));
         }
         float blink=CharacterMotion.Blink(time+familyIndex*.21f,actor);
         facePaint.SetFloat("_Lid",Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,.95f,blink)));
         portrait.SetBlendShapeWeight(0,100*blink);
         portrait.SetBlendShapeWeight(1,100*Mathf.Clamp01(.14f+.11f*Mathf.Sin(time*2.7f)+reaction)*(1-blink));
-        float smile=Mathf.Clamp01(.63f-.38f*reaction+.21f*Mathf.Sin(time*1.95f+actor)-.48f*tension+.12f*talk);
+        float character=familyIndex==1?.13f:familyIndex==2?-.18f:familyIndex==3?.08f:familyIndex==4?.17f:0;
+        float smile=Mathf.Clamp01(.63f+character-.38f*reaction+.21f*Mathf.Sin(time*1.95f+actor)-.48f*tension+.12f*talk);
         portrait.SetBlendShapeWeight(2,actor==0?100*smile:0);
         float effort=body==null?0:body.Drive;
         float breath=effort*(.12f+.07f*Mathf.Sin(6.7f*time));
-        float startled=body==null?0:.64f*body.Impact+.37f*body.Look+.16f*body.Lift;
+        float startled=body==null?(actor>0?.23f*reaction:.19f*reaction):.64f*body.Impact+.37f*body.Look+.16f*body.Lift;
         portrait.SetBlendShapeWeight(4,100*Mathf.Clamp01(talk+breath+startled));
         portrait.SetBlendShapeWeight(5,50+48*Mathf.Clamp(body==null?Mathf.Sin(motion-.75f):body.FollowShirt*1.6f,-1,1));
         float strain=actor==0?.18f*effort+.44f*startled:.13f*Mathf.Sin(time*4+actor);
@@ -137,14 +138,16 @@ public sealed class Cast {
             Vector3 p=points[i];
             var d=CharacterMotion.At(actor,uv[i].x,1-uv[i].y,p.x,p.y,p.z);
             lids[i]=Vector3.up*d.Lid;
-            brows[i]=Vector3.up*d.Brow;
+            float inner=Mathf.Clamp01(1-Mathf.Abs(p.x)*6);
+            brows[i]=Vector3.up*d.Brow*(actor==0?1+.24f*Mathf.Sign(p.x):.65f-.99f*inner);
             grin[i]=new Vector3(Mathf.Sign(p.x)*.36f,1,0)*d.Smile;
             float px=uv[i].x*(actor==0?1774:1536);
             float py=(1-uv[i].y)*(actor==0?887:1024);
             var shape=CharacterMotion.Features(actor,px,py,p.x,p.y,p.z);
             mouth[i]=new Vector3(shape.Corner,-shape.Jaw,-shape.Jaw*.24f);
             squint[i]=Vector3.up*shape.Squint;
-            points[i]+=normal[i]*shape.Volume;
+            // Preserve the painted UVs and seam positions while adding cheek and lip volume.
+            points[i]+=normal[i]*(shape.Volume*(actor==0?1.14f:1.21f)+.13f*Mathf.Abs(shape.Corner));
             hem[i]=normal[i]*shape.Ripple;
             points[i]-=.5f*hem[i];
             masks.Add(new Vector3(d.Hair,d.Cloth,d.Lash));
