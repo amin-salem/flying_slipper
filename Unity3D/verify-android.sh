@@ -15,7 +15,7 @@ echo "Signed APK bytes $bytes"
 python3 ../Checks/verify_native.py "$apk"
 "$tools/zipalign" -c 4 "$apk"
 "$tools/apksigner" verify --verbose --print-certs "$apk"
-signer=$("$tools/apksigner" verify --print-certs "$apk" | awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}')
+signer=$("$tools/apksigner" verify --print-certs "$apk" | awk '/certificate SHA-256 digest:/ {print tolower($NF)}')
 [[ $signer =~ ^[[:xdigit:]]{64}$ ]]
 printf "Certificate SHA-256 %s\n" "$signer" >> signing.txt
 "$tools/aapt" dump badging "$apk" > badging.txt

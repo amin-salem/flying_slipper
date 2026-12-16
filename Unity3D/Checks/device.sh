@@ -7,7 +7,7 @@ app=ir.flyingslipper.urp.playtest
 apk=${1:?pass verified APK}
 : "${ANDROID_SERIAL:?select an authorized test device}"
 cert(){
-    apksigner verify --print-certs "$1" | awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}'
+    apksigner verify --print-certs "$1" | awk '/certificate SHA-256 digest:/ {print tolower($NF)}'
 }
 signer=$(cert "$apk")
 [[ $signer =~ ^[[:xdigit:]]{64}$ ]]

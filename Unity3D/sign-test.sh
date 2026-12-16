@@ -15,7 +15,7 @@ if [[ -n ${TEST_KEYSTORE:-}${TEST_PASSWORD:-}${TEST_ALIAS:-}${TEST_SHA256:-} ]];
         unset TEST_KEYSTORE
         "$tools/apksigner" sign --ks "$temp/test.p12" --ks-key-alias "$TEST_ALIAS" \
           --ks-pass env:TEST_PASSWORD --key-pass env:TEST_PASSWORD --out "$temp/test.apk" "$apk"
-        cert=$("$tools/apksigner" verify --print-certs "$temp/test.apk" | awk '/certificate SHA-256 digest:/ {print $NF}')
+        cert=$("$tools/apksigner" verify --print-certs "$temp/test.apk" | awk '/certificate SHA-256 digest:/ {print tolower($NF)}')
         [[ $cert == "${TEST_SHA256,,}" ]] || { echo 'Unexpected test signer'; exit 1; }
         mv "$temp/test.apk" "$apk"
     )
