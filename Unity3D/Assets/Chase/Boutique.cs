@@ -81,6 +81,8 @@ public sealed partial class ChaseGame {
         Round(Shift(r,0,6),new Color(.025f,.045f,.11f,.86f),24);
         Round(r,honey,24);Round(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),lagoon,22);
         Round(new Rect(r.x+5,r.y+5,r.width-10,r.height-10),navy,19);
+        if(Event.current.type==EventType.Repaint&&inlay)
+            GUI.DrawTexture(new Rect(r.x+12,r.y+12,r.width-24,r.height-24),inlay);
         Round(new Rect(r.center.x-33,r.y+2,66,3),cream,1.5f);
         for(int side=-1;side<=1;side+=2){
             float x=r.center.x+side*(r.width*.5f-9);
@@ -119,7 +121,7 @@ public sealed partial class ChaseGame {
             var power=Run.Signature(previewRunner);
             Badge(new Rect(56,top+62,288,53),"",15);
             Letter(new Rect(62,top+63,276,24),runnerNames[previewRunner]+"   •   "+powerNames[(int)power],17,honey);
-            Letter(new Rect(62,top+85,276,26),"ﯼﺩﺎﻋ ﯼﺯﺎﺑ ﺭﺩ ﻝﻭﺍ ﻪﯿﻧﺎﺛ ﺞﻨﭘ",14,cream);
+            Letter(new Rect(62,top+85,276,26),Digits(36-2*journal.Tier(previewRunner))+" ﻩﺭﺎﺑﻭﺩ ﮊﺭﺎﺷ ﯼﺍﺮﺑ ﻪﮑﺳ",14,cream);
             Prize((int)power,74,top+86,49);
             Card(new Rect(13,y-36,374,218));
             for(int i=0;i<Locker.Runners;i++){
@@ -190,6 +192,12 @@ public sealed partial class ChaseGame {
         float count=pause?1:Locker.Reveal(elapsed*.44f);
         Letter(new Rect(36,y+54,328,58),Digits(Mathf.RoundToInt(run.Score*count)),42,cream);
         Letter(new Rect(35,y+111,330,31),Digits(best)+" "+Labels.Best+"    •    "+Digits((int)run.Distance)+" ﺮﺘﻣ",17,cream);
+        if(!pause&&run.Expanded){
+            int goal=Season.GoalFor(locker.Runner);
+            float fill=journal.trials[locker.Runner]/(float)goal;
+            Round(new Rect(54,y+144,292,5),lagoon,2);
+            if(fill>0)Round(new Rect(54,y+144,292*fill,5),honey,2);
+        }
         Purse(141,y+153);
         Letter(new Rect(43,y+152,94,38),"+"+Digits(Mathf.RoundToInt((run.Coins+run.BranchCoins)*count)),19,honey);
         if(!pause&&elapsed<1.3f){

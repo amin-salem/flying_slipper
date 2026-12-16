@@ -60,6 +60,18 @@ public sealed partial class Run {
         return Swipe(dx,dy,width,previous);
     }
     public static bool IsTap(float age,float travel,float width)=>age<=.27f&&travel<Math.Max(12,width*.028f);
+    readonly int heroId;
+    public int ChargeCost=>36-2*Mastery;
+    int spentCoins;
+    public int Charge=>heroId<0?0:Math.Min(ChargeCost,Coins-spentCoins);
+    public bool UseSkill(){
+        if(heroId<0||!Alive||Paused||Charge<ChargeCost)return false;
+        int slot=(int)Signature(heroId);
+        if(remaining[slot]>0)return false;
+        spentCoins=Coins;
+        remaining[slot]=4+.5f*Mastery;
+        return true;
+    }
     public int LongestChain {get;private set;}
     public int Chain {get;private set;}
     public int Multiplier=>1+Math.Min(3,Chain/6);
@@ -99,6 +111,8 @@ public sealed partial class Run {
     public bool OnBranch=>BranchSide!=0;
     public int GateSide=>Expanded&&!OnBranch&&!Flying&&WallSide==0&&SectionZ<15?
         new Course(Seed,block).Entry:0;
+    Move? queuedTurn;
+    double turnExpires;
     public bool AtGate=>GateSide!=0&&Lane==GateSide&&SectionZ>=4&&SectionZ<=12;
     public float BranchHeight=>OnBranch?Deck(SectionZ):0;
     public static float Deck(float z)=>1.32f*Math.Clamp((z-12)/5,0,1)
@@ -133,6 +147,7 @@ public sealed partial class Run {
             remaining[(int)Signature(runner)]=5;
         Mastery=PowersEnabled?Math.Clamp(mastery,0,3):0;
         if(progress!=null)for(int j=0;j<Math.Min(PowerCount,progress.Length);j++)collected[j]=Math.Clamp(progress[j],0,8);
+        heroId=Expanded&&runner>=0&&runner<Locker.Runners?runner:-1;
         Seed=seed;InitFamily();
         for(int i=0;i<Items.Length;i++) Items[i]=new Marker();
         for(int i=0;i<3;i++) Fill(i);
@@ -210,12 +225,17 @@ public sealed partial class Run {
             }
         }
     }
-    public void Pause(bool pause){Paused=pause;buffer=0;}
+    public void Pause(bool pause){Paused=pause;buffer=0;queuedTurn=null;}
     void Takeoff(){JumpTime=.001f;fall=Slide=buffer=0;Signal?.Invoke(Cue.Jump);}
     public void Input(Move m){
         if(Paused||!Alive)return;
         if(m==Move.Left||m==Move.Right){
-            if(OnBranch&&SectionZ<36)return;
+            if(OnBranch&&SectionZ<36){
+                if(SectionZ>36-Speed*.16f){
+                    queuedTurn=m;turnExpires=Distance+.21*Speed;
+                }
+                return;
+            }
             if(AtGate&&(m==Move.Left?-1:1)==GateSide){EnterBranch();return;}
         }
         if(Flying&&(m==Move.Jump||m==Move.Slide))return;
@@ -294,6 +314,10 @@ public sealed partial class Run {
         Clean+=dt;
         if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
         PrizeTime=Math.Max(0,PrizeTime-dt);
+        if(queuedTurn.HasValue&&SectionZ>=36){
+            var nextTurn=queuedTurn.Value;queuedTurn=null;
+            if(Distance<=turnExpires)Input(nextTurn);
+        }
         if(OnBranch&&SectionZ>=37)ExitBranch();
         Turn(dt);
         Cinematics.Follow(ref CameraX,ref panVelocity,X,20,dt);
@@ -381,7 +405,7 @@ public sealed partial class Run {
                     float separation=Math.Abs(priorX+(X-priorX)*fraction-m.Aim);
                     RememberThrow(height>.38f);
                     if(m.Paired)separation=Math.Min(separation,Math.Abs(priorX+(X-priorX)*fraction-m.OtherAim));
-                    if(separation>.94f){
+                    if(separation>.94f-.06f*Motion.Ease(12,16,Speed)){
                         m.Done=true;Clears++;Dodges++;Escape=.54f;
                         Signal?.Invoke(Cue.Clear);
                         continue;

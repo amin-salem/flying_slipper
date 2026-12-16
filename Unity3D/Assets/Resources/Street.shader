@@ -101,6 +101,15 @@ Shader "Tehran/Street"
                     half3 evening=albedo*half3(1,.52,.45)+horizon*half3(.37,.105,.038);
                     half3 moonlit=albedo*half3(.055,.105,.28)+half3(.006,.011,.036);
                     half3 skyColor=lerp(lerp(albedo,evening,dusk),moonlit,night);
+                    if(_ChaseDetail>.2 && night>.01){
+                        float2 cell=i.uv*float2(172,88);
+                        half seed=frac(52.982*frac(dot(floor(cell),float2(.06711,.00584))));
+                        float2 dotUV=frac(cell)-.5;
+                        half stars=(1-smoothstep(.018,.126,length(dotUV)))*step(.92,seed);
+                        half moon=length((i.uv-float2(.56,.74))*float2(1.95,1));
+                        skyColor+=half3(.94,.82,.59)*night*(1-rain)*(
+                            stars*.72*smoothstep(.55,.78,i.uv.y)+1-smoothstep(.017,.019,moon)+.24*exp(-moon*29));
+                    }
                     return half4(lerp(skyColor,half3(.13,.18,.27),rain*.46),1);
                 }
                 Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
@@ -181,6 +190,20 @@ Shader "Tehran/Street"
                     else if(_Identity>1.5&&_Identity<2.5)rgb+=i.surface.x*half3(.055,.016,.005);
                     rgb=lerp(rgb,half3(.073,.026,.015),_Lid*i.surface.z);
 
+                    if(_ChaseDetail>.2){
+                        half strands=.5+.5*sin(atlas.x*.63+3*sin(atlas.y*.083)+atlas.y*.21);
+                        half crown=saturate(n.y*.52+.48)*i.surface.x;
+                        rgb+=crown*half3(.094,.042,.022)*(.5+strands)*saturate(dot(n,eye));
+                        half catchlight=pow(saturate(dot(n,SafeNormalize(eye+sun.direction))),37);
+                        rgb+=i.surface.z*(1-_Lid)*catchlight*half3(.57,.59,.63);
+                        if(_Parent<.5){
+                            half hem=1-smoothstep(1,2.4,abs(atlas.y-498));
+                            half stitch=smoothstep(.15,.55,sin(atlas.x*1.14));
+                            rgb+=i.surface.y*hem*(.03+.13*stitch)*half3(1,.79,.45);
+                            half shoe=smoothstep(743,785,atlas.y);
+                            rgb+=shoe*catchlight*half3(.34,.21,.17);
+                        }
+                    }
                     half sheen=saturate(dot(SafeNormalize(sun.direction+eye),n));
                     half skinMask=saturate((albedo.r-albedo.g)*3)*(1-saturate(i.surface.x+i.surface.y));
                     half wrap=saturate(.34+.66*dot(n,sun.direction));
@@ -270,6 +293,38 @@ Shader "Tehran/Street"
             }
             ENDHLSL
         }
-        UsePass "Universal Render Pipeline/Lit/ShadowCaster"
+        // Local pass keeps keyword ownership on this shader through URP reloads.
+        Pass {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex CastShadow
+            #pragma fragment ShadowOnly
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            float3 _LightDirection;
+            float3 _LightPosition;
+            float4 CastShadow(float3 pos:POSITION,float3 normal:NORMAL):SV_POSITION {
+                float3 w=TransformObjectToWorld(pos);
+                float3 n=TransformObjectToWorldNormal(normal);
+                #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                    float3 l=normalize(_LightPosition-w);
+                #else
+                    float3 l=_LightDirection;
+                #endif
+                float4 clip=TransformWorldToHClip(ApplyShadowBias(w,n,l));
+                #if UNITY_REVERSED_Z
+                    clip.z=min(clip.z,clip.w*UNITY_NEAR_CLIP_VALUE);
+                #else
+                    clip.z=max(clip.z,clip.w*UNITY_NEAR_CLIP_VALUE);
+                #endif
+                return clip;
+            }
+            half4 ShadowOnly():SV_Target { return 0; }
+            ENDHLSL
+        }
     }
 }

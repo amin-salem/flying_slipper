@@ -23,7 +23,9 @@ public sealed partial class ChaseGame {
             token.gameObject.SetActive(false);effects[i].gameObject.SetActive(false);
         }
     }
+    Color prizeHue;
     void CollectFeedback(Power p){
+        prizeHue=tints[(int)p];
         progress[(int)p]=run.Collected(p);
         PlayerPrefs.SetInt("pickup."+p,run.Collected(p));
         sparkle=run.Time;burst=V(run.X,run.Ground+run.Height+.95f,0);
@@ -68,8 +70,13 @@ public sealed partial class ChaseGame {
             token.gameObject.SetActive(visible&&drop!=null);
             if(token.gameObject.activeSelf){
                 float spin=p==Power.Skates?56:p==Power.Slipper?-24:0;
-                token.position=V(drop.Lane*Run.Width,Course.Floor(drop.At)+(p==Power.Football?.54f:.87f)+.115f*Mathf.Sin(t*4),(float)(drop.At-run.Distance));
-                token.rotation=Quaternion.Euler(0,spin+35*Mathf.Sin(3*t),12*Mathf.Cos(3*t));
+                float deck=run.OnBranch&&drop.At-run.Distance<15?Run.Deck((float)(drop.At%Run.Span)):0;
+                token.position=V(drop.Lane*Run.Width,Course.Floor(drop.At)+deck+(p==Power.Football?.54f:.87f)+.115f*Mathf.Sin(t*4),(float)(drop.At-run.Distance));
+                float rhythm=t*3+i*.72f;
+                float tumble=p==Power.Football?-t*152:p==Power.Skates?12*Mathf.Sin(rhythm):0;
+                float yaw=p==Power.Star?110*t:spin+32*Mathf.Sin(rhythm);
+                token.rotation=Quaternion.Euler(tumble,yaw,(p==Power.Balloon?6:14)*Mathf.Cos(rhythm));
+                if(p==Power.Football)token.position+=Vector3.up*.29f-token.rotation*Vector3.up*.275f;
                 token.localScale=Vector3.one*(p==Power.Football?.55f:1.13f);
             }
             fx.gameObject.SetActive(visible&&p!=Power.Skates&&(run.Active(p)||(p==Power.Cushion&&run.BurstTime>0)));

@@ -33,7 +33,7 @@ public sealed partial class ChaseGame {
         Round(face,Color.Lerp(color,navy,.43f),radius-2);
         face.height-=pressed?1:4;
         Round(face,pressed?Color.Lerp(color,navy,.16f):color,radius-2);
-        Round(new Rect(face.x+6,face.y+2,face.width-12,face.height*.3f),new Color(1,1,1,.13f),radius*.5f);
+        GUI.DrawTexture(new Rect(face.x+2,face.y+1,face.width-4,face.height-2),glaze);
         Letter(Shift(r,0,2),label,size,new Color(0,0,0,.4f));Letter(r,label,size,cream);
         return clicked;
     }
@@ -73,6 +73,7 @@ public sealed partial class ChaseGame {
         Round(new Rect(r.x,y-d/2,d,d),honey,d*.34f);
         Round(new Rect(r.x+2,y-d/2+2,d-4,d-4),sea,d*.32f);
         Round(new Rect(r.x+4,y-d/2+4,d-8,d-8),navy,d*.31f);
+        GUI.DrawTexture(new Rect(r.x+5,y-d/2+5,d-10,d-10),glaze);
         Symbol(index,x,y-(hasLabel?6:0),d*1.07f);
         if(hasLabel){
             Round(new Rect(x-d*.57f,y+d*.29f,d*1.14f,21),navy,9);
@@ -80,16 +81,18 @@ public sealed partial class ChaseGame {
         }
         return clicked;
     }
+    bool sensitive,stableCamera;
     void SettingsPanel(float top,float bottom){
         var saved=GUI.matrix;
-        float scale=Mathf.Min(1,(bottom-top-65)/475);
-        float y=(bottom+top+48-475*scale)/2;
+        float scale=Mathf.Min(1,(bottom-top-65)/529);
+        float y=(bottom+top+48-529*scale)/2;
         GUIUtility.ScaleAroundPivot(new Vector2(scale,scale),new Vector2(200,y));
-        Card(new Rect(18,y,364,475));
+        Card(new Rect(18,y,364,529));
         Letter(new Rect(45,y+6,310,49),"ﺕﺎﻤﯿﻈﻨﺗ",27,honey);
         Symbol(0,66,y+31,47);
         void Row(float at,string label){
             Round(new Rect(42,y+at+15,316,2),lagoon,1);
+            for(int s=-1;s<=1;s+=2)EmblemAt(flowerStamp,200+s*87,y+at+15,17);
             Round(new Rect(136,y+at,128,30),navy,10);
             Letter(new Rect(141,y+at,118,30),label,16,honey);
         }
@@ -110,8 +113,14 @@ public sealed partial class ChaseGame {
         if(Tile(new Rect(50,y+290,300,36),saver?"ﻢﯾﺮﻓ ۳۰ • ﯼﺮﺗﺎﺑ ﯽﯾﻮﺟ‌ﻪﻓﺮﺻ":"ﻢﯾﺮﻓ ۶۰ • ﻥﺍﻭﺭ ﺖﮐﺮﺣ",15,saver?sea:lagoon)){
             saver=!saver;PlayerPrefs.SetInt("eco30",saver?1:0);PlayerPrefs.Save();
         }
-        Row(331,"ﯽﺻﻮﺼﺧ ﻢﯾﺮﺣ");
-        BetaPanel(y+371);
+        if(Tile(new Rect(45,y+333,150,40),sensitive?"ﺱﺎﺴﺣ ﺲﻤﻟ":"ﯼﺩﺎﻋ ﺲﻤﻟ",15,sensitive?sea:lagoon)){
+            sensitive=!sensitive;PlayerPrefs.SetInt("quickSwipe",sensitive?1:0);PlayerPrefs.Save();
+        }
+        if(Tile(new Rect(205,y+333,150,40),stableCamera?"ﻡﺍﺭﺁ ﻦﯿﺑﺭﻭﺩ":"ﺎﯾﻮﭘ ﻦﯿﺑﺭﻭﺩ",15,stableCamera?sea:lagoon)){
+            stableCamera=!stableCamera;PlayerPrefs.SetInt("steady",stableCamera?1:0);PlayerPrefs.Save();
+        }
+        Row(385,"ﯽﺻﻮﺼﺧ ﻢﯾﺮﺣ");
+        BetaPanel(y+425);
         GUI.matrix=saved;
     }
     void DrawMenu(float top,float bottom){
@@ -182,6 +191,13 @@ public sealed partial class ChaseGame {
         if(Medallion(7,40,middle-82,54,"ﻩﺭﺍﻮﻨﺸﺟ")){book=true;tab=4;return;}
         if(Medallion(4,360,middle-82,54,"ﺖﺑﺎﻗﺭ")){book=true;tab=3;return;}
         float pulse=2*Mathf.Sin(3*clock);
+        if(Event.current.type==EventType.Repaint){
+            for(int j=0;j<5;j++){
+                float phase=Mathf.Repeat(clock*.48f+j*.21f,1);
+                float size=11*k*Mathf.Sin(phase*Mathf.PI);
+                EmblemAt(flowerStamp,106+47*j,low-34*k-16*phase,size);
+            }
+        }
         Round(new Rect(85-pulse,low-42*k-pulse,230+pulse*2,88*k+pulse*2),new Color(1,.82f,.24f,.28f),38*k);
         if(Tile(new Rect(92,low-38*k,216,76*k),Labels.Play,(int)(39*k),red)){Begin();return;}
         EmblemAt(flowerStamp,118,low,21*k);

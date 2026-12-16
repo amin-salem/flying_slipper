@@ -3,7 +3,7 @@ using static Tehran.StreetMesh;
 
 namespace Tehran {
 public sealed partial class ChaseGame {
-    readonly Transform[] districts=new Transform[7],traffic=new Transform[5];
+    readonly Transform[] districts=new Transform[9],traffic=new Transform[5];
     readonly Transform[][] wheels=new Transform[5][];
     static readonly Color clay=Paint(0xba6746).linear,cedar=Paint(0x743c27).linear,
         leafGreen=Paint(0x31744c).linear,pistachio=Paint(0x86b942).linear;
@@ -166,9 +166,68 @@ public sealed partial class ChaseGame {
             Lantern(m,s*2.8f,3.5f,1);
         }
     }
+    // Eight metre bays. Keep the centre clear even at the crest of a ramp.
+    static void RoseHouse(StreetMesh m,int variant){
+        for(int s=-1;s<=1;s+=2){
+            m.Box(sand,V(s*4.74f,2.4f,4),V(1.34f,4.8f,8));
+            m.Box(cedar,V(s*4,4.8f,4),V(.54f,.18f,8));
+            for(int j=0;j<2;j++){
+                float z=2+j*4;
+                m.Box(lapis,V(s*4,1.56f,z),V(.21f,3.12f,2.81f));
+                for(int p=-3;p<=3;p++){
+                    float a=p*.198f;
+                    m.Box((p+j+variant)%2==0?enamel:cherry.linear,V(s*3.86f,1.69f,z+.365f*p),
+                        V(.07f,2.54f-.077f*p*p,.325f));
+                    m.Rod(brass,V(s*3.77f,2.2f,z),V(s*3.77f,2.2f+1.31f*Mathf.Cos(2*a),z+1.31f*Mathf.Sin(2*a)),.049f);
+                }
+                for(int k=0;k<14;k++){
+                    float a=k*Mathf.PI/14,b=(k+1)*Mathf.PI/14;
+                    m.Rod(k%2==0?mint:ivory.linear,V(s*3.71f,2.2f+1.47f*Mathf.Sin(a),z+1.47f*Mathf.Cos(a)),
+                        V(s*3.71f,2.2f+1.47f*Mathf.Sin(b),z+1.47f*Mathf.Cos(b)),.21f);
+                }
+                for(int k=0;k<3;k++)m.Box(cedar,V(s*3.74f,.51f+k*.82f,z),V(.12f,.085f,2.75f));
+                Lantern(m,s*3.29f,3.57f,z);
+            }
+            for(int j=0;j<8;j++){
+                float z=.48f+j;
+                m.Box(clay,V(s*2.35f,.48f,z),V(.39f,.48f,.72f),0,0,1.19f);
+                for(int k=-1;k<=1;k++){
+                    var bud=V(s*2.36f,.93f+.13f*Mathf.Sin(j*3+k+variant),z+k*.21f);
+                    m.Rod(leafGreen,V(s*2.35f,.66f,z),bud,.044f);
+                    m.Leaf(pistachio,bud,-s,1.34f);
+                    m.Orb(k==0?cherry.linear:Paint(0xf66e92).linear,bud,V(.16f,.14f,.155f));
+                }
+            }
+        }
+    }
+    static void DesertRoof(StreetMesh m,int variant){
+        for(int s=-1;s<=1;s+=2){
+            float z=4+s*(variant==0?1.4f:-1.4f);
+            m.Box(clay,V(s*4.44f,1.09f,4),V(3.66f,2.18f,8));
+            m.Box(sand,V(s*4.42f,2.24f,4),V(3.77f,.18f,8));
+            for(int k=0;k<6;k++){
+                float radius=3.12f-.074f*k*k;
+                m.Box(k==4?enamel:tan.linear,V(s*4.55f,2.48f+k*.28f,z),V(radius,.31f,radius),0,0,.91f);
+            }
+            m.Orb(brass,V(s*4.55f,4.16f,z),V(.28f,.42f,.28f));
+            float tower=8-z;
+            m.Box(sand,V(s*3.27f,4.51f,tower),V(1.32f,4.8f,1.45f));
+            for(int l=-2;l<=2;l++){
+                m.Box(cedar,V(s*2.59f,5.87f,tower+l*.255f),V(.05f,1.75f,.15f));
+                m.Box(cedar,V(s*3.27f+l*.234f,5.87f,tower-.74f),V(.14f,1.75f,.04f));
+            }
+            for(int k=0;k<3;k++)m.Box(k==1?mint:clay,V(s*3.27f,6.63f+k*.14f,tower),V(1.56f,.12f,1.69f));
+            for(int j=0;j<8;j++){
+                m.Box(sand,V(s*2.73f,2.54f,j+.5f),V(.34f,.45f,.86f),0,0,.74f);
+                m.Box(lapis,V(s*2.55f,2.55f,j+.5f),V(.05f,.21f,.21f),45);
+            }
+        }
+    }
     public static Mesh DistrictBay(District district,int variant){
         var m=new StreetMesh();
         switch(district){
+            case District.Kashan: RoseHouse(m,variant);break;
+            case District.Yazd: DesertRoof(m,variant);break;
             case District.Darband: TeaGarden(m,variant);break;
             case District.Lalehzar: Theatre(m,variant);break;
             case District.Bazaar: Arcade(m,variant);break;
@@ -188,7 +247,7 @@ public sealed partial class ChaseGame {
         for(int s=-1;s<=1;s+=2)channel.Box(mint,V(s*2.78f,.305f,32),V(1.21f,.018f,64));
         for(int i=1;i<districts.Length;i++){
             var district=(District)i;
-            int index=(district==District.Garden||district==District.Darband)?0:district==District.Roofs?2:1;
+            int index=(district==District.Garden||district==District.Darband||district==District.Kashan)?0:(district==District.Roofs||district==District.Yazd)?2:1;
             var group=districts[i]=Group(district.ToString(),road[index],Vector3.zero);
             for(int v=0;v<2;v++){
                 var mesh=DistrictBay(district,v);
@@ -197,7 +256,7 @@ public sealed partial class ChaseGame {
             if(district==District.Bazaar){
                 HangRugs(group,0,displayRed);HangRugs(group,1,displayBlue);
             }
-            if(district==District.Garden||district==District.Darband)ShowMesh(group,channel.Bake("Garden canals"),Vector3.zero,water);
+            if(district==District.Garden||district==District.Darband||district==District.Kashan)ShowMesh(group,channel.Bake("Garden canals"),Vector3.zero,water);
             group.gameObject.SetActive(false);
         }
         for(int j=0;j<traffic.Length;j++){

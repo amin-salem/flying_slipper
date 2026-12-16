@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace Tehran {
 public sealed partial class ChaseGame {
-    Texture2D coinStamp,heartStamp,flowerStamp,crestStamp;
+    Texture2D inlay,glaze,coinStamp,heartStamp,flowerStamp,crestStamp;
     AudioClip tap;
     float rewardStart=-10;
     string rewardTitle;
@@ -26,6 +26,24 @@ public sealed partial class ChaseGame {
     }
     void BuildEnamel(){
         tap=Resources.Load<AudioClip>("Staged/sfx-click");
+        // Eight-pointed tilework and a curved enamel reflection for the UI.
+        inlay=StampTexture(448,448,(x,y)=>{
+            float u=Mathf.Repeat(4*(x+y)+.5f,1)-.5f,v=Mathf.Repeat(4*(x-y)+.5f,1)-.5f;
+            float d=Mathf.Max(Mathf.Abs(u),Mathf.Abs(v));
+            float e=.7071f*(Mathf.Abs(u)+Mathf.Abs(v));
+            float line=Mathf.Abs(Mathf.Min(d,e)-.29f);
+            float rim=Mathf.Clamp01(1-10*(1-Mathf.Max(Mathf.Abs(x),Mathf.Abs(y))));
+            Color ink=Color.Lerp(navy,sea,.11f+.27f*(y+1)*.5f);
+            if(line<.023f)ink=Color.Lerp(ink,honey,.15f);
+            if(d<.06f)ink=Color.Lerp(ink,cream,.17f);
+            ink.a=.29f+.44f*rim;
+            return ink;
+        });
+        glaze=StampTexture(256,96,(x,y)=>{
+            float edge=Mathf.Pow(Mathf.Abs(x),4)+Mathf.Pow(Mathf.Abs(y),4);
+            float highlight=Mathf.Clamp01(1-Mathf.Abs(y-.65f+.27f*x*x)*7);
+            return new Color(1,.96f,.79f,Mathf.Clamp01((1-edge)*11)*(.14f*Mathf.Max(0,y)+.31f*highlight));
+        });
         flowerStamp=StampTexture(96,96,Rosette);
         coinStamp=StampTexture(96,96,(x,y)=>{
             float r=Mathf.Sqrt(x*x+y*y);
@@ -85,6 +103,19 @@ public sealed partial class ChaseGame {
         Letter(new Rect(r.x+37,r.y,r.width-42,r.height),Digits(amount),amount>=100000?14:18,honey);
     }
     void RunHeader(float top){
+        if(run.Expanded){
+            int slot=(int)Run.Signature(locker.Runner);
+            bool charged=run.Charge>=run.ChargeCost&&!run.Active((Power)slot);
+            if(Tile(new Rect(190,top,70,42),charged?"ﻥﺰﺑ":"",14,charged?red:lagoon)&&run.UseSkill()){
+                sounds.PlayOneShot(bank["Chime"],.38f);prizeHue=tints[slot];
+                sparkle=run.Time;burst=ali.Root.position+Vector3.up;
+            }
+            if(!charged){
+                Prize(slot,225,top+17,28);
+                Round(new Rect(201,top+32,48,3),navy,1);
+                if(run.Charge>0)Round(new Rect(201,top+32,48f*run.Charge/run.ChargeCost,3),honey,1);
+            }
+        }
         if(Tile(new Rect(12,top,48,42),"II",19,red))Pause();
         if(Event.current.type!=EventType.Repaint)return;
         Badge(new Rect(70,top,113,42),"",16);

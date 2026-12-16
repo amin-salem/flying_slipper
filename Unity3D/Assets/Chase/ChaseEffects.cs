@@ -122,18 +122,20 @@ public sealed partial class ChaseGame {
         }
     }
     void Drift(float time){
+        float roses=ready?0:Journey.RoseWind(run.Distance);
         int count=preset==0?6:preset==1?17:28;
         for(int i=0;i<count;i++){
             float phase=i*2.39996f;
             float age=Mathf.Repeat(phase+time*(.17f+.027f*(i%4)),1);
             float z=ready?1+2*Mathf.Sin(phase):Mathf.Repeat(i*7.37f-(float)(run.Distance%32),32)-3;
             float x=(i%2==0?1:-1)*(2.06f+.54f*Mathf.Sin(time+phase));
+            x+=roses*1.58f*Mathf.Sin(phase+time*1.9f);
             float y=4.85f*(1-age)+.12f*Mathf.Sin(phase+time*3);
             float a=phase+time*2.4f;
             var axis=right*Mathf.Cos(a)+up*Mathf.Sin(a);
             var cross=up*Mathf.Cos(a)-right*Mathf.Sin(a);
             Stamp(V(x,y,z),axis*.057f,cross*(.032f*Mathf.Cos(2*a)),
-                i%4==0?new Color(.84f,.064f,.034f):new Color(.59f,.69f,.071f),
+                roses>.12f?new Color(1,.17f,.36f):i%4==0?new Color(.84f,.064f,.034f):new Color(.59f,.69f,.071f),
                 Mathf.Clamp01(8*Mathf.Min(age,1-age))*Mathf.Clamp01((z+3)*.65f),3);
         }
     }
@@ -202,6 +204,15 @@ public sealed partial class ChaseGame {
                 }
             }
             float age=(t-sparkle)/.36f;
+            if(age>=0&&age<1){
+                var center=Vector3.Lerp(burst,ali.Root.position+Vector3.up,age);
+                for(int j=0;j<8;j++){
+                    float a=j*.785398f+.85f*age;
+                    var spoke=right*Mathf.Sin(a)+up*Mathf.Cos(a);
+                    Stamp(center+spoke*(.19f+.79f*age),spoke*.15f,Vector3.Cross(view.transform.forward,spoke)*.05f,
+                        j%2==0?sparkGold:prizeHue,.95f*(1-age),3);
+                }
+            }
             if(age>=0&&age<1)for(int i=0;i<12;i++){
                 float a=i*2.4f;
                 var pos=burst+V(Mathf.Sin(a)*age*.72f,age*(.57f+Mathf.Cos(a)*.78f)-.36f*age*age,-.42f*age);

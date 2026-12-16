@@ -89,14 +89,17 @@ public sealed class Cast {
         float startled=body==null?0:.64f*body.Impact+.37f*body.Look+.16f*body.Lift;
         portrait.SetBlendShapeWeight(4,100*Mathf.Clamp01(talk+breath+startled));
         portrait.SetBlendShapeWeight(5,50+48*Mathf.Clamp(body==null?Mathf.Sin(motion-.75f):body.FollowShirt*1.6f,-1,1));
-        portrait.SetBlendShapeWeight(6,100*tension*(1-blink));
+        float strain=actor==0?.18f*effort+.44f*startled:.13f*Mathf.Sin(time*4+actor);
+        portrait.SetBlendShapeWeight(6,100*Mathf.Clamp01(tension+strain)*(1-blink));
         portrait.SetBlendShapeWeight(3,50+48*Mathf.Clamp(body==null?Mathf.Sin(motion*2+actor):body.FollowHair*1.8f,-1,1));
         foreach(var f in fingers){
             // The keyed fist is the closed limit. Stagger extension along the knuckles.
             float lag=f.digit*.17f;
             float wave=.5f+.5f*f.side*Mathf.Cos(motion-lag);
+            float loosen=Mathf.Clamp01(.52f+.48f*Mathf.Sin(motion*2-lag+f.side*.73f));
             float extension=release*(1-.095f*f.digit)+(.09f+.18f*wave)*(1-tension);
-            extension+=effort*(.17f-.035f*f.digit);
+            extension+=effort*(.18f-.031f*f.digit+.084f*loosen);
+            extension+=.15f*startled*(1-tension);
             // Keep the thumb opposed and open the index before the little finger.
             extension=Mathf.SmoothStep(0,1,Mathf.Clamp01(extension));
             if(tethered&&f.side==1)extension=.045f;

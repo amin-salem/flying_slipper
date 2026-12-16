@@ -1,6 +1,15 @@
-# Flying Slipper · 0.49.0
+# Flying Slipper · 0.58.0
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## 0.58.0 · phases 50–58
+
+- **50–51.** Check face relief, hair highlights, cuffs, hands and shoes in the courtyard. During play look for shoulder anticipation, landings, stagger recovery and a windup through the parents’ hips. The family uses the original atlases and skeletons. A dedicated shadow pass replaces the borrowed Lit pass.
+- **52–53.** Check the brass rooftop borders, convoy decks, classic roof rack, cart fruit, mirrors, flower pots, hazard lights and pickup motion. Geometry is decorative. Original hit volumes remain in use for lane hazards.
+- **54–55.** Inspect the embossed menu panels, courtyard camera arrival, wardrobe closeup and mission progress. Settings offers shorter swipes and a steadier camera. The last 160 ms of a shortcut accept a buffered turn. Horizontal dodge clearance increases slightly at speed.
+- **56.** Tar and tombak are synthesized instrumental layers. Action prompts lower the other layers. Recorded family lines still need approved performances. Drop mono 0.2–2.3 second OGG files under assets/voice with stems Wait, Remote, Quick, Close, Shoes, Pause, Dinner or Breath. A second take uses the suffix -2. Missing slots use prior synthetic audio. Dialogue defaults off until a complete set exists.
+- **57.** Look for Kashan at 576 m and Yazd at 704 m. Both repeat every 768 m. Collect each large district coin for a weekly chest. New night lighting and rose petals accompany the tour.
+- **58.** Pick up 36 regular coins (30 at mastery three) to charge the top-centre skill. Tap بزن after the starter power ends. Charge is separate from wallet spending and pickup upgrades. No signature ability in festival or ranked races. Win on three festival days in a Tehran week to earn two extra chests.
 
 ## 0.49.0 · phases 45–49
 
@@ -172,7 +181,7 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.49.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.58.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 

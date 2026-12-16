@@ -77,7 +77,7 @@ public sealed partial class ChaseGame {
             run.Advance(1d/15);Present();
             Capture("pursuit-"+frame.ToString("D4"),false);
         }
-        foreach(string name in new[]{"Reed","Rainfall","Whirr","Thump","Pursuit","Santur","Skid","Heel","Sandal","Tile","Underpass"})
+        foreach(string name in new[]{"Tar","Tombak","Swallow","Landing","Reed","Rainfall","Whirr","Thump","Pursuit","Santur","Skid","Heel","Sandal","Tile","Underpass"})
             File.Copy("Assets/Resources/Staged/sound-"+name+".wav",dir+name+".wav",true);
         run=new Run(42,powers:false,arcade:true);
         int tick=0,index=0;
@@ -146,7 +146,29 @@ public sealed partial class ChaseGame {
             To(d+47);Lane(0);To(d+59);run.Input(Move.Slide);To(d+64);
         }
         File.Copy("Assets/Resources/Staged/sound-Koocheh.wav",dir+"score.wav",true);
-        Debug.Log("Phase 49 review frames "+index);
+        // Long run with deterministic inputs. Only render the two new destinations.
+        holiday=0;RestoreLook();run=new Run(17,powers:false,arcade:true);tick=0;
+        void TravelTo(double target){
+            while(run.Distance<target){
+                if(!run.Alive||++tick>5000)throw new IOException("Tour replay stopped");
+                run.Advance(1d/60);
+                int section=(int)run.Distance/64;
+                if((section==9||section==11)&&tick%5==0){
+                    Present();
+                    Capture((section==9?"kashan-":"yazd-")+tick.ToString("D4"),false);
+                    if(run.SectionZ>=14&&run.SectionZ<15.3f)Capture("visit-"+section,true);
+                }
+            }
+        }
+        for(int i=0;i<12;i++){
+            int d=i*64;
+            var route=new Course(run.Seed,i);
+            Lane(route.Entry);TravelTo(d+21-.4*run.Speed);run.Input(Move.Jump);TravelTo(d+24.5);
+            Lane(route.Middle);TravelTo(d+36);Lane(route.Exit);
+            if(route.JumpAgain){TravelTo(d+43-.4*run.Speed);run.Input(Move.Jump);}
+            TravelTo(d+47);Lane(0);TravelTo(d+59);run.Input(Move.Slide);TravelTo(d+64);
+        }
+        Debug.Log("Phase 58 review frames "+index+" plus two destinations");
     }
 }
 }

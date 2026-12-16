@@ -3,6 +3,8 @@ using System;
 namespace Tehran {
 // Presentation only. Sampled on the same substeps as Run, including slow motion.
 public sealed class Motion {
+    public float Brace,Recoil,WindupLean;
+    float recoilVelocity;
     public float Bank,Trail,Low,Touchdown,Recover,Look,LookSide,Impact;
     public int Lead=1;
     public float Turn,RollWeight,Lift,ReachDown;
@@ -71,6 +73,16 @@ public sealed class Motion {
         previousPace=r.Speed;
         StartLean=Follow(StartLean,speed*(1-Ease(.15f,.95f,r.Time))+.055f*acceleration,13,dt);
         Drive=Follow(Drive,load*(.52f+.48f*Ease(7,14,r.Speed))*(1-Impact),17,dt);
+        // Prepare shoulders for contact and absorb the stop through a damped rebound.
+        float descent=Ease(.46f,.74f,r.JumpTime)*(1-Low);
+        Brace=Follow(Brace,Math.Max(descent,Touchdown)*(1-Impact),25,dt);
+        Spring(ref Recoil,ref recoilVelocity,Impact-.35f*Recover+Touchdown*.6f,19,dt);
+        float threat=0;
+        if(r.Expanded)foreach(var m in r.Items){
+            if(!m.Locked||m.Done||m.At<r.Distance)continue;
+            threat=Math.Max(threat,1-Math.Clamp((float)(m.At-r.Distance)/(r.Speed*.72f),0,1));
+        }
+        WindupLean=Follow(WindupLean,threat*load,16,dt);
         WeightShift=contact*Drive;
         float bounce=2*contact*contact-1;
         float kick=Touchdown+.72f*Impact-.6f*Recover;

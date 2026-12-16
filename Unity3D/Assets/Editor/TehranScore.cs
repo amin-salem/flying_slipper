@@ -5,7 +5,7 @@ namespace Tehran {
 // Original six-eight piece "Koocheh". Rendered in the editor, never in the audio callback.
 public static class TehranScore {
     public const int Rate=24000;
-    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd","Splash","Santur","Skid","Sandal","Heel","Tile","RemoteClick","Underpass","BazaarBell","Rise","Stay","Duck","StreetAir","CourtyardWater","CoinBell","Reed","Rainfall","Thump","Whirr"};
+    public static readonly string[] Names={"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine","Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Crowd","Splash","Santur","Skid","Sandal","Heel","Tile","RemoteClick","Underpass","BazaarBell","Rise","Stay","Duck","StreetAir","CourtyardWater","CoinBell","Reed","Rainfall","Thump","Whirr","Tar","Tombak","Swallow","Landing"};
     const double Tau=2*Math.PI;
     static double S(double cycles)=>Math.Sin(Tau*cycles);
     static double Env(double t,double d)=>Math.Min(1,t/.004)*Math.Min(1,(d-t)/.028);
@@ -22,7 +22,7 @@ public static class TehranScore {
         double duration=name switch{
             "Koocheh" or "Pursuit" or "Santur"=>16,"Skid"=>.43,"Underpass"=>.76,"BazaarBell"=>1.24,"Wind" or "Fountain" or "Crowd"=>4,
             "Splash"=>.94,"Engine"=>1.65,"Bird"=>1.08,"Laugh"=>.69,"Breath"=>.55,"Effort"=>.26,
-            "Reed"=>16,"Rainfall"=>6,"Thump"=>.37,"Whirr"=>.45,
+            "Tar" or "Tombak"=>16,"Swallow"=>1.08,"Landing"=>.38,"Reed"=>16,"Rainfall"=>6,"Thump"=>.37,"Whirr"=>.45,
             "Rise" or "Stay" or "Duck"=>.39,"StreetAir"=>12,"CourtyardWater"=>8,"CoinBell"=>.26,
             "Horn"=>.44,"Chime"=>.85,"Wheel"=>.36,_=>.14};
         var a=new float[(int)(Rate*duration)];
@@ -41,7 +41,40 @@ public static class TehranScore {
                     Math.Exp(-11*t)*(.34*S(3.008*x)+.15*S(5.015*x)+.14*Noise()));
             });
         }
-        if(name=="Reed"){
+        if(name=="Tar"){
+            // Double course, sympathetic bass and alternating pick attacks.
+            int[] answer={7,5,4,5,7,9,10,9,7,5,4,2,4,5,4,0};
+            for(int j=0;j<answer.Length;j++){
+                double hz=Scale[answer[j]];
+                for(int k=0;k<(j%4==3?7:3);k++){
+                    double strength=k==0?.51:k%2==0?.28:.19;
+                    Mix(j+k*.092,.69,strength,t=>{
+                        double p=hz*t+.027*Math.Exp(-61*t);
+                        return Math.Exp(-7*t)*(.45*S(p)+.42*S(1.004*p)+.19*S(2.003*p)+
+                            .15*S(3.008*p)+.23*S(146.832*t)+.23*Noise()*Math.Exp(-106*t));
+                    });
+                }
+            }
+        }else if(name=="Tombak"){
+            for(int beat=0;beat<96;beat++){
+                int accent=beat%6;
+                if(accent==1||accent==4)continue;
+                bool bass=accent==0||accent==3;
+                double tone=bass?107:276;
+                Mix(beat/6d,.32,bass?.69:.29,t=>Math.Exp(-(bass?15:28)*t)*
+                    (S(tone*t-.37*Math.Exp(-60*t))+.34*S(tone*1.59*t)+.5*Noise()*Math.Exp(-72*t)));
+                if(beat%12==11)for(int j=1;j<=3;j++)
+                    Mix(beat/6d+j*.037,.092,.17,t=>Math.Exp(-29*t)*(Noise()+S(326*t)));
+            }
+        }else if(name=="Swallow"){
+            for(int j=0;j<4;j++){
+                double tone=1960+265*j;
+                Mix(.222*j,.19,.28,t=>S(tone*t+6*S(t*4))*Math.Pow(Math.Sin(Math.PI*t/.19),2));
+            }
+        }else if(name=="Landing"){
+            for(int j=0;j<2;j++)
+                Mix(.067*j,.30,.62-j*.23,t=>Math.Exp(-22*t)*(S(142*t-122*t*t)+.52*Noise()*Math.Exp(-18*t)));
+        }else if(name=="Reed"){
             // Answer the santur in the spaces between phrases. Grace notes drift
             // into pitch over the breath attack, then settle to a shallow vibrato.
             for(int j=0;j<16;j++){

@@ -5,7 +5,7 @@ namespace Tehran {
 public sealed partial class ChaseGame {
     AudioEchoFilter courtyardEcho;
     AudioSource drums,wind,water,market,steps,runnerFx,streetFx;
-    AudioSource reed,rain,santur,mumSteps,dadSteps,turnFx,passFx;
+    AudioSource tar,tombak,reed,rain,santur,mumSteps,dadSteps,turnFx,passFx;
     int mumPlant,dadPlant,lastFeint,lastPass,lastBell;
     AudioSource[] layers;
     readonly Dictionary<string,AudioClip> bank=new Dictionary<string,AudioClip>();
@@ -22,7 +22,7 @@ public sealed partial class ChaseGame {
     }
     void BuildAudio(){
         foreach(string key in new[]{"Koocheh","Pursuit","Stone","Board","Grass","Wheel","Horn","Engine",
-            "Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Santur","Skid","Sandal","Heel","Tile","RemoteClick","Underpass","BazaarBell","StreetAir","CourtyardWater","Rise","Stay","Duck","CoinBell","Reed","Rainfall","Whirr","Thump"})
+            "Bird","Fountain","Wind","Chime","Laugh","Breath","Effort","Santur","Skid","Sandal","Heel","Tile","RemoteClick","Underpass","BazaarBell","StreetAir","CourtyardWater","Rise","Stay","Duck","CoinBell","Reed","Rainfall","Whirr","Thump","Tar","Tombak","Swallow","Landing"})
             bank[key]=Resources.Load<AudioClip>("Staged/sound-"+key);
         bank["Kick"]=Resources.Load<AudioClip>("Staged/sfx-kick");
         bank["Splash"]=Resources.Load<AudioClip>("Staged/sound-Splash");
@@ -30,6 +30,7 @@ public sealed partial class ChaseGame {
         music=Channel("Koocheh");drums=Channel("Pursuit");wind=Channel("Wind");
         guideSource=Channel();guideSource.priority=5;airLoop=Channel("StreetAir");
         water=Channel("CourtyardWater");market=Channel("Crowd");
+        tar=Channel("Tar");tombak=Channel("Tombak");
         reed=Channel("Reed");rain=Channel("Rainfall");santur=Channel("Santur");mumSteps=Channel();dadSteps=Channel();
         turnFx=Channel();passFx=Channel();
         steps=Channel();runnerFx=Channel();streetFx=Channel();
@@ -38,7 +39,7 @@ public sealed partial class ChaseGame {
         courtyardEcho=calls.AddComponent<AudioEchoFilter>();
         courtyardEcho.delay=78;courtyardEcho.decayRatio=.21f;courtyardEcho.wetMix=.055f;
         voice.priority=8;voice.volume=.85f;
-        layers=new[]{reed,rain,guideSource,airLoop,music,drums,wind,water,market,steps,runnerFx,streetFx,sounds,voice,santur,mumSteps,dadSteps,turnFx,passFx};
+        layers=new[]{tar,tombak,reed,rain,guideSource,airLoop,music,drums,wind,water,market,steps,runnerFx,streetFx,sounds,voice,santur,mumSteps,dadSteps,turnFx,passFx};
         scoreOn=PlayerPrefs.GetInt("scoreOn",1)!=0;
         dialogueOn=PlayerPrefs.GetInt("dialogueOn",0)!=0;
         guideOn=PlayerPrefs.GetInt("guideOn",1)!=0;
@@ -49,7 +50,7 @@ public sealed partial class ChaseGame {
     void MixOptions(){
         foreach(var src in layers)
             src.mute=src==guideSource?!guideOn:src==rain||src==airLoop||src==wind||src==water||src==streetFx||src==market?!ambientOn:
-                src==voice?!dialogueOn:src==reed||src==music||src==drums||src==santur?!scoreOn:!fxOn;
+                src==voice?!dialogueOn:src==tar||src==tombak||src==reed||src==music||src==drums||src==santur?!scoreOn:!fxOn;
     }
     void AudioToggle(float x,float y,string title,string key,ref bool flag){
         bool toggle=GUI.Button(new Rect(x,y,94,44),GUIContent.none,GUIStyle.none);
@@ -126,9 +127,9 @@ public sealed partial class ChaseGame {
         }
         if(ready||run.Paused||(!run.Alive&&!run.Capturing))return;
         float dt=Time.unscaledDeltaTime;
-        bool talking=voice.isPlaying&&dialogueOn;
+        bool talking=(voice.isPlaying&&dialogueOn)||(guideSource.isPlaying&&guideOn);
         duck=Mathf.MoveTowards(duck,talking?.34f:1,dt*(talking?9:2));
-        if(talking){
+        if(voice.isPlaying&&dialogueOn){
             float u=voice.time/voice.clip.length;
             voice.pitch=recordedLines.Contains(run.Reaction)?1:Run.Inflection(run.Reaction,u,readings[(int)run.Reaction]);
             bool mother=(int)run.Reaction%2==0;
@@ -146,13 +147,16 @@ public sealed partial class ChaseGame {
         }
         float enclosure=place==District.Bazaar?.19f:place==District.Alley?.07f:0;
         courtyardEcho.wetMix=Mathf.MoveTowards(courtyardEcho.wetMix,enclosure,dt*.57f);
+        float roses=Journey.RoseWind(run.Distance);
+        Fade(tar,(place==District.Yazd||place==District.Kashan?.23f:run.OnBranch?.17f:.026f)*(1-run.Caught),.23f);
+        Fade(tombak,(.04f+.13f*run.Anger+.09f*Mathf.Clamp01(run.Chain/24f))*(1-run.Caught),.58f);
         Fade(reed,(place==District.Garden||place==District.Darband||run.OnBranch?.145f:.028f)*(1-run.Caught),.31f);
         Fade(rain,Journey.Rain(run.Distance)*.23f,.25f);
         Fade(santur,.21f*Run.Countermelody(run.Pursuit,run.Chain,run.WallWeight,run.Focus)*(1-run.Caught),.56f);
         Fade(airLoop,place==District.Avenue?.22f:place==District.Roofs?.085f:.135f,.32f);
         Fade(music,.15f*(1-.64f*run.Caught),1.6f);
         Fade(drums,.225f*intensity*(1-run.Caught),.75f);
-        Fade(water,(place==District.Garden||place==District.Darband)?.28f:.025f,.34f);
+        Fade(water,(place==District.Garden||place==District.Darband)?.28f:.025f+.23f*roses,.34f);
         Fade(market,(place==District.Bazaar||place==District.Lalehzar)?.18f:0,.31f);
         Fade(wind,Journey.Rain(run.Distance)*.18f+(run.Flying?.24f:place==District.Roofs?.14f:.045f),.27f);
         sounds.volume=talking?.46f:.78f;
@@ -191,8 +195,8 @@ public sealed partial class ChaseGame {
             runnerFx.PlayOneShot(bank["Breath"],.04f);
             nextBreath=run.Time+Mathf.Lerp(5.2f,2.1f,intensity);
         }
-        if((place==District.Alley||place==District.Garden)&&section!=birdSection&&z>5){
-            birdSection=section;streetFx.panStereo=.45f;streetFx.PlayOneShot(bank["Bird"],.16f);
+        if((place==District.Alley||place==District.Garden||place==District.Kashan)&&section!=birdSection&&z>5){
+            birdSection=section;streetFx.panStereo=.45f;streetFx.PlayOneShot(bank[roses>0?"Swallow":"Bird"],.16f);
         }
         if(place==District.Avenue){
             for(int j=0;j<5;j++){

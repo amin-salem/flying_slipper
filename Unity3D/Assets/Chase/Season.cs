@@ -6,7 +6,14 @@ public class Season {
     public int day,streak,daily,coins,meters,clears,total,plays,xp,awards,boxes,pairs=1,selected,season,eventMeters;
     public int[] mastery=new int[Locker.Runners];
     public int stamps,medals;
-    public int week,weekBest,weekFlags,wear;
+    public int week,weekBest,weekFlags,wear,festivalWins,travelFlags;
+    public void Travel(Run r){
+        if(!r.Expanded)return;
+        // A stamp at the end of each new route once per week.
+        int next=travelFlags|((r.Stamps>>7)&3);
+        if(next==3&&travelFlags!=3)boxes++;
+        travelFlags=next;
+    }
     public int[] trials=new int[Locker.Runners];
     public static int GoalFor(int runner)=>runner switch{0=>80,1=>450,2=>20,3=>15,_=>3};
     public bool Rare(int runner)=>trials[runner]>=GoalFor(runner);
@@ -26,7 +33,7 @@ public class Season {
         if(trials==null||trials.Length!=Locker.Runners)Array.Resize(ref trials,Locker.Runners);
         if(mastery==null||mastery.Length!=Locker.Runners)Array.Resize(ref mastery,Locker.Runners);
         for(int i=0;i<mastery.Length;i++)mastery[i]=Math.Clamp(mastery[i],0,900);
-        stamps&=127;medals&=15;
+        stamps&=511;medals&=15;
     }
     public int Tier(int runner)=>mastery[runner]>=900?3:mastery[runner]>=400?2:mastery[runner]>=120?1:0;
     public int Train(int runner,Run r){
@@ -42,7 +49,7 @@ public class Season {
         if(r.LongestChain>=24)medals|=1;
         if(r.WallClears>0)medals|=2;
         if(r.Feints>=2)medals|=4;
-        if(stamps==127)medals|=8;
+        if((stamps&127)==127)medals|=8;
         int earned=Tier(runner)-old+(!owned&&Rare(runner)?1:0);
         for(int i=0;i<4;i++)if(((medals^before)&(1<<i))!=0)earned++;
         boxes+=earned;
@@ -80,6 +87,7 @@ public class Season {
         festivalBest=Math.Max(festivalBest,value);
         if(festivalPaid==day||value<FestivalGoal)return 0;
         festivalPaid=day;boxes++;
+        if(++festivalWins==3)boxes+=2;
         if(Holiday>0)keepsakes|=1<<(Holiday-1);
         return Prize;
     }
@@ -88,7 +96,7 @@ public class Season {
     public void Refresh(DateTime utc){
         int today=Day(utc);
         int currentWeek=(today+2)/7;
-        if(currentWeek>week){week=currentWeek;weekBest=weekFlags=0;}
+        if(currentWeek>week){week=currentWeek;weekBest=weekFlags=festivalWins=travelFlags=0;}
         if(today<=day)return;
         if(today>day+1||(daily&1)==0)streak=0;
         day=today;festivalBest=0;daily=coins=meters=clears=0;

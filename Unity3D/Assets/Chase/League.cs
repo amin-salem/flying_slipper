@@ -205,7 +205,14 @@ public sealed partial class ChaseGame {
                 if(board==0){
                     journal.Refresh(System.DateTime.UtcNow);
                     Letter(new Rect(22,start,356,32),Digits(journal.weekBest)+" ﺮﺘﻣ ۵۰۰ ﻭ ۲۵۰ ،۱۰۰ ﺭﺩ ﻕﻭﺪﻨﺻ  •  ﺮﺘﻣ",15,honey);
-                    start+=34;
+                    Round(new Rect(44,start+32,312,5),lagoon,2);
+                    if(journal.weekBest>0)Round(new Rect(44,start+32,312*Mathf.Clamp01(journal.weekBest/500f),5),honey,2);
+                    for(int j=0;j<3;j++){
+                        float x=j==0?106:j==1?200:356;
+                        if((journal.weekFlags&(1<<j))!=0)EmblemAt(flowerStamp,x,start+34,16);
+                        else Round(new Rect(x-4,start+30,8,8),cream,4);
+                    }
+                    start+=49;
                 }
                 if(board==2){
                     friendCode=GUI.TextField(new Rect(28,start,141,34),friendCode,12,text);

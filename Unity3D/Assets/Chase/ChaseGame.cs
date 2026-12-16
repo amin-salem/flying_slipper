@@ -123,6 +123,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         portraits=Artwork("Runners");
         Shader.SetGlobalTexture("_RunnerFaces",portraits);
         Shader.SetGlobalTexture("_ParentFaces",Artwork("Parents"));
+        sensitive=PlayerPrefs.GetInt("quickSwipe",0)!=0;
+        stableCamera=PlayerPrefs.GetInt("steady",0)!=0;
         saver=PlayerPrefs.GetInt("eco30",0)!=0;LoadStats();
         QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
         best=PlayerPrefs.GetInt("best",0);buzz=PlayerPrefs.GetInt("buzz",1)==1;
@@ -225,7 +227,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             passFx.panStereo=Mathf.Clamp(-run.X*.36f,-.6f,.6f);
             passFx.PlayOneShot(bank["Thump"],.48f);
         }else if(cue==Cue.Coin)sounds.PlayOneShot(bank["CoinBell"],.24f);
-        else if(cue==Cue.Jump||cue==Cue.Land)sounds.PlayOneShot(bank[cue==Cue.Jump?"Skid":"Stone"],.28f);
+        else if(cue==Cue.Jump||cue==Cue.Land)sounds.PlayOneShot(bank[cue==Cue.Jump?"Skid":"Landing"],.28f);
         else if(cue!=Cue.Windup&&clips[cue])sounds.PlayOneShot(clips[cue],.46f);
         if(cue==Cue.Coin){
             locker.Earn();PlayerPrefs.SetInt("purse",locker.Balance);
@@ -329,7 +331,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(!tracking||finger!=id)return;
         Vector2 delta=point-origin;
         travel=Mathf.Max(travel,delta.magnitude);
-        var move=Run.Drag(ref origin.x,ref origin.y,point.x,point.y,Screen.width,gesture);
+        var move=Run.Drag(ref origin.x,ref origin.y,point.x,point.y,Screen.width*(sensitive?.78f:1),gesture);
         if(move.HasValue){
             run.Input(move.Value);
             origin=point;gesture=move;
@@ -424,6 +426,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
             actor[i==0?"Hand-1":"Hand1"].Rotate(9*follow,0,s*7*follow);
             actor[i==0?"Hand1":"Hand-1"].Rotate(7*Mathf.Sin(phase-.65f)*stride,0,free*9*wave);
             float driveStep=Mathf.Sin(phase-.54f)*stride*(1-parent.Duck);
+            float twist=wind*(i==0?-1:1);
+            actor["Root"].Rotate(0,8*twist,-3*twist);
             actor["Chest"].Rotate(-4*hop-7*run.Anger,driveStep*4,-driveStep*(i==0?3:5));
             actor["Head"].Rotate(3*hop,-driveStep*4,driveStep*2);
             actor["Elbow"+free].Rotate(actor.Root.right,free*(11*driveStep-16*hop),Space.World);
@@ -499,6 +503,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float style=locker.Runner==2?1.31f:locker.Runner==1?.69f:1;
         local.y+=.014f*style*sprint*Mathf.Cos(2*cycle-1.08f)-.018f*body.WeightShift*body.WeightShift;
         local.x+=.016f*style*sprint*Mathf.Sin(cycle-.45f);
+        local.y-=.021f*body.Brace*(1-tuck);
         hip.localPosition=local;
         hip.Rotate(0,-5*bank+5*counter,2*body.WeightShift);
         ali["Chest"].Rotate(-7*body.StartLean-2.5f*body.Drive,-6*lag-10*counter,-4*bank+6*trip-3*body.WeightShift);
@@ -567,6 +572,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         ali.Express(animTime,ready?.24f:trip+caught*.62f+air*.32f,ready?animTime*1.6f:cycle,open,.34f*trip,Mathf.Clamp01(trip+land*.6f+run.Focus*.8f),run.Flying,ready?null:body);
         float breath=ready?Mathf.Sin(animTime*2.6f):0;
         float dash=running*(1-tuck)*(1-air)*(1-caught);
+        ali["Chest"].Rotate(6*body.Brace-7*body.Recoil,-11*body.WindupLean,4*body.Recoil);
+        ali["Head"].Rotate(-4*body.Brace+6*body.Recoil,18*body.WindupLean,-3*body.Recoil);
         float styleLean=locker.Runner==1?5:locker.Runner==2?-2:locker.Runner==4?3:0;
         ali["Head"].Rotate(2.5f*dash*land,-3.3f*counter*dash,-2.4f*bank*dash);
         ali["Chest"].Rotate(-styleLean*dash-1.6f*breath,bank*6.5f,0);
@@ -574,6 +581,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
         for(int j=0;j<2;j++){
             float side=j==0?-1:1;
             var hand=ali[j==0?"Hand-1":"Hand1"];
+            float swingLag=Motion.Arm(swingPhase-.13f,(int)side);
+            hand.Rotate(6*body.Brace-8*body.Recoil,side*(4*body.Brace+5*swingLag*dash),side*5*body.WindupLean);
             hand.Rotate((ready?breath*3:Motion.Arm(swingPhase-.09f,(int)side)*5*running)*(1-tuck),0,side*(air*8+trip*11+tuck*17)+lag*8);
         }
         if(!run.Alive){
@@ -612,12 +621,18 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float rebound=Cinematics.Pulse(run.Time-dustAt-.07f,.23f);
         float bump=run.Flash*Mathf.Sin(run.Time*41)*.066f+.009f*land*Mathf.Sin(run.Time*57);
         float cameraBob=.011f*Mathf.Cos(run.Stride*6*Mathf.PI)*(1-air)*(1-caught)*(1-tuck);
+        if(stableCamera){cameraBob=bump=rebound=0;}
         float grade=Cinematics.Deck(run.Distance+3)-Cinematics.Deck(run.Distance);
         float deck=Mathf.Lerp(Cinematics.Deck(run.Distance),run.Ground,caught);
         deck+=run.BranchHeight*(1-caught);
         float chase=Mathf.SmoothStep(0,1,run.Pursuit/.7f);
         view.transform.position=ready?V(0,1.85f,-6.45f):V(run.CameraX*(.64f+.12f*chase-.21f*caught+.19f*wall)+bump,deck+.38f*(1-caught)+cameraBob+run.Altitude+2.55f+1.55f*chase+run.CameraY*.18f-.105f*land+.041f*rebound-2.21f*caught-.08f*trip,-5.73f-1.64f*chase+1.65f*caught);
         view.transform.rotation=Quaternion.Euler(ready?3:8.1f-3.1f*grade*(1-caught)+7.05f*chase+run.CameraY*1.5f-7.45f*caught+.82f*land-.33f*rebound,-body.Trail*.78f,body.Bank*1.23f);
+        if(!ready&&stableCamera){
+            var angles=view.transform.eulerAngles;
+            view.transform.rotation=Quaternion.Euler(angles.x,0,0);
+            view.fieldOfView=Mathf.Lerp(49,view.fieldOfView,caught);
+        }
         ShowBranch();
         warning=null;
         Marker upcoming=null;
@@ -714,7 +729,10 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(run.Paused||!run.Alive){Results(top,bottom);return;}
         RunHeader(top);
         if(run.Expanded){
-            if(run.PrizeTime>0)Badge(new Rect(90,bottom-147,220,32),"ﺯﺎﯿﺘﻣﺍ ۲۵۰ ﻭ ﻪﮑﺳ ۸",15);
+            int city=(int)Journey.Route((int)(run.Distance/Run.Span),false);
+            if(city>=7&&run.SectionZ<5&&!run.AtGate)
+                Badge(new Rect(89,bottom-147,222,32),city==7?"ﻥﺎﺷﺎﮐ ﯼﺪﻤﺤﻣ ﻞﮔ ﻍﺎﺑ":"ﺩﺰﯾ ﯼﺎﻫ‌ﻡﺎﺑ",16);
+            else if(run.PrizeTime>0)Badge(new Rect(90,bottom-147,220,32),"ﺯﺎﯿﺘﻣﺍ ۲۵۰ ﻭ ﻪﮑﺳ ۸",15);
             else if(run.AtGate)Badge(new Rect(84,bottom-147,232,32),run.GateSide<0?"←  ﺮﺒﻧﺎﯿﻣ":"ﺮﺒﻧﺎﯿﻣ  →",17);
             else if(run.OnBranch)Badge(new Rect(90,bottom-147,220,32),run.Convoy?"ﺎﻫ ﻦﯿﺷﺎﻣ ﻦﯿﺑ ﺵﺮﭘ":"ﯽﻔﺨﻣ ﺭﺬﮔ",16);
         }

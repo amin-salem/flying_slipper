@@ -50,10 +50,15 @@ public sealed partial class ChaseGame {
             bridge.Box(tan.linear,V(0,1.235f,z),V(1.25f,.17f,3.7f));
             for(int i=-3;i<=3;i++)
                 bridge.Box(i%2==0?enamel:lapis,V(0,1.323f,z+i*.5f),V(1.23f,.016f,.47f));
+            for(int j=-4;j<=4;j++){
+                fleet.Box(j%2==0?lapis:enamel,V(0,1.315f,z+j*.39f),V(1.15f,.03f,.37f));
+                for(int edge=-1;edge<=1;edge+=2)
+                    fleet.Box(brass,V(.632f*edge,.95f,z+j*.39f),V(.033f,.6f,.027f));
+            }
             fleet.Box(iron,V(0,.52f,z),V(1.16f,.19f,3.56f));
             fleet.Box(s==1?enamel:cherry.linear,V(0,.918f,z),V(1.25f,.772f,3.63f));
             fleet.Box(glass.linear,V(0,1.09f,z-1.82f),V(1.05f,.28f,.06f));
-            fleet.Box(sand,V(0,1.29f,z),V(1.29f,.06f,3.7f));
+            fleet.Box(sand,V(0,1.277f,z),V(1.29f,.06f,3.7f));
             for(int side=-1;side<=1;side+=2){
                 for(int axle=-1;axle<=1;axle+=2)
                     fleet.Wheel(V(.59f*side,.35f,z+axle*1.16f),.346f,.14f,false);
@@ -78,8 +83,62 @@ public sealed partial class ChaseGame {
         trailers.gameObject.SetActive(run.Convoy);terrace.gameObject.SetActive(!run.Convoy);
         trailers.localPosition=V(0,0,Run.DriftDeck(run.SectionZ));
     }
+    void DressProps(){
+        var gloss=Cast.Paint(Color.white);
+        gloss.SetFloat("_Metal",.77f);
+        foreach(string name in new[]{"Paykan","Pride","Cart","Barrier","Pot","Motorcycle","Bike"}){
+            var m=new StreetMesh();
+            if(name=="Paykan"||name=="Pride"){
+                bool classic=name=="Paykan";
+                float z=classic?-1.553f:-1.415f;
+                m.Box(iron,V(0,.33f,z),V(.42f,.114f,.021f));
+                m.Box(ivory.linear,V(0,.33f,z-.013f),V(.391f,.095f,.013f));
+                m.Box(lapis,V(-.159f,.33f,z-.022f),V(.05f,.091f,.011f));
+                for(int j=0;j<7;j++)m.Box(iron,V(-.095f+j*.041f,.33f,z-.023f),V(.017f,.034f+j%3*.009f,.009f));
+                for(int s=-1;s<=1;s+=2){
+                    m.Rod(iron,V(.38f*s,.74f,-.79f),V(.13f*s,.933f,-.63f),.018f);
+                    m.Box(amber,V(s*.506f,.43f,z),V(.132f,.041f,.028f));
+                    m.Rod(ivory.linear,V(.619f*s,.532f,z+.22f),V(.619f*s,.532f,-z-.22f),.025f);
+                }
+                if(classic){
+                    for(int s=-1;s<=1;s+=2)m.Rod(iron,V(s*.415f,1.08f,-.55f),V(s*.415f,1.08f,.55f),.044f);
+                    for(int j=-2;j<=2;j++)m.Box(brass,V(0,1.12f,j*.244f),V(.93f,.037f,.045f));
+                    for(int j=0;j<3;j++){
+                        float x=(j-1)*.273f;
+                        m.Orb(j==1?mint:cherry.linear,V(x,1.228f,.04f),V(.27f,.24f,.89f));
+                        for(int s=-1;s<=1;s+=2)m.Box(sand,V(x,1.227f,s*.218f),V(.243f,.23f,.033f));
+                    }
+                }
+            }else if(name=="Cart"){
+                for(int j=-2;j<=2;j++)for(int k=-3;k<=3;k++){
+                    var fruit=V(j*.157f,.946f+.036f*Mathf.Cos(j+k),k*.173f);
+                    m.Orb((j+k)%3==0?cherry.linear:amber,fruit,V(.154f,.146f,.158f));
+                    m.Leaf(leafGreen,fruit+Vector3.up*.085f,j<0?-1:1,.71f);
+                }
+            }else if(name=="Barrier"){
+                for(int s=-1;s<=1;s+=2){
+                    m.Box(iron,V(s*.397f,.88f,0),V(.132f,.113f,.13f));
+                    m.Orb(amber,V(s*.397f,.993f,0),V(.162f,.17f,.162f));
+                }
+            }else if(name=="Pot"){
+                for(int j=0;j<9;j++){
+                    var bud=V(.21f*Mathf.Sin(2.4f*j),.85f+.14f*Mathf.Sin(j),.202f*Mathf.Cos(2.4f*j));
+                    m.Rod(leafGreen,V(0,.43f,0),bud,.022f);
+                    for(int k=0;k<5;k++)m.Orb(j%3==0?ivory.linear:cherry.linear,bud+V(.049f*Mathf.Cos(1.257f*k),.048f*Mathf.Sin(1.257f*k),0),V(.073f,.074f,.041f));
+                    m.Orb(amber,bud-Vector3.forward*.028f,Vector3.one*.047f);
+                }
+            }else{
+                for(int s=-1;s<=1;s+=2){
+                    m.Rod(iron,V(s*.265f,.86f,-.42f),V(s*.395f,1.11f,-.47f),.021f);
+                    m.Orb(glass.linear,V(s*.397f,1.12f,-.48f),V(.147f,.09f,.052f));
+                }
+            }
+            ShowMesh(details[name],m.Bake(name+" trim"),Vector3.zero,gloss);
+        }
+    }
     void BuildMarket(){
         BuildBranch();
+        DressProps();
         BuildFestivalProps();
         Register(Kind.Truck,ShowMesh(transform,ServiceTruck(),Vector3.zero,Cast.Paint(Color.white)));
         Register(Kind.Pot,details["Pot"]);
@@ -147,6 +206,14 @@ public sealed partial class ChaseGame {
                     m.Box(sand,V(2.06f*s,2.58f,p),V(.021f,.118f,.118f),45);
                 }
                 m.Box(mint,V(2.17f*s,2.706f,z),V(.195f,.032f,end-start));
+            }
+            for(float q=start+.48f;q<end;q+=.96f){
+                for(int s=-1;s<=1;s+=2){
+                    m.Box(enamel,V(1.91f*s,2.453f,q),V(.24f,.011f,.935f));
+                    m.Box(brass,V(1.91f*s,2.462f,q),V(.145f,.012f,.145f));
+                }
+                for(int j=-1;j<=1;j++)
+                    m.Box(clay,V(j*1.28f,2.452f,q),V(1.26f,.006f,.009f));
             }
             for(int j=-2;j<=2;j++){
                 m.Box(glass,V(j*.78f,1.38f,start-.02f),V(.554f,.86f,.07f));

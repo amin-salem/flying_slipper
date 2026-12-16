@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 49")]
+    [MenuItem("Flying Slipper/Prepare Phase 58")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -75,7 +75,7 @@ public static class ChaseSetup {
             }
             AssetDatabase.SaveAssets();
         }finally{UnityEngine.Object.DestroyImmediate(mannequin);}
-        foreach(string track in new[]{"Koocheh","Pursuit","Santur","Reed","Rainfall","StreetAir","CourtyardWater"}){
+        foreach(string track in new[]{"Koocheh","Pursuit","Santur","Tar","Tombak","Reed","Rainfall","StreetAir","CourtyardWater"}){
             var importer=(AudioImporter)AssetImporter.GetAtPath(Stage+"sound-"+track+".wav");
             var audio=importer.defaultSampleSettings;
             audio.loadType=AudioClipLoadType.CompressedInMemory;
@@ -119,8 +119,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.49.0";
-        PlayerSettings.Android.bundleVersionCode=4900;
+        PlayerSettings.bundleVersion="0.58.0";
+        PlayerSettings.Android.bundleVersionCode=5800;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -198,7 +198,7 @@ public static class ChaseSetup {
         foreach(string name in TehranScore.Names){
             var clip=Resources.Load<AudioClip>("Staged/sound-"+name);
             if(!clip||clip.channels!=1||clip.length<.1f||
-               ((name=="Koocheh"||name=="Pursuit"||name=="Santur")&&Mathf.Abs(clip.length-16)>.002f))
+               ((name=="Koocheh"||name=="Pursuit"||name=="Santur"||name=="Tar"||name=="Tombak"||name=="Reed")&&Mathf.Abs(clip.length-16)>.002f))
                 throw new IOException("Missing or invalid sound "+name);
         }
         foreach(string name in System.Enum.GetNames(typeof(Tehran.Line))){
@@ -207,7 +207,7 @@ public static class ChaseSetup {
             if(alternate&&(alternate.channels!=1||alternate.length<.2f||alternate.length>2.3f))throw new IOException("Invalid alternate "+name);
             if(!clip||clip.channels!=1||clip.length<.2f||clip.length>2.3f)throw new IOException("Invalid voice "+name);
         }
-        Debug.Log("Phase 39 Unity audio import validated, 25 generated sounds and 8 voices");
+        Debug.Log("Phase 56 Unity audio import validated, 39 generated sounds and 8 dialogue slots");
         var source=File.ReadAllBytes("../Art/Ali/AliPaint.png");
         var staged=Resources.Load<TextAsset>("Staged/AliAtlas");
         if(!staged||!System.Linq.Enumerable.SequenceEqual(source,staged.bytes))
@@ -269,7 +269,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.49.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.58.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

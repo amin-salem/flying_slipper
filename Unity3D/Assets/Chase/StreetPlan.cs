@@ -17,7 +17,7 @@ public static class StreetPlan {
 }
 
 namespace Tehran {
-public enum District { Alley, Bazaar, Roofs, Garden, Avenue, Darband, Lalehzar }
+public enum District { Alley, Bazaar, Roofs, Garden, Avenue, Darband, Lalehzar, Kashan, Yazd }
 public static class Journey {
     public static District At(int section)=>((section%6+6)%6) switch{
         0=>District.Alley,1=>District.Bazaar,3=>District.Garden,4=>District.Avenue,_=>District.Roofs
@@ -26,6 +26,8 @@ public static class Journey {
         int slot=section%12;
         if(slot==6||(festival&&slot==0))return District.Darband;
         if(slot==7||(festival&&slot==1))return District.Lalehzar;
+        if(slot==9)return District.Kashan;
+        if(slot==11)return District.Yazd;
         return At(section);
     }
     public static float LightCycle(double meters){
@@ -36,6 +38,10 @@ public static class Journey {
     }
     // A passing cloudbank between the first two roof crossings. Fade before
     // entering the covered bazaar and keep the first alley dry.
+    public static float RoseWind(double meters){
+        float section=(float)(meters/64%12);
+        return Motion.Ease(8.86f,9.19f,section)*(1-Motion.Ease(9.71f,10,section));
+    }
     public static float Rain(double distance){
         float section=(float)(distance/64%12);
         return Motion.Ease(2.14f,2.77f,section)*(1-Motion.Ease(4.34f,4.96f,section));

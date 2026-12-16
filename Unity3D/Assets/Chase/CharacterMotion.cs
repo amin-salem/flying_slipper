@@ -40,6 +40,16 @@ public static class CharacterMotion {
         float hair=ali?Ramp((128-row)/75):0;
         float denim=ali?Bell((row-631)/72,(Math.Abs(x)-.137f)/.089f):0;
         float volume=.009f*denim+.005f*flare+hair*(.011f+.005f*(float)Math.Sin(x*54+z*28));
+        // Preserve the planted sole and build volume above it. Rounded cheek
+        // pads taper before the eye line and the split between UV islands.
+        if(ali){
+            float toe=Bell((row-810)/21,(Math.Abs(x)-.19f)/.102f);
+            float cuff=Bell((row-724)/12,(Math.Abs(x)-.159f)/.082f);
+            volume+=.006f*toe+.004f*cuff;
+            volume+=hair*.002f*(float)Math.Cos(z*74-x*33+y*18);
+        }
+        if(z<-.085f&&px<500&&Math.Abs(py-row)<3)
+            volume+=.006f*Bell((Math.Abs(x)-.093f)/.047f,(row-(ali?208:mum?159:139))/19);
         float flutter=flare*.014f*(float)Math.Sin(x*27+z*17)+.004f*denim;
         return (jaw,corner,squint,volume,flutter);
     }

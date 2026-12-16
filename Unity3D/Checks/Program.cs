@@ -188,6 +188,7 @@ foreach(int hz in new[]{12,30,60,120})for(int routeSeed=1;routeSeed<=8;routeSeed
         }
         DriveTo(offset+47);PickLane(0);DriveTo(offset+59);pathRun.Input(Move.Slide);DriveTo(offset+64);
         Require(pathRun.Hearts==3,$"branch damage {hz}/{routeSeed}/{segment}");
+        Require(float.IsFinite(pathRun.Body.Brace)&&Math.Abs(pathRun.Body.Recoil)<2,"landing and impact response");
     }
 }
 Console.WriteLine("Phase 46 384 clean shortcut sections at 12, 30, 60 and 120 Hz");
@@ -204,6 +205,43 @@ Console.WriteLine("Phase 46 384 clean shortcut sections at 12, 30, 60 and 120 Hz
     Require(album.Rare(0)&&!album.Rare(1),"independent trials");
     Console.WriteLine("Phase 48 old saves, runner unlock and weekly awards passed");
 }
+for(int hero=0;hero<Locker.Runners;hero++){
+    var recharge=new Run(42,arcade:true,runner:hero,mastery:3);
+    var perkSlot=Run.Signature(hero);
+    foreach(var item in recharge.Items)item.Done=true;
+    foreach(var pickup in recharge.Drops)pickup.Done=true;
+    recharge.Coins=30;
+    Require(!recharge.UseSkill(),"stack starter");
+    recharge.Advance(5.1);recharge.Pause(true);
+    Require(!recharge.UseSkill(),"paused skill");
+    recharge.Pause(false);
+    Require(recharge.UseSkill()&&recharge.Charge==0&&recharge.Left(perkSlot)==5.5f&&recharge.Collected(perkSlot)==0,"recharge "+hero);
+    Require(!recharge.UseSkill()&&!new Run(arcade:true,powers:false,runner:hero){Coins=99}.UseSkill(),"no repeat or competitive perk");
+}
+{
+    var buffered=new Run(19,arcade:true);
+    foreach(var item in buffered.Items)item.Done=true;
+    foreach(var pickup in buffered.Drops)pickup.Done=true;
+    buffered.Input(Move.Right);
+    while(buffered.Distance<6)buffered.Advance(.01);
+    buffered.Input(Move.Right);
+    while(buffered.Distance<35)buffered.Advance(.01);
+    buffered.Input(Move.Left);
+    Require(buffered.OnBranch&&buffered.Lane==1,"respect deck");
+    buffered.Advance(.18);
+    Require(buffered.Lane==0,"exit input retained");
+    var traveler=new Season();
+    var openingDay=new DateTime(2026,12,12,10,0,0,DateTimeKind.Utc);
+    for(int visit=0;visit<3;visit++){
+        traveler.Refresh(openingDay.AddDays(visit));
+        Require(traveler.FestivalReward(traveler.day,999)>0&&traveler.FestivalReward(traveler.day,999)==0,"unique win");
+    }
+    Require(traveler.festivalWins==3&&traveler.boxes==5,"weekly festival bonus");
+    traveler.Refresh(openingDay.AddDays(7));
+    Require(traveler.festivalWins==0,"reset weekly wins");
+    Require(Journey.RoseWind(608)==1&&Journey.RoseWind(511)==0,"rose wind interval");
+}
+Console.WriteLine("Phase 58 five runner recharges, weekly reward and competitive rules passed");
 var seen=new HashSet<Kind>();
 var orders=new HashSet<string>();
 Require(Run.ActionSign(Kind.Low)==1&&Run.ActionSign(Kind.Gap)==1&&Run.ActionSign(Kind.High)==2&&
@@ -576,7 +614,7 @@ foreach(string key in TehranScore.Names){
     var samples=TehranScore.Render(key);
     Require(samples.All(float.IsFinite)&&samples.Max(v=>Math.Abs(v))<.86,"clipping "+key);
     Require(samples.Average(v=>v*v)>.0001,"silent "+key);
-    if(key=="Koocheh"||key=="Pursuit"||key=="Santur"||key=="Reed")Require(samples.Length==16*TehranScore.Rate,"score synchronization");
+    if(key=="Koocheh"||key=="Pursuit"||key=="Santur"||key=="Reed"||key=="Tar"||key=="Tombak")Require(samples.Length==16*TehranScore.Rate,"score synchronization");
 }
 foreach(var line in Enum.GetValues<Line>()){
     Require(Run.Address(line,0)==line,"Ali dialogue");
@@ -718,8 +756,9 @@ foreach(bool festival in new[]{true,false}){
         var district=Journey.Route(i,festival);
         places.Add(district);
         Require(Journey.Route(i+12,festival)==district,"12 section scenery cycle");
-        Require(i%3==(district switch{District.Garden or District.Alley or District.Darband=>0,District.Roofs=>2,_=>1}),"district pool");
+        Require(i%3==(district switch{District.Garden or District.Alley or District.Darband or District.Kashan=>0,District.Roofs or District.Yazd=>2,_=>1}),"district pool");
     }
+    Require(places.Contains(District.Kashan)&&places.Contains(District.Yazd),"rose garden and desert skyline");
     Require(places.Contains(District.Darband)&&places.Contains(District.Lalehzar),"festival districts");
 }
 for(int theme=0;theme<4;theme++){

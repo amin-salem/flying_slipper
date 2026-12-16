@@ -113,16 +113,22 @@ public sealed partial class ChaseGame {
             Aim(ali[arms[j]],V(side*.69f,-1,.12f),1);
             Aim(ali[j==0?"Lower-1":"Lower1"],V(-side*.65f,-.53f,.8f),1);
         }
+        float swagger=.5f+.5f*Mathf.Sin(time*1.52f);
+        ali["Chest"].Rotate(-1.5f*swagger,4*swagger,-1.7f*swagger);
+        ali["Head"].Rotate(2*swagger,-6*swagger,2*swagger);
         float push=launch<0?0:Ease(launch,0,.5f);
         view.transform.position=V(.109f*Mathf.Sin(time*.63f),1.78f,-5.22f+.4f*push+.052f*Mathf.Cos(time*.7f));
         view.transform.rotation=Quaternion.Euler(8.7f,-1.02f*Mathf.Sin(time*.63f),0);
         float fit=2*Mathf.Atan(.166f/Mathf.Max(.28f,view.aspect))*Mathf.Rad2Deg;
         view.fieldOfView=Mathf.Max(41,fit)-2*push;
+        float settle=1-Motion.Ease(0,1.42f,Time.unscaledTime-arrived);
+        view.transform.position+=V(.48f*settle,.32f*settle,-.7f*settle);
+        view.transform.rotation*=Quaternion.Euler(2*settle,-4*settle,0);
         if(dressing){
             ali.Root.rotation=Quaternion.Euler(0,-8+Mathf.Sin(time*1.6f)*22,-3);
             float turn=Locker.Reveal(Time.unscaledTime-pickedAt);
             ali.Root.Rotate(0,42*(1-turn),0);
-            view.transform.position=V(-.17f,1.58f,-4.65f);
+            view.transform.position=V(-.17f,1.49f,-4.14f);
             view.transform.rotation=Quaternion.Euler(7.5f,0,0);
         }
         emblem.gameObject.SetActive(false);

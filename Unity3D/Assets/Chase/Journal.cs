@@ -57,7 +57,7 @@ public sealed partial class ChaseGame {
         bool paid=journal.festivalPaid==journal.day;
         float unit=h/8;
         Letter(new Rect(24,y,352,unit),journal.Holiday==0?eventsFa[theme]:celebrations[journal.Holiday],24,honey);
-        Letter(new Rect(24,y+unit,352,unit),districtNames[1]+"  •  "+districtNames[0],19,cream);
+        Letter(new Rect(24,y+unit,352,unit),Digits(Mathf.Min(3,journal.festivalWins))+" / ۳   •   ﻕﻭﺪﻨﺻ ﻭﺩ ،ﯽﮕﺘﻔﻫ ﺩﺮﺑ ﻪﺳ",19,cream);
         Letter(new Rect(24,y+unit*2,352,unit),Digits(journal.FestivalGoal)+"  "+challenges[theme],19,honey);
         Letter(new Rect(24,y+unit*3,352,unit),"ﯽﮑﻤﮐ ﺕﺭﺪﻗ ﻥﻭﺪﺑ   •   "+Digits(journal.festivalBest)+"  "+Labels.Best,15,cream);
         Round(new Rect(47,y+unit*4,306,7),sea,3);
@@ -79,6 +79,9 @@ public sealed partial class ChaseGame {
         journal.Finish((int)run.Distance,run.Coins,run.Clears);
         lastBonus=journal.Level-level;
         newBoxes=journal.Train(locker.Runner,run);
+        int beforeTravel=journal.boxes;
+        journal.Travel(run);
+        newBoxes+=journal.boxes-beforeTravel;
         festivalPrize=run.Festival?journal.FestivalReward(festivalDay,
             journal.FestivalProgress((int)run.Distance,run.Coins,run.Clears,run.LongestChain)):0;
         for(int n=0;n<festivalPrize;n++)locker.Earn();
@@ -87,7 +90,7 @@ public sealed partial class ChaseGame {
     }
     int newBoxes,profileRunner;
     bool profilePage;
-    static readonly string[] stampNames={"ﻪﭼﻮﮐ","ﺭﺍﺯﺎﺑ","ﻡﺎﺑ","ﻍﺎﺑ","ﻥﺎﺑﺎﯿﺧ","ﺪﻨﺑﺭﺩ","ﺭﺍﺯ ﻪﻟﻻ"};
+    static readonly string[] stampNames={"ﻪﭼﻮﮐ","ﺭﺍﺯﺎﺑ","ﻡﺎﺑ","ﻍﺎﺑ","ﻥﺎﺑﺎﯿﺧ","ﺪﻨﺑﺭﺩ","ﺭﺍﺯ ﻪﻟﻻ","ﻥﺎﺷﺎﮐ","ﺩﺰﯾ"};
     static readonly string[] medalNames={"ﻩﺮﯿﺠﻧﺯ ۲۴","ﺭﺍﻮﯾﺩ ﯼﻭﺭ","ﺐﯾﺮﻓ ﻭﺩ","ﻪﻠﺤﻣ ﺖﻔﻫ"};
     void ProfileCard(float y,float height){
         float u=height/10;
@@ -102,13 +105,14 @@ public sealed partial class ChaseGame {
         for(int j=0;j<3;j++)
             Letter(new Rect(24+j*118,y+u*2.35f,115,u),labels[j]+" "+Digits(limits[j]),13,tier>j?honey:cream);
         Letter(new Rect(20,y+u*3.5f,360,u),"ﺮﯿﮕﺑ ﺍﺭ ﻪﻠﺤﻣ ﺮﻫ ﮒﺭﺰﺑ ﻪﮑﺳ",17,cream);
-        for(int i=0;i<7;i++){
-            float x=47+51*i;
+        for(int i=0;i<stampNames.Length;i++){
+            float x=44+39*i;
             bool found=(journal.stamps&(1<<i))!=0;
             Round(new Rect(x-18,y+u*4.6f,36,36),found?honey:sea,18);
             if(found)EmblemAt(flowerStamp,x,y+u*4.6f+18,28);
             Letter(new Rect(x-25,y+u*4.6f+37,50,24),stampNames[i],11,cream);
         }
+        Letter(new Rect(24,y+u*8.74f,352,u),journal.travelFlags==3?"ﯽﺘﻓﺮﮔ ﺍﺭ ﺮﻔﺳ ﻕﻭﺪﻨﺻ":"ﺮﯿﮕﺑ ﻕﻭﺪﻨﺻ ﯼﺍﺮﺑ ﺍﺭ ﺩﺰﯾ ﻭ ﻥﺎﺷﺎﮐ ﺮﻬﻣ ﻪﺘﻔﻫ ﻦﯾﺍ",14,honey);
         for(int j=0;j<4;j++){
             Rect r=new Rect(32+j%2*171,y+u*(6.55f+j/2),165,u*.92f);
             Round(r,(journal.medals&(1<<j))!=0?red:lagoon,10);
