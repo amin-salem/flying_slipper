@@ -695,8 +695,8 @@ for(int i=0;i<800;i++)governor.Sample(1f/30,30);
 Require(governor.Steps==0,"battery recovery");
 var phase59Route=new Run();
 for(int step=0;step<6400;step++){
-    double at=64+step*.01;
-    Require(phase59Route.Items.Count(m=>m.Kind==Kind.Coin&&m.At-at>=-2&&m.At-at<36)<=24,"coin prewarm");
+    double phase59Distance=64+step*.01;
+    Require(phase59Route.Items.Count(m=>m.Kind==Kind.Coin&&m.At-phase59Distance>=-2&&m.At-phase59Distance<36)<=24,"coin prewarm");
 }
 Console.WriteLine("Phase 59 frame windows, battery adaptation and coin capacity passed");
 var testStore=new TestPlatform();
