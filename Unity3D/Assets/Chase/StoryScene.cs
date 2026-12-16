@@ -1,9 +1,6 @@
 using UnityEngine;
 namespace Tehran {
 public sealed partial class ChaseGame {
-using UnityEngine;
-namespace Tehran {
-public sealed partial class ChaseGame {
     bool Directing=>ready&&clubPage==ScreenPage.Episode;
     readonly Transform[] sets=new Transform[5],objects=new Transform[5];
     Transform brokenPane,teaGlass,bookCover;
