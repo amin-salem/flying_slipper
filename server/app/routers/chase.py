@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..db import get_session
-from ..models import ChaseBest, ChaseProfile, Player, new_id, utcnow
+from sqlalchemy.exc import IntegrityError
+from ..services.daily_replay import LIMIT, daily_seed, day_id, replay
+from ..models import ChaseDaily, ChaseBest, ChaseProfile, Player, new_id, utcnow
 from ..security import current_player
 
 router = APIRouter(prefix="/v1/chase")
@@ -248,3 +250,100 @@ async def session(body: Credentials, db: DB):
     if player.banned:
         raise HTTPException(403, "banned")
     return {"token": make_token(player.id, player.token_gen)[0]}
+
+
+# Daily events use a separate ledger. Never accept local bests or weekly ghost data.
+@router.get("/daily")
+async def daily_board(db: DB, user: User):
+    day = day_id(utcnow())
+    row = await db.get(ChaseDaily, (user.id, day))
+    base = select(Player.invite_code, ChaseDaily.meters).join(ChaseDaily).where(
+        ChaseDaily.day == day, ChaseDaily.meters > 0, *visible())
+    ordered = base.order_by(ChaseDaily.meters.desc(), Player.invite_code)
+    profile_row = await db.get(ChaseProfile, user.id)
+    following = profile_row.follows if profile_row else []
+    rank = 0
+    if row and row.meters and not user.banned and user.suspicious < get_settings().suspicious_threshold:
+        ahead = or_(ChaseDaily.meters > row.meters,
+                    and_(ChaseDaily.meters == row.meters, Player.invite_code < user.invite_code))
+        rank = 1 + await db.scalar(select(func.count()).select_from(base.where(ahead).subquery()))
+
+    async def scores(query):
+        return [dict(code=c, meters=m) for c, m in await db.execute(query)]
+
+    return dict(day=day, code=user.invite_code, dailyRank=rank, meters=row.meters if row else 0,
+                attempts=row.attempts if row else 0, daily=await scores(ordered.limit(10)),
+                friends=await scores(ordered.where(Player.invite_code.in_(following)).limit(50)))
+
+
+class DailyStart(Race):
+    practice: bool = False
+    day: int = Field(gt=0)
+
+
+@router.post("/daily/start")
+async def daily_start(body: DailyStart, db: DB, user: User):
+    now = utcnow()
+    day = day_id(now)
+    if body.day != day:
+        raise HTTPException(409, "refresh_day")
+    ghost = []
+    code = body.code.strip().upper()
+    if code:
+        ghost = await db.scalar(select(ChaseDaily.trace).join(Player).where(
+            Player.invite_code == code, ChaseDaily.day == day, *visible()))
+        if not ghost:
+            raise HTTPException(404, "missing_ghost")
+    result = dict(day=day, seed=daily_seed(day), trace=ghost, code=code, ticket="")
+    if body.practice:
+        return result
+    # Serialize first entry on PostgreSQL, then conditionally debit a start.
+    await db.scalar(select(Player.id).where(Player.id == user.id).with_for_update())
+    row = await db.get(ChaseDaily, (user.id, day))
+    if row is None:
+        db.add(ChaseDaily(player_id=user.id, day=day))
+        try:
+            await db.flush()
+        except IntegrityError:
+            await db.rollback()
+            raise HTTPException(409, "retry_start")
+    result["ticket"] = new_id()
+    changed = await db.execute(update(ChaseDaily).where(
+        ChaseDaily.player_id == user.id, ChaseDaily.day == day, ChaseDaily.attempts < 3
+    ).values(ticket=result["ticket"], opened=now, attempts=ChaseDaily.attempts+1))
+    if changed.rowcount != 1:
+        raise HTTPException(409, "no_starts")
+    await db.commit()
+    return result
+
+
+class DailyFinish(BaseModel):
+    ticket: str = Field(min_length=32, max_length=32)
+    ticks: int = Field(ge=1, le=LIMIT, strict=True)
+    moves: list[Annotated[int, Field(strict=True, ge=0, lt=LIMIT*4)]] = Field(max_length=LIMIT//3)
+
+
+@router.post("/daily/finish")
+async def daily_finish(body: DailyFinish, db: DB, user: User):
+    now = utcnow()
+    day = day_id(now)
+    row = await db.get(ChaseDaily, (user.id, day), with_for_update=True)
+    if not row or row.ticket != body.ticket:
+        raise HTTPException(409, "stale_ticket")
+    elapsed = (now-row.opened).total_seconds()
+    if elapsed < body.ticks/60 - .15 or elapsed > 1800:
+        raise HTTPException(422, "clock")
+    try:
+        meters, trace = replay(daily_seed(day), body.moves, body.ticks)
+    except ValueError as exc:
+        raise HTTPException(422, "invalid_replay") from exc
+    values = {"ticket": ""}
+    if meters > row.meters:
+        values.update(meters=meters, trace=trace)
+    changed = await db.execute(update(ChaseDaily).where(
+        ChaseDaily.player_id == user.id, ChaseDaily.day == day, ChaseDaily.ticket == body.ticket
+    ).values(**values))
+    if changed.rowcount != 1:
+        raise HTTPException(409, "already_finished")
+    await db.commit()
+    return dict(day=day, meters=meters)

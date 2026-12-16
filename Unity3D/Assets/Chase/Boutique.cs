@@ -230,10 +230,14 @@ public sealed partial class ChaseGame {
             }
         }
         if(!pause){
-            if(dailyRun){
+            if(run.Ranked){
+                if(Tile(new Rect(65,y+306,270,44),"ﻥﺎﺘﺳﻭﺩ ﺕﻮﻋﺩ ﻭ ﺯﻭﺮﻣﺍ ﻝﻭﺪﺟ",16,sea)&&!pending){GoHome();OpenDaily();return;}
+            }else if(dailyRun){
                 if(Tile(new Rect(65,y+306,270,44),"ﺖﺳﻭﺩ ﺕﻮﻋﺩ ﻭ ﺶﻟﺎﭼ",16,sea)){GoHome();OpenClub(ScreenPage.Daily);return;}
             }else if(story>=0){
                 if(Tile(new Rect(65,y+306,270,44),"ﻪﻧﺎﺧ ﯼﺎﻫﻪﺼﻗ",16,sea)){GoHome();OpenClub(ScreenPage.Stories);return;}
+            }else if(club.shortRuns>=5&&run.Distance<60){
+                Letter(new Rect(45,y+306,310,44),"ﻭﺪﺑ ﺮﺘﻣ ۶۰ ﺮﺘﺸﯿﺑ ﺦﻧ ﯼﺍﺮﺑ",16,sea);
             }else if(CanShowSpot){
                 bool subtle=stats!=null&&stats.variant==2;
                 if(Tile(new Rect(subtle?83:53,y+306,subtle?234:294,44),"ﺦﻧ ۳  •  ﯼﺍﻪﯿﻧﺎﺛ ۵ ﯽﻓﺮﻌﻣ",subtle?14:16,sea)){
@@ -248,6 +252,9 @@ public sealed partial class ChaseGame {
                 ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
             }
             if(Tile(new Rect(209,y+h-144,151,43),buzz?Labels.BuzzOn:Labels.BuzzOff,15,sea))ToggleBuzz();
+        }else if(run.Ranked){
+            string margin=compared?"   •   "+(ghostMargin==0?"ﯼﻭﺎﺴﻣ":Digits(Mathf.Abs(ghostMargin))+" "+(ghostMargin>0?"ﺮﺗﻮﻠﺟ ﺮﺘﻣ":"ﺮﺗﺐﻘﻋ ﺮﺘﻣ")):"";
+            Letter(new Rect(35,y+h-146,330,46),rankReceipt+margin,16,sea);
         }else if(dailyRun||story>=0)Letter(new Rect(35,y+h-146,330,46),ClubResult(),17,sea);
         else if(festivalPrize>0)PaperText(new Rect(35,y+h-146,330,46),"ﻩﺭﺍﻮﻨﺸﺟ ﻩﺰﯾﺎﺟ  •  "+Digits(festivalPrize)+" ﻕﻭﺪﻨﺻ ﮏﯾ ﻭ ﻪﮑﺳ",16,honey);
         else if(run.Festival)PaperText(new Rect(35,y+h-146,330,46),FestivalText(),16,honey);
@@ -267,7 +274,7 @@ public sealed partial class ChaseGame {
                 }else Letter(new Rect(35,y+h-146,330,46),hint,16,sea);
             }else Letter(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ",16,sea);
         }
-        if(Tile(new Rect(45,y+h-91,310,49),pause?Labels.Resume:dailyRun?"ﺩﺍﺯﺁ ﻦﯾﺮﻤﺗ":rematch!=null?"ﺐﯿﻗﺭ ﺎﺑ ﻦﯾﺮﻤﺗ":Labels.Retry,rematch!=null&&!pause?18:24,red)){
+        if(Tile(new Rect(45,y+h-91,310,49),pause?Labels.Resume:run.Ranked?"ﻥﺎﮕﯾﺍﺭ ﻦﯾﺮﻤﺗ":dailyRun?"ﺩﺍﺯﺁ ﻦﯾﺮﻤﺗ":rematch!=null?"ﺐﯿﻗﺭ ﺎﺑ ﻦﯾﺮﻤﺗ":Labels.Retry,rematch!=null&&!pause?18:24,red)){
             if(!pause&&rematch!=null)race=rematch;
             Begin();return;
         }

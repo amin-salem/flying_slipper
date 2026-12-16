@@ -1035,6 +1035,53 @@ Console.WriteLine("Phase 39 calendar, goals, keepsakes and rollover passed");
         !edge76.Evaded(.2f*Run.Width,1),"swipe commitment and reversal");
     Console.WriteLine("Phase 70–76 phone layout, lane safety, timing, counterbalance and reversal checks passed");
 }
+{
+    foreach(int hz in new[]{12,30,60,90,120}){
+        var dailyRace=new Run(42,powers:false,ranked:true);
+        for(int i=0;i<hz/2;i++)dailyRace.Advance(1d/hz);
+        dailyRace.Input(Move.Right);dailyRace.Input(Move.Left);
+        dailyRace.Paused=true;dailyRace.Advance(1);dailyRace.Paused=false;
+        while(dailyRace.Alive)dailyRace.Advance(1d/hz);
+        Require(dailyRace.RankTicks==336&&dailyRace.RankMoves.SequenceEqual(new[]{121}),"daily cadence");
+    }
+    var emptyRace=new Run(42,powers:false,ranked:true);
+    emptyRace.Advance(6);
+    Require(emptyRace.RankTicks==192,"three missed gates");
+    var oddRace=new Run(42,powers:false,ranked:true);
+    foreach(var move in new[]{121,410,1419}){
+        oddRace.Advance((move/4-oddRace.RankTicks)/60d);oddRace.Input((Move)(move%4));
+    }
+    oddRace.Advance(10);
+    Require(oddRace.RankTicks==510,"odd meter finish");
+    var full=new Run(42,powers:false,ranked:true);
+    for(int s=0;s<60;s++){
+        var c=new Course(42,s);
+        void Do(int t,Move action){
+            full.Advance((s*384+t-full.RankTicks)/60d);
+            full.Input(action);
+        }
+        Do(30,c.Entry>0?Move.Right:Move.Left);
+        Do(102,Move.Jump);
+        for(int j=0;j<Math.Abs(c.Middle-c.Entry);j++)Do(144+12*j,c.Middle>c.Entry?Move.Right:Move.Left);
+        if(c.JumpAgain)Do(234,Move.Jump);
+        if(c.Middle!=0)Do(306,c.Middle<0?Move.Right:Move.Left);
+        Do(354,Move.Slide);
+    }
+    full.Advance(1);
+    Require(full.RankTicks==Run.RankedLimit&&full.Clears==360&&!full.Alive,"daily finish");
+    var pass80=new CourtyardPass();
+    pass80.Refresh(21,3);
+    pass80.Finish(0,29,-1,0);
+    Require(pass80.threads==0,"minimum effort");
+    pass80.Finish(0,30,-1,0);
+    Require(pass80.threads==8&&pass80.Select(0)&&pass80.threads==0,"first color");
+    for(int i=0;i<10;i++)pass80.Finish(0,30,-1,0);
+    Require(pass80.threads==4&&pass80.stars==11,"short repeat cap");
+    pass80.Refresh(22,3);pass80.Finish(0,300,-1,0);
+    Require(pass80.threads==9&&pass80.owned==1,"new day distance bonus");
+    Require(RankedInvite.Parse(21,"fd-21-83ejwu")=="83EJWU"&&RankedInvite.Parse(22,"FD-21-83EJWU")==null&&RankedInvite.Parse(21,"")==""&&RankedInvite.Parse(21,"FS-21-33-45")==null,"invitation day");
+    Console.WriteLine("Daily replay, invitations and progression checks passed");
+}
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;

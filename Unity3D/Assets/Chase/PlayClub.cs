@@ -128,7 +128,7 @@ public sealed partial class ChaseGame {
                 clubHint=friendMeters>0?Digits(friendMeters)+"  "+"ﺮﺘﻣ ﻪﺑ ﺖﺘﺳﻭﺩ ﻑﺪﻫ":"ﺖﺳﺍ ﯽﻀﻘﻨﻣ ﺎﯾ ﻩﺎﺒﺘﺷﺍ ﺪﮐ";
             }
             ClubLine(8.35f,clubHint==""?"ﻪﻓﺎﺿﺍ ﺦﻧ ۱۰  •  ﺮﺘﻣ ۱۰۰ ﯼﻻﺎﺑ ﺯﻭﺭ ﻪﺳ":clubHint,15);
-            ClubLine(9.15f,Digits(Mathf.Min(3,CourtyardPass.Count(club.weekly)))+" / ۳   •   "+Digits(club.weeklyBest)+"  "+"ﻪﺘﻔﻫ ﺩﺭﻮﮐﺭ",15);
+            if(ActionAt(9.15f,"ﻥﺎﺘﺳﻭﺩ ﻪﯾﺎﺳ ﻭ ﻦﯾﻼﻧﺁ ﻪﻘﺑﺎﺴﻣ")){OpenDaily();return;}
         }else if(clubPage==ScreenPage.Album){
             Ribbon(Row(0,2),5,"ﻩﺩﺍﻮﻧﺎﺧ ﻡﻮﺒﻟﺁ","ﺮﯿﮕﺑ ﺦﻧ ۵ ﻭ ﻭﺪﺑ ﺮﺘﻣ ۳۰ ﻩﺪﻧﻭﺩ ﺮﻫ ﺎﺑ");
             for(int i=0;i<5;i++){
@@ -147,7 +147,7 @@ public sealed partial class ChaseGame {
             }
             if(ActionAt(9,"ﻩﺪﻧﻭﺩ ﺏﺎﺨﺘﻧﺍ")){ClosePanel();dressing=true;}
         }else if(clubPage==ScreenPage.Shop){
-            Ribbon(Row(0,2),2,Digits(club.threads)+"  "+"ﯽﮕﻧﺭ ﺦﻧ","ﺩﺭﺍﺩ ﺦﻧ ﮏﯾ ﯼﺮﺘﻣ ۳۰ ﺭﻭﺩ ﺮﻫ");
+            Ribbon(Row(0,2),2,Digits(club.threads)+"  "+"ﯽﮕﻧﺭ ﺦﻧ",club.shortRuns>=5?"ﺮﯿﮕﺑ ﺦﻧ ﻻﺎﺑ ﻪﺑ ﺮﺘﻣ ۶۰ ﺯﺍ ﺯﻭﺮﻣﺍ":club.rewardedDay<club.day?"ﻪﻓﺎﺿﺍ ﺦﻧ ﻭﺩ • ﺯﻭﺮﻣﺍ ﺮﺘﻣ ۳۰ ﻦﯿﻟﻭﺍ":"ﺦﻧ ﻪﺳ ﺎﺗ ﮏﯾ • ﺮﺘﻣ ۳۰۰ ﻭ ۱۲۰ ،۳۰");
             for(int i=0;i<5;i++){
                 var r=Row(2.1f+i*1.32f,1.27f);
                 TrailSample(i,337,r.center.y);
@@ -219,6 +219,9 @@ public sealed partial class ChaseGame {
     }
     void ShareBest(){
         string code=CourtyardPass.Invite(club.day,club.best);
+        ShareCode(code,"دمپایی پرنده • امروز "+Digits(club.best)+" متر فرار کردم! رکوردم رو بزن\n"+code);
+    }
+    void ShareCode(string code,string message){
         if(code=="")return;
         if(stats!=null)stats.shareTaps++;
         GUIUtility.systemCopyBuffer=code;
@@ -230,7 +233,7 @@ public sealed partial class ChaseGame {
             using var intent=new AndroidJavaObject("android.content.Intent","android.intent.action.SEND");
             using var mime=intent.Call<AndroidJavaObject>("setType","text/plain");
             using var content=intent.Call<AndroidJavaObject>("putExtra","android.intent.extra.TEXT",
-                "دمپایی پرنده • امروز "+Digits(club.best)+" متر فرار کردم! رکوردم رو بزن\n"+code);
+                message);
             using var chooser=intent.CallStatic<AndroidJavaObject>("createChooser",intent,"دمپایی پرنده");
             activity.Call("startActivity",chooser);
         }catch(AndroidJavaException){Debug.LogWarning("Share chooser unavailable, code copied");}

@@ -1,6 +1,15 @@
-# Flying Slipper · 0.76.0
+# Flying Slipper · 0.80.0
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## 0.80.0 · practice and daily competition
+
+- 77. Start a first free run and follow the four Persian swipe prompts. Wrong directions repeat the prompt. Skipping and completing save a separate local flag. Returning players can replay from Settings → Help without spending an attempt.
+- 78. Open مسابقه آنلاین from Daily or امروز in the competition panel. Sign in, refresh, then choose a ranked start or unlimited practice. Each accepted ranked start spends one of three entries until midnight Tehran time and replaces any previous ticket. Network interruptions can cost a start. The backend accepts one finish within 30 minutes on the same day. It replays accepted inputs at 60 Hz with six gates per section, three misses, 10 m/s and a 3,840 m limit. The board keeps best distance with public code as the tiebreaker. Replay validation cannot prove a human supplied the inputs.
+- 79. Select any visible daily record or paste FD-day-code to race a server-generated ghost. Share opens the Android chooser and copies only the invitation code to the clipboard. The results retry is free practice. Local FS codes and weekly races remain separate.
+- 80. The first 30 m each day gives two extra threads. Runs pay one, two or three threads at 30, 120 or 300 m. After five runs below 60 m that earn threads, reach 60 m to earn more. Pass stars continue normally. The two starter colors cost 8 and 13 threads. These are playtest values. No billing is involved.
+
+For an isolated backend playtest apply Alembic revision 0005 and run the matching FastAPI branch. The client uses its existing configured service URL. A server without these routes cannot host the new competition. Local play remains available. No save reset is needed. A differently signed Android package may prevent an in-place upgrade. Keep the existing installation until signing compatibility is confirmed.
 
 ## 0.76.0 · courtyard stories and evasive movement
 
@@ -213,7 +222,7 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.76.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.80.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 

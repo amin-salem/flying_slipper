@@ -45,7 +45,7 @@ public sealed partial class Run {
     public static float ArcadePace(double meters)=>(float)(9.6+5.9*(1-Math.Exp(-meters/290)));
     readonly bool arcade;
     float pace=7.6f, skateSpeed=1;
-    public float Speed=>pace*(1-.26f*Stumble)*skateSpeed;
+    public float Speed=>Ranked?10f:pace*(1-.26f*Stumble)*skateSpeed;
     public float CameraSpeed {get;private set;}=7.6f;
     public float SkateSpeed=>skateSpeed;
     public const float ChainWindow=1.42f;
@@ -152,7 +152,9 @@ public sealed partial class Run {
     public float Slip {get; private set;}
     public RaceTrack Track;
     public readonly Motion Body=new Motion();
-    public Run(int seed=0,int[] progress=null,bool powers=true,bool festival=false,int mastery=0,bool arcade=false,int runner=-1){
+    public Run(int seed=0,int[] progress=null,bool powers=true,bool festival=false,int mastery=0,bool arcade=false,int runner=-1,bool ranked=false){
+        Ranked=ranked;
+        if(ranked)RankMoves=new System.Collections.Generic.List<int>();
         this.arcade=arcade;
         if(arcade)pace=CameraSpeed=ArcadePace(0);
         Festival=festival;
@@ -181,7 +183,7 @@ public sealed partial class Run {
         void Pair(int at,int open){
             for(int lane=-1;lane<=1;lane++){
                 if(lane==open)continue;
-                Kind kind=i==0?Kind.Pot:route.Hazard(slot);
+                Kind kind=i==0||Ranked?Kind.Pot:route.Hazard(slot);
                 if(district==District.Darband){
                     if(i==0)kind=slot%2==0?Kind.Crate:Kind.Drums;
                     else if(kind==Kind.Cart)kind=Kind.Crate;
@@ -197,7 +199,7 @@ public sealed partial class Run {
         if(Expanded&&i>=3&&jumpHabit>=3)leap=false;
         if(Expanded&&i>=3&&jumpHabit<=-3)leap=true;
         Add(leap?Kind.Low:Kind.High,43,0,1-i%2);
-        Add(i%3==1?Kind.Truck:route.Laundry?Kind.Laundry:Kind.Rug,62);
+        Add(!Ranked&&i%3==1?Kind.Truck:route.Laundry?Kind.Laundry:Kind.Rug,62);
         void Row(int at,int lane,int apex=0){
             for(int j=0;j<6;j++){
                 double z=at+1.48*j, u=(z-apex)/3.35;
@@ -213,7 +215,7 @@ public sealed partial class Run {
     float wallStart,wallHeight,exitAt,exitHeight,exitWeight;
     bool springOff;
     float RoofZ=>(float)(Distance%Span);
-    public bool CanRide=>!OnBranch&&Course.Elevated(block)&&RoofZ>=23&&RoofZ<=29&&
+    public bool CanRide=>!Ranked&&!OnBranch&&Course.Elevated(block)&&RoofZ>=23&&RoofZ<=29&&
         Lane!=0&&Math.Abs(X-Lane*Width)<.17f&&!Flying&&Slide==0&&WallSide==0;
     void Attach(){
         WallSide=Lane;wallStart=RoofZ;wallHeight=Y;exitAt=0;
@@ -244,6 +246,7 @@ public sealed partial class Run {
     void Takeoff(){JumpTime=.001f;fall=Slide=buffer=0;Signal?.Invoke(Cue.Jump);}
     public void Input(Move m){
         if(Paused||!Alive)return;
+        if(Ranked){RankedInput(m);return;}
         if(m==Move.Left||m==Move.Right){
             if(OnBranch&&SectionZ<36){
                 if(SectionZ>36-Speed*.16f){
@@ -299,6 +302,7 @@ public sealed partial class Run {
         Lean+=(Math.Clamp(lateralSpeed/15,-1,1)-Lean)*(1-(float)Math.Exp(-21*dt));
     }
     public void Advance(double seconds){
+        if(Ranked){RankedAdvance(seconds);return;}
         while(seconds>1e-8&&!Paused&&(Alive||Capturing)){
             double dt=Math.Min(seconds,1.0/120);seconds-=dt;int before=BaseScore;bool twice=Alive&&Active(Power.Star);
             // Slow the entire simulation together. The envelope uses real, unpaused time.
@@ -324,7 +328,8 @@ public sealed partial class Run {
         skateSpeed+=Math.Clamp(Boost-skateSpeed,-dt*.72f,dt*1.85f);
         CameraSpeed+=(Speed-CameraSpeed)*(1-(float)Math.Exp(-dt*9));
         if(Chain>0&&(ChainTime-=dt)<=0)BreakChain();
-        Time+=dt;Distance+=Speed*dt;
+        Time+=dt;
+        if(Ranked)Distance=++RankTicks/6d;else Distance+=Speed*dt;
         Slip=Math.Max(0,Slip-dt);
         Clean+=dt;
         if(Distance>=(block+1)*Span){block++;if(block>=2)Fill(block+1);}
@@ -371,6 +376,7 @@ public sealed partial class Run {
                 }
                 continue;
             }
+            if(Ranked){RankedGate(m,dz);if(!Alive)return;continue;}
             bool obstacle=Course.LaneHazard(m.Kind);
             if(OnBranch&&obstacle&&m.At-block*Span==32){
                 if(dz<0)m.Done=true;

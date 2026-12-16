@@ -370,9 +370,10 @@ public sealed partial class ChaseGame {
         Prize(helpStep<3?3:4,200,y+78,100);
         Letter(new Rect(25,y+157,350,55),instructions[helpStep],17,navy);
         for(int i=0;i<instructions.Length;i++)Round(new Rect(248-21*i,y+214,10,10),i==helpStep?sea:honey,5);
-        if(Tile(new Rect(70,y+246,260,57),helpStep==5?"ﻡﺪﯿﻤﻬﻓ":"ﯼﺪﻌﺑ",20,red)){
+        if(Tile(new Rect(70,y+237,260,41),helpStep==5?"ﻡﺪﯿﻤﻬﻓ":"ﯼﺪﻌﺑ",20,red)){
             if(++helpStep==6){help=false;helpStep=0;}
         }
+        if(Tile(new Rect(70,y+284,260,40),"ﺕﺎﮐﺮﺣ ﻦﯾﺮﻤﺗ",17,sea))Teach(true);
     }
     void Collection(float top,float bottom){
         float y=top+67;

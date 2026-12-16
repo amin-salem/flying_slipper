@@ -222,3 +222,15 @@ class ChaseBest(Base):
     meters: Mapped[int]
     trace: Mapped[list] = mapped_column(JSON)
     __table_args__ = (Index("ix_chase_board", "period", "meters"),)
+
+
+class ChaseDaily(Base):
+    __tablename__ = "chase_daily"
+    player_id: Mapped[str] = mapped_column(ForeignKey("players.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[int] = mapped_column(primary_key=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+    ticket: Mapped[str] = mapped_column(String(32), default="")
+    opened: Mapped[datetime] = mapped_column(default=utcnow)
+    meters: Mapped[int] = mapped_column(default=0)
+    trace: Mapped[list] = mapped_column(JSON, default=list)
+    __table_args__ = (Index("ix_chase_daily_board", "day", "meters"),)

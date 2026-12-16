@@ -285,6 +285,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(ready){
             if(Panel||opening>=0)return;
             noticeUntil=0;tracking=false;
+            if(race==null&&!festivalMode&&!dailyRun&&story<0&&journal.plays==0&&!PlayerPrefs.HasKey(CoachKey)){Teach(false);return;}
             if(!seenOpening&&race==null&&!festivalMode&&!dailyRun&&story<0)RollOpening();else launch=0;
             return;
         }
@@ -305,7 +306,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             festivalDay=journal.day;festivalTheme=journal.Theme;
             festivalGoal=journal.FestivalGoal;holiday=festivalMode?journal.Holiday:0;
             run=dailyRun?new Run(club.Seed,powers:false,arcade:true):festivalMode?new Run(festivalDay,festival:true,arcade:true):
-                race==null?new Run(Random.Range(1,int.MaxValue),progress,mastery:journal.Tier(locker.Runner),arcade:true,runner:locker.Runner):new Run(race.seed,powers:false){Track=new RaceTrack()};
+                race==null?new Run(Random.Range(1,int.MaxValue),progress,mastery:journal.Tier(locker.Runner),arcade:true,runner:locker.Runner):new Run(race.seed,powers:false,ranked:race.ranked){Track=new RaceTrack()};
             seenDodges=0;lastSidestep=-2;credited=0;run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
             for(int i=0;i<coinTimes.Length;i++)coinTimes[i]=-1;
             dustAt=sparkle=close=-1;StartAudio();
@@ -327,6 +328,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(run==null)return;
         Pace();
         if(ready)CheckClubDate();
+        if(coachStep>=0){CoachTick();return;}
         // Keep the camera alive for IMGUI, but skip the hidden street behind the poster.
         bool covered=ready&&!fitting&&!Directing&&opening<0&&launch<0;
         if(covered!=posterOnly){
@@ -828,6 +830,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
                 Round(new Rect(0,0,400,Screen.height/w),navy,0);
                 GUIUtility.ScaleAroundPivot(new Vector2(fit,fit),new Vector2(200,top));
             }
+            if(coachStep>=0){CoachCard(top,top+(bottom-top)/fit);GUI.matrix=prior;return;}
             DrawMenu(top,top+(bottom-top)/fit);
             GUI.matrix=prior;
             if(Time.unscaledTime-rewardStart<1.72f)RewardToast(top);

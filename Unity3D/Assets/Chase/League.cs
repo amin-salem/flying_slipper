@@ -7,16 +7,20 @@ public sealed partial class ChaseGame {
     [System.Serializable] class BoardRow {public string code;public int meters;}
     [System.Serializable] class Reply {
         public string code,save,token,ticket;
+        public int day,dailyRank,attempts;
+        [System.NonSerialized] public bool ranked;
         public int revision,seed,meters,weeklyRank,overallRank;
         public string[] following,mutual;
         public int[] neighborhoods;
         public int team;
         public int[] trace;
-        public BoardRow[] weekly,overall,friends;
+        public BoardRow[] weekly,overall,friends,daily;
     }
     [System.Serializable] class RequestBody {
         public string username,password,save,code,ticket;
-        public bool create;
+        public bool create,practice;
+        public int day,ticks;
+        public int[] moves;
         public int revision;
         public int[] trace;
     }
@@ -33,6 +37,10 @@ public sealed partial class ChaseGame {
     Reply rematch;
     string RaceLabel(){
         int[] trace=race.trace;
+        if(run.Ranked){
+            int remaining=trace[trace.Length-1]/10000-(int)run.Distance;
+            return remaining>=0?Digits(remaining)+" "+"ﺐﯿﻗﺭ ﺩﺭﻮﮐﺭ ﺎﺗ ﺮﺘﻣ":Digits(-remaining)+" "+"ﺐﯿﻗﺭ ﺯﺍ ﺮﺗﻮﻠﺟ ﺮﺘﻣ";
+        }
         float delta=RaceTrack.Margin(trace,run.Track.Elapsed,run.Distance);
         int tenth=Mathf.RoundToInt(Mathf.Abs(delta)*10);
         return Digits(trace[trace.Length-1]/10000)+" ﻑﺪﻫ   •   "+Digits(tenth/10)+"٫"+Digits(tenth%10)+
@@ -61,17 +69,36 @@ public sealed partial class ChaseGame {
         if(req.result!=UnityWebRequest.Result.Success){
             status=req.responseCode==401?"ﻖﻓﻮﻣﺎﻧ ﺩﻭﺭﻭ":req.responseCode==409?"ﻦﮐ ﯽﺳﺭﺮﺑ ﻩﺭﺎﺑﻭﺩ ،ﻞﺧﺍﺪﺗ":
                    req.responseCode==422?"ﺮﺒﺘﻌﻣﺎﻧ ﺕﺎﻋﻼﻃﺍ":"ﺖﺴﯿﻧ ﺱﺮﺘﺳﺩ ﺭﺩ ﺲﯾﻭﺮﺳ";
-            if(req.responseCode==401){auth="";hub=null;}
+            if(route=="daily/start"){
+                dailyBoard=null;
+                if(req.responseCode==404)status="ﺪﺸﻧ ﺍﺪﯿﭘ ﻪﯾﺎﺳ";
+                if(req.responseCode==409){dailyBoard=null;status="ﻦﮐ ﻩﺯﺎﺗ ﺍﺭ ﻝﻭﺪﺟ";}
+            }
+            if(route=="daily/finish")rankReceipt="ﺪﺸﻧ ﺪﯿﯾﺄﺗ ﺖﺒﺛ";
+            if(req.responseCode==401){auth="";hub=dailyBoard=null;dailyCode="";}
             yield break;
         }
         Reply data;
         try{data=JsonUtility.FromJson<Reply>(req.downloadHandler.text);}
         catch(System.ArgumentException){data=null;}
-        if(data==null){status="ﺮﺒﺘﻌﻣﺎﻧ ﺦﺳﺎﭘ";yield break;}
+        if(data==null){if(route=="daily/finish")rankReceipt="ﺪﺸﻧ ﺪﯿﯾﺄﺗ ﺖﺒﺛ";status="ﺮﺒﺘﻌﻣﺎﻧ ﺦﺳﺎﭘ";yield break;}
         status="";
         switch(route){
             case "session":auth=data.token;Send("hub");break;
-            case "hub":hub=data;page=0;friendCode="";break;
+            case "hub":hub=data;page=0;friendCode="";if(board==5)Send("daily");break;
+            case "daily":
+                dailyBoard=data;page=0;break;
+            case "daily/start":
+                if(ready&&book&&tab==3&&board==5){
+                    data.ranked=true;
+                    dailyBoard=null;
+                    LaunchRace(data);
+                }
+                break;
+            case "daily/finish":
+                rankReceipt=Digits(data.meters)+" "+"ﺪﺷ ﺪﯿﯾﺄﺗ ﺮﺘﻣ";
+                if(ready&&book&&tab==3&&board==5)Send("daily");
+                break;
             case "save":hub.revision=data.revision;hub.save=body.save;status="ﺪﺷ ﻩﺮﯿﺧﺫ";break;
             case "unfollow":case "friend":board=2;Send("hub");break;
             case "start":
@@ -115,6 +142,7 @@ public sealed partial class ChaseGame {
             rematch=new Reply{seed=race.seed,trace=race.trace};
             ghostMargin=(run.Track.Samples.Count>0?run.Track.Samples[run.Track.Samples.Count-1]/10000:0)-race.trace[race.trace.Length-1]/10000;
         }
+        if(run.Ranked){SubmitDaily();return;}
         var samples=run.Track.Samples;
         if(samples.Count>=5&&samples.Count<RaceTrack.Limit){
             if(!string.IsNullOrEmpty(sessionTicket)){
@@ -135,7 +163,11 @@ public sealed partial class ChaseGame {
         int a=n==0?130:race.trace[n-1],b=race.trace[n];
         float f=frame-n,d=Mathf.Lerp(a/1000,b/1000,f)*.1f,z=d-(float)run.Distance;
         float x=Mathf.Lerp(RaceTrack.X(a),RaceTrack.X(b),f);
-        if(z< -3||z>32||Mathf.Abs(z)<.5f&&Mathf.Abs(x-run.X)<.38f){Hide();return;}
+        if(z< -3||z>32){Hide();return;}
+        // Fixed-speed ghosts often occupy the same lane. Keep their pose
+        // visible just beyond the player without changing the race distance.
+        if(run.Ranked)z+=1.35f*Mathf.Clamp01(1-Mathf.Abs(x-run.X)/.95f);
+        else if(Mathf.Abs(z)<.5f&&Mathf.Abs(x-run.X)<.38f){Hide();return;}
         if(phantom==null){
             phantom=new Cast("Ali",transform);
             var shader=Cast.Paint(Color.white);shader.SetFloat("_Ghost",1);
@@ -145,7 +177,8 @@ public sealed partial class ChaseGame {
         }
         Visible(phantom.Root,true);
         phantom.Root.position=V(x,Course.Floor(d)+Mathf.Lerp(RaceTrack.Y(a),RaceTrack.Y(b),f),z);
-        phantom.Root.rotation=Quaternion.Euler(0,180,0);
+        float lean=Mathf.Clamp((RaceTrack.X(b)-RaceTrack.X(a))*.75f,-1,1);
+        phantom.Root.rotation=Quaternion.Euler(b%10==9?24:0,180+lean*9,lean*12);
         phantom.Root.localScale=V(1,b%10==9?.51f:1,1);
         phantom.Sample(Motion.Phase(d*.21f,1)*(2f/3));
     }
@@ -193,7 +226,7 @@ public sealed partial class ChaseGame {
             if(Tile(new Rect(35,y+99,150,46),"ﺪﯿﯾﺄﺗ",17,red)){
                 if(confirm=="up")Send("save",new RequestBody{revision=hub.revision,save=SnapshotText()});
                 else if(confirm=="remove")Send("unfollow",new RequestBody{code=unfollowCode});
-                else if(confirm=="leave"){auth="";hub=null;status="";board=page=0;manage=false;}
+                else if(confirm=="leave"){auth="";hub=dailyBoard=null;dailyCode="";status="";board=page=0;manage=false;}
                 else DownloadSave();
                 confirm="";
             }
@@ -202,10 +235,11 @@ public sealed partial class ChaseGame {
             PaperText(new Rect(26,y,200,34),hub.code+"   ﻦﻣ ﺪﮐ",17,honey);
             int myRank=board==0?hub.weeklyRank:board==1?hub.overallRank:0;
             if(myRank>0)PaperText(new Rect(184,y,64,32),"#"+Digits(myRank),14,cream);
-            if(Tile(new Rect(248,y,110,31),"ﯼﺯﺎﺳ‌ﻩﺯﺎﺗ",13,sea))Send("hub");
-            string[] headings={"ﯽﮕﺘﻔﻫ","ﯽﻧﺎﻬﺟ","ﻥﺎﺘﺳﻭﺩ","ﺏﺎﺴﺣ","ﻪﻠﺤﻣ"};
-            for(int i=0;i<5;i++)if(Tile(new Rect(22+i*72,y+43,68,33),headings[i],14,board==i?red:sea)){board=i;page=0;manage=false;status="";}
-            if(board==4)TeamView(y,height);
+            if(Tile(new Rect(248,y,110,31),"ﯼﺯﺎﺳ‌ﻩﺯﺎﺗ",13,sea))Send(board==5?"daily":"hub");
+            string[] headings={"ﯽﮕﺘﻔﻫ","ﯽﻧﺎﻬﺟ","ﻥﺎﺘﺳﻭﺩ","ﺏﺎﺴﺣ","ﻪﻠﺤﻣ","ﺯﻭﺮﻣﺍ"};
+            for(int i=0;i<6;i++)if(Tile(new Rect(24+i*59,y+43,56,35),headings[i],13,board==i?red:sea)){board=i;page=0;manage=false;status="";if(board==5){dailyBoard=null;Send("daily");return;}}
+            if(board==5)DailyView(y,height);
+            else if(board==4)TeamView(y,height);
             else if(board==3){
                 if(Tile(new Rect(37,y+95,150,40),"ﯼﺮﺑﺍ ﻩﺮﯿﺧﺫ",15,sea))confirm="up";
                 if(!string.IsNullOrEmpty(hub.save)&&Tile(new Rect(209,y+95,150,40),"ﯽﺑﺎﯾﺯﺎﺑ",15,sea))confirm="down";

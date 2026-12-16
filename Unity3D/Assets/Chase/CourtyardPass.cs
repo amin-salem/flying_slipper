@@ -5,6 +5,7 @@ namespace Tehran {
 public sealed class CourtyardPass {
     // Device-local progression only. No entitlement in this save represents a paid product.
     public int day,attempts,best,episodes,season,stars,free,plus,threads,owned,equipped=-1;
+    public int rewardedDay,shortRuns;
     public int bonusDay,completed,album,weekly,week,weeklyBest;
     public bool preview;
     public static readonly int[] Goals={60,16,5,10,250};
@@ -12,7 +13,7 @@ public sealed class CourtyardPass {
         episode switch {1=>coins,2=>clears,3=>chain,_=>meters};
     public int Seed=>unchecked(day*7919+149)&int.MaxValue;
     public void Refresh(int today,int quarter){
-        if(today>day){day=today;attempts=best=0;}
+        if(today>day){day=today;attempts=best=shortRuns=0;}
         if((day+2)/7>week){week=(day+2)/7;weekly=weeklyBest=0;}
         if(quarter>season){season=quarter;stars=free=plus=0;preview=false;}
         if(equipped<0||equipped>=5||(owned&(1<<equipped))==0)equipped=-1;
@@ -51,8 +52,15 @@ public sealed class CourtyardPass {
     public bool Finish(int runner,int meters,int episode,int value){
         if(meters>=30){
             completed++;
+            // Encourage improving distance after five short runs. Story, album
+            // and existing unlocks are independent of this daily allowance.
             stars=Math.Min(100,stars+Math.Min(10,1+meters/50));
-            threads=Math.Min(99999,threads+1);
+            if(meters>=60||shortRuns<5){
+                if(meters<60)shortRuns++;
+                int bonus=day>rewardedDay?2:0;
+                rewardedDay=Math.Max(day,rewardedDay);
+                threads+=bonus+(meters>=300?3:meters>=120?2:1);
+            }
             if(runner>=0&&runner<5&&(album&(1<<runner))==0){
                 album|=1<<runner;threads+=5;
             }
@@ -60,7 +68,7 @@ public sealed class CourtyardPass {
         if(!Available(episode)||value<Goals[episode]||(episodes&(1<<episode))!=0)return false;
         episodes|=1<<episode;threads+=10;return true;
     }
-    public static int Cost(int i)=>10+5*i;
+    public static int Cost(int i)=>i==0?8:i==1?13:10+5*i;
     public bool Select(int i){
         if(i<0||i>=5)return false;
         int bit=1<<i;
