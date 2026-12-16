@@ -1,6 +1,12 @@
-# Flying Slipper · 0.59.2
+# Flying Slipper · 0.69.0
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## 0.69.0 · neighborhood club playtest
+
+The courtyard opens باشگاه and چالش روز. Five stories, challenge codes, local best, a family album, trail colors and season tiers work offline. The paid lane is an explicitly free preview. The optional reward is an in-app feature demo. Neither has a payment or ad provider. Club inventory is local to this install and excluded from account snapshots. Do not remove an existing install to replace a mismatched signer.
+
+Use Checks/club_audit.sh on a dedicated Android phone for visual evidence. See CLUB.md for the experiment and remaining release gates.
 
 ## 0.59.2 · native menu redesign
 
@@ -200,7 +206,7 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.59.2.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.69.0.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 

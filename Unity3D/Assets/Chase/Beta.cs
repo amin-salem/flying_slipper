@@ -44,6 +44,14 @@ public sealed class StoreSession {
 }
 [Serializable]
 public sealed class BetaStats {
+    public int variant,eligibleResults;
+    public int firstDay,lastDay,activeDays,returns,replays,dailyRuns,stories,storyWins,shopViews,cosmetics,shareTaps,bonusViews,bonusClaims;
+    public void Visit(int day){
+        if(day<=lastDay)return;
+        if(firstDay==0)firstDay=day;
+        lastDay=day;activeDays++;
+        returns|=(day-firstDay) switch {1=>1,7=>2,30=>4,_=>0};
+    }
     public int runs,finished,errors,frames,slow;
     public void Frame(float seconds,int target=60){frames++;if(seconds>1.32f/target)slow++;}
     public int SlowPercent=>frames>0?(int)(100L*slow/frames):0;

@@ -6,6 +6,7 @@
   <ItemGroup>
     <Compile Include="../Assets/Chase/Run.cs" />
     <Compile Include="../Assets/Chase/Beta.cs" />
+    <Compile Include="../Assets/Chase/CourtyardPass.cs" />
     <Compile Include="../Assets/Editor/TehranScore.cs" />
     <Compile Include="../Assets/Chase/Locker.cs" />
     <Compile Include="../Assets/Chase/Season.cs" />

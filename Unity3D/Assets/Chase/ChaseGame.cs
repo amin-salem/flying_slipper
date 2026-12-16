@@ -208,7 +208,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         pot.gameObject.SetActive(false);
         LoadMarket();
         DressMarket();
-        BuildMarket();BuildDistricts();BuildPowers();LoadLocker();LoadJournal();
+        BuildMarket();BuildDistricts();BuildPowers();LoadLocker();LoadJournal();LoadClub();
         run=new Run();
         coin.gameObject.SetActive(false);
         // Prewarm four rows. Additional capacity is allocated only if course density grows.
@@ -262,7 +262,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             if(stats!=null){stats.finished++;SaveStats();}
             newRecord=run.Score>best;finished=Time.unscaledTime;
             best=Mathf.Max(best,run.Score);PlayerPrefs.SetInt("best",best);
-            CompleteRun();
+            CompleteRun();FinishClub();
             foreach(var layer in layers)if(layer.loop)layer.Stop();
             if(newRecord)sounds.PlayOneShot(bank["Chime"],.5f);
         }
@@ -281,7 +281,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(ready){
             if(Panel||opening>=0)return;
             noticeUntil=0;tracking=false;
-            if(!seenOpening&&race==null&&!festivalMode)RollOpening();else launch=0;
+            if(!seenOpening&&race==null&&!festivalMode&&!dailyRun&&story<0)RollOpening();else launch=0;
             return;
         }
         StartRun();
@@ -289,13 +289,18 @@ public sealed partial class ChaseGame : MonoBehaviour {
     void StartRun(){
         exitQuestion=false;lastOpening=-1;yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
-            if(stats!=null)stats.runs++;
+            if(stats!=null){
+                stats.Visit(Season.Day(System.DateTime.UtcNow));stats.runs++;
+                if(!ready)stats.replays++;
+            }
+            if(dailyRun&&!ready)official=false;
+            spotTime=-1;
             sessionTicket=race?.ticket;
             festivalPrize=0;
             journal.Refresh(System.DateTime.UtcNow);
             festivalDay=journal.day;festivalTheme=journal.Theme;
             festivalGoal=journal.FestivalGoal;holiday=festivalMode?journal.Holiday:0;
-            run=festivalMode?new Run(festivalDay,festival:true,arcade:true):
+            run=dailyRun?new Run(club.Seed,powers:false,arcade:true):festivalMode?new Run(festivalDay,festival:true,arcade:true):
                 race==null?new Run(Random.Range(1,int.MaxValue),progress,mastery:journal.Tier(locker.Runner),arcade:true,runner:locker.Runner):new Run(race.seed,powers:false){Track=new RaceTrack()};
             seenDodges=0;lastSidestep=-2;credited=0;run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
             for(int i=0;i<coinTimes.Length;i++)coinTimes[i]=-1;
@@ -307,13 +312,17 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(ready||run==null||!run.Alive||run.Paused)return;
         PlayerPrefs.Save();run.Pause(true);tracking=false;PauseAudio(true);
     }
-    void OnApplicationPause(bool paused){if(paused){SaveStats();Pause();}}
+    void OnApplicationPause(bool paused){
+        if(paused){spotTime=-1;SaveStats();Pause();}
+        else if(journal!=null){VisitClub();if(ready)ClubDate();}
+    }
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
     bool posterOnly;
     int sceneLayers;
     void Update(){
         if(run==null)return;
         Pace();
+        if(ready)CheckClubDate();
         // Keep the camera alive for IMGUI, but skip the hidden street behind the poster.
         bool covered=ready&&opening<0&&launch<0;
         if(covered!=posterOnly){
@@ -328,6 +337,10 @@ public sealed partial class ChaseGame : MonoBehaviour {
             if(ready&&launch>=.5f)StartRun();
             if(launch>=1)launch=-1;
             Present();return;
+        }
+        if(spotTime>=0){
+            if(Input.GetKeyDown(KeyCode.Escape))spotTime=-1;
+            return;
         }
         if(ready&&Panel&&Input.GetKeyDown(KeyCode.Escape)){MenuBack();return;}
         if(run.Paused&&exitQuestion&&Input.GetKeyDown(KeyCode.Escape)){exitQuestion=false;return;}
@@ -507,6 +520,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         bone.rotation=Quaternion.Slerp(bone.rotation,target,weight);
     }
     void Present(){
+        Footprints();
         float energy=0;
         if(voice.isPlaying){
             voice.GetOutputData(dialogue,0);
@@ -791,7 +805,17 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(run.Capturing)return;
         if(!run.Paused&&run.Alive&&race?.trace!=null&&race.trace.Length>0)
             Badge(new Rect(63,bottom-147,274,32),RaceLabel(),15);
-        if(run.Paused||!run.Alive){Results(top,bottom);return;}
+        if(run.Paused||!run.Alive){
+            var original=GUI.matrix;
+            float fitResult=Mathf.Min(1,(bottom-top)/565);
+            GUIUtility.ScaleAroundPivot(new Vector2(fitResult,fitResult),new Vector2(200,top));
+            float safeBottom=top+(bottom-top)/fitResult;
+            if(!Spot(top,safeBottom))Results(top,safeBottom);
+            GUI.matrix=original;return;
+        }
+        if(dailyRun)Badge(new Rect(65,bottom-147,270,32),friendMeters>0?Digits(friendMeters)+" "+"ﺮﺘﻣ ﻪﺑ ﻑﺪﻫ":official?"ﺯﻭﺮﻣﺍ ﺶﻟﺎﭼ":"ﺩﺍﺯﺁ ﻦﯾﺮﻤﺗ",15);
+        else if(story>=0&&!run.AtGate&&!run.OnBranch&&run.PrizeTime<=0)
+            Badge(new Rect(65,bottom-147,270,32),targets[story]+"  •  "+Digits(StoryProgress()),15);
         RunHeader(top,bottom);
         if(run.Expanded){
             int city=(int)Journey.Route((int)(run.Distance/Run.Span),false);

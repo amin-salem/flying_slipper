@@ -70,7 +70,7 @@ public static class ChaseSetup {
         File.WriteAllBytes(Stage+"MenuArt.bytes",map.EncodeToPNG());
         Object.DestroyImmediate(poster);Object.DestroyImmediate(faces);Object.DestroyImmediate(map);
     }
-    [MenuItem("Flying Slipper/Prepare 0.59.2")]
+    [MenuItem("Flying Slipper/Prepare 0.69.0")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -166,8 +166,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.59.2";
-        PlayerSettings.Android.bundleVersionCode=5902;
+        PlayerSettings.bundleVersion="0.69.0";
+        PlayerSettings.Android.bundleVersionCode=6900;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -240,6 +240,7 @@ public static class ChaseSetup {
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
             throw new System.InvalidOperationException("Switch to Android before building.");
         Prepare();
+        if(!Resources.Load<TextAsset>("Staged/MenuArt")||!Resources.Load<Font>("Staged/Vazirmatn-Black"))throw new IOException("Missing native menu art or Persian font");
         if(!Resources.Load<AudioClip>("Staged/sfx-click"))throw new IOException("Missing menu sound");
         if(!Resources.Load<AudioClip>("Staged/sfx-kick"))throw new IOException("Missing courtyard kick");
         foreach(string name in TehranScore.Names){
@@ -316,7 +317,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.59.2.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.69.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

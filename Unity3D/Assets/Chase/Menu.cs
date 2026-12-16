@@ -121,7 +121,7 @@ public sealed partial class ChaseGame {
     void SettingsPanel(float top,float bottom){
         float y=top+66,h=Mathf.Min(674,bottom-y-14);
         if(privacyPage){
-            Card(new Rect(16,y,368,243));
+            Card(new Rect(16,y,368,stats==null?243:467));
             Ribbon(new Rect(34,y+16,332,106),4,"ﯽﺻﻮﺼﺧ ﻢﯾﺮﺣ","ﻝﺎﺳﺭﺍ ﻥﻭﺪﺑ ،ﯽﺷﻮﮔ ﯼﻭﺭ ﻂﻘﻓ");
             BetaPanel(y+139);return;
         }
@@ -164,6 +164,7 @@ public sealed partial class ChaseGame {
     bool overview,help,exitQuestion,fromReport;
     int purchase=-1,helpStep;
     void MenuBack(){
+        if(clubPage!=ScreenPage.Closed){BackClub();return;}
         if(purchase>=0){purchase=-1;return;}
         if(help){help=false;return;}
         if(privacyPage){privacyPage=false;return;}
@@ -225,11 +226,13 @@ public sealed partial class ChaseGame {
             Letter(back,">",24,Color.white);
             string heading=purchase>=0?"ﺪﯾﺮﺧ":help?"ﺎﻤﻨﻫﺍﺭ":overview?"ﻪﻣﺎﻧﺭﺎﮐ":records?"ﺎﻫﺩﺭﻮﮐﺭ":dressing?dock[0]:
                 upgrades?dock[1]:options?"ﺕﺎﻤﯿﻈﻨﺗ":travelPage?"ﺮﻔﺳ ﯼﺎﻫﺮﻬﻣ":chestPage?"ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ":pages[tab];
+            if(clubPage!=ScreenPage.Closed)heading=clubTitles[(int)clubPage];
             if(privacyPage)heading="ﯽﺻﻮﺼﺧ ﻢﯾﺮﺣ";
             if(book&&(tab==0||tab==4))heading=dock[2];
             if(book&&tab==1&&profilePage)heading="ﺕﺭﺎﻬﻣ";
             Letter(new Rect(99,top-7,222,48),heading,24,navy);
             Letter(new Rect(99,top-10,222,48),heading,24,Color.white);
+            if(clubPage!=ScreenPage.Closed){ClubView(top,bottom);return;}
             if(purchase>=0){PurchasePanel(top,bottom);return;}
             if(help){HelpPanel(top,bottom);return;}
             if(overview){Report(top,bottom);return;}
@@ -281,6 +284,8 @@ public sealed partial class ChaseGame {
         int slot=(int)Run.Signature(locker.Runner);
         Prize(slot,257,tag.center.y,33);
         Letter(new Rect(125,tag.y,113,48),powerNames[slot]+"  •  "+runnerNames[locker.Runner],16,Color.white);
+        if(Tile(new Rect(15,tag.y+1,91,44),"ﻩﺎﮕﺷﺎﺑ",16,sea)){OpenClub(ScreenPage.Hub);return;}
+        if(Tile(new Rect(294,tag.y+1,91,44),"ﺯﻭﺭ ﺶﻟﺎﭼ",16,sea)){OpenClub(ScreenPage.Daily);return;}
         var play=new Rect(56,playY,288,playH);
         if(Tile(play,"ﯼﺯﺎﺑ ﻉﻭﺮﺷ     ",27,red)){Begin();return;}
         for(int i=0;i<16;i++)Round(new Rect(256+i,play.center.y-10+i*.625f,1.1f,20-i*1.25f),new Color32(112,46,5,255),0);

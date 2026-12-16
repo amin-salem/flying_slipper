@@ -7,7 +7,7 @@ for tool in apksigner aapt zipalign; do
     [[ -x "$tools/$tool" ]] || { echo "Missing $tool in $tools" >&2; exit 2; }
 done
 cd Builds
-apk=Flying-Slipper-0.59.2.apk
+apk=Flying-Slipper-0.69.0.apk
 source ../sign-test.sh
 bytes=$(stat -c %s "$apk")
 echo "Signed APK bytes $bytes"
@@ -19,5 +19,5 @@ signer=$("$tools/apksigner" verify --print-certs "$apk" | awk '/certificate SHA-
 [[ $signer =~ ^[[:xdigit:]]{64}$ ]]
 printf "Certificate SHA-256 %s\n" "$signer" >> signing.txt
 "$tools/aapt" dump badging "$apk" > badging.txt
-grep -F "package: name='ir.flyingslipper.urp.playtest' versionCode='5902' versionName='0.59.2'" badging.txt
+grep -F "package: name='ir.flyingslipper.urp.playtest' versionCode='6900' versionName='0.69.0'" badging.txt
 sha256sum "$apk" | tee "$apk.sha256"

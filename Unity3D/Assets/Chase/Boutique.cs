@@ -7,7 +7,7 @@ public sealed partial class ChaseGame {
     static readonly int[] unlockLevels={1,1,3,1,4};
     int previewRunner,previewShirt;
     bool dressing,upgrades,newRecord;
-    bool Panel=>overview||travelPage||chestPage||help||book||dressing||upgrades||options||records;
+    bool Panel=>clubPage!=ScreenPage.Closed||overview||travelPage||chestPage||help||book||dressing||upgrades||options||records;
     float entered,finished,noticeUntil;
     string notice;
     static readonly Color[] dyes={new Color32(246,102,19,255),new Color32(12,169,160,255),
@@ -83,7 +83,7 @@ public sealed partial class ChaseGame {
         ali.Dress(silk?Color.Lerp(dyes[previewRunner],lagoon,.64f):dyes[dye],silk?9:dye,previewRunner);
     }
     void ClosePanel(){
-        privacyPage=false;purchase=-1;fromReport=overview=travelPage=chestPage=help=false;book=false;pass=confirm="";
+        clubPage=ScreenPage.Closed;privacyPage=false;purchase=-1;fromReport=overview=travelPage=chestPage=help=false;book=false;pass=confirm="";
         options=records=dressing=upgrades=false;
         noticeUntil=0;RestoreLook();if(journal!=null)PaintPair();
     }
@@ -182,7 +182,7 @@ public sealed partial class ChaseGame {
         bool pause=run.Paused;
         float elapsed=Time.unscaledTime-finished;
         float u=pause?1:Locker.Reveal(elapsed);
-        float h=Mathf.Min(466,bottom-top-24),y=(bottom+top-h)*.5f+(1-u)*40;
+        float h=Mathf.Min(pause?466:532,bottom-top-24),y=(bottom+top-h)*.5f+(1-u)*40;
         Round(new Rect(0,0,400,bottom+top),new Color(.01f,.03f,.12f,.4f*u),0);
         Card(new Rect(25,y,350,h));
         if(pause&&exitQuestion){
@@ -213,12 +213,27 @@ public sealed partial class ChaseGame {
                     new Color(1,.75f,.21f,1-life),4);
             }
         }
+        if(!pause){
+            if(dailyRun){
+                if(Tile(new Rect(65,y+306,270,44),"ﺖﺳﻭﺩ ﺕﻮﻋﺩ ﻭ ﺶﻟﺎﭼ",16,sea)){GoHome();OpenClub(ScreenPage.Daily);return;}
+            }else if(story>=0){
+                if(Tile(new Rect(65,y+306,270,44),"ﻪﻧﺎﺧ ﯼﺎﻫﻪﺼﻗ",16,sea)){GoHome();OpenClub(ScreenPage.Stories);return;}
+            }else if(CanShowSpot){
+                bool subtle=stats!=null&&stats.variant==2;
+                if(Tile(new Rect(subtle?83:53,y+306,subtle?234:294,44),"ﺦﻧ ۳  •  ﯼﺍﻪﯿﻧﺎﺛ ۵ ﯽﻓﺮﻌﻣ",subtle?14:16,sea)){
+                    spotTime=Time.unscaledTime;spotDay=club.day;
+                    if(stats!=null){stats.bonusViews++;SaveStats();}
+                    return;
+                }
+            }else Letter(new Rect(45,y+306,310,44),Digits(threadDelta)+"  "+"ﺭﻭﺩ ﻦﯾﺍ ﯽﮕﻧﺭ ﺦﻧ",16,sea);
+        }
         if(pause){
             if(Tile(new Rect(40,y+h-144,151,43),MobileProfile.All[preset].Label+" • ﺖﯿﻔﯿﮐ",15,sea)){
                 ApplyProfile((preset+1)%3);PlayerPrefs.SetInt("graphics",preset);PlayerPrefs.Save();
             }
             if(Tile(new Rect(209,y+h-144,151,43),buzz?Labels.BuzzOn:Labels.BuzzOff,15,sea))ToggleBuzz();
-        }else if(festivalPrize>0)PaperText(new Rect(35,y+h-146,330,46),"ﻩﺭﺍﻮﻨﺸﺟ ﻩﺰﯾﺎﺟ  •  "+Digits(festivalPrize)+" ﻕﻭﺪﻨﺻ ﮏﯾ ﻭ ﻪﮑﺳ",16,honey);
+        }else if(dailyRun||story>=0)Letter(new Rect(35,y+h-146,330,46),ClubResult(),17,sea);
+        else if(festivalPrize>0)PaperText(new Rect(35,y+h-146,330,46),"ﻩﺭﺍﻮﻨﺸﺟ ﻩﺰﯾﺎﺟ  •  "+Digits(festivalPrize)+" ﻕﻭﺪﻨﺻ ﮏﯾ ﻭ ﻪﮑﺳ",16,honey);
         else if(run.Festival)PaperText(new Rect(35,y+h-146,330,46),FestivalText(),16,honey);
         else if(compared)PaperText(new Rect(35,y+h-146,330,46),ghostMargin==0?"ﯼﻭﺎﺴﻣ":Digits(Mathf.Abs(ghostMargin))+(ghostMargin>0?" ﺮﺗﻮﻠﺟ ﺮﺘﻣ":" ﺮﺗ ﺐﻘﻋ ﺮﺘﻣ"),17,honey);
         else if(newBoxes>0)PaperText(new Rect(35,y+h-146,330,46),Digits(newBoxes)+" ﻥﺎﺸﻧ ﻭ ﺕﺭﺎﻬﻣ ﻕﻭﺪﻨﺻ",16,honey);
@@ -236,7 +251,7 @@ public sealed partial class ChaseGame {
                 }else Letter(new Rect(35,y+h-146,330,46),hint,16,sea);
             }else Letter(new Rect(35,y+h-146,330,46),Digits(run.Clears)+" ﻖﻓﻮﻣ ﺭﻮﺒﻋ",16,sea);
         }
-        if(Tile(new Rect(45,y+h-91,310,49),pause?Labels.Resume:rematch!=null?"ﺐﯿﻗﺭ ﺎﺑ ﻦﯾﺮﻤﺗ":Labels.Retry,rematch!=null&&!pause?18:24,red)){
+        if(Tile(new Rect(45,y+h-91,310,49),pause?Labels.Resume:dailyRun?"ﺩﺍﺯﺁ ﻦﯾﺮﻤﺗ":rematch!=null?"ﺐﯿﻗﺭ ﺎﺑ ﻦﯾﺮﻤﺗ":Labels.Retry,rematch!=null&&!pause?18:24,red)){
             if(!pause&&rematch!=null)race=rematch;
             Begin();return;
         }
@@ -246,6 +261,7 @@ public sealed partial class ChaseGame {
         }
     }
     void GoHome(){
+        story=-1;dailyRun=official=false;spotTime=-1;
         exitQuestion=false;arrived=Time.unscaledTime;SaveLocker();StopAudio();HomeAudio();
         rematch=null;festivalMode=false;race=null;sessionTicket=null;
         run=new Run();ready=true;tracking=false;close=sparkle=-1;

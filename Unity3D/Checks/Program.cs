@@ -961,6 +961,44 @@ Console.WriteLine("Phase 38 ghost margins passed");
     Require(edge.Holiday==2,"Yalda week Tehran midnight");
 }
 Console.WriteLine("Phase 39 calendar, goals, keepsakes and rollover passed");
+{
+    var cp=new CourtyardPass();
+    var utc=new DateTime(2026,12,16,20,29,59,DateTimeKind.Utc);
+    int dayId=Season.Day(utc);
+    cp.Refresh(dayId,8100);
+    int routeSeed=cp.Seed;
+    Require(cp.TakeAttempt()&&cp.TakeAttempt()&&cp.TakeAttempt()&&!cp.TakeAttempt(),"three counted starts");
+    var other=new CourtyardPass();other.Refresh(dayId,8100);
+    Require(other.Seed==routeSeed,"same route");
+    var dailyA=new Run(routeSeed,powers:false,arcade:true);
+    var dailyB=new Run(other.Seed,powers:false,arcade:true);
+    for(int tick=0;tick<120;tick++){dailyA.Advance(1d/30);dailyB.Advance(1d/60);dailyB.Advance(1d/60);}
+    Require(Math.Abs(dailyA.Distance-dailyB.Distance)<.1&&!dailyA.PowersEnabled,"comparable challenge");
+    Require(cp.Record(dayId,123)&&!cp.Record(dayId,12)&&cp.best==123,"personal best");
+    string code=CourtyardPass.Invite(dayId,123);
+    Require(other.ReadInvite(code)==123&&other.ReadInvite(code+"x")==0&&other.ReadInvite(null)==0,"invite");
+    Require(!cp.Reward(dayId,4.99f)&&cp.Reward(dayId,5)&&!cp.Reward(dayId,6),"promo length and daily cap");
+    cp.Refresh(Season.Day(utc.AddSeconds(1)),8100);
+    Require(cp.Seed!=routeSeed&&cp.attempts==0&&cp.best==0&&cp.ReadInvite(code)==0&&!cp.Record(dayId,999),"midnight");
+    Require(!cp.Reward(dayId,10)&&cp.Reward(dayId+1,5),"expired promo");
+    Require(!cp.Finish(0,0,1,100),"locked episode");
+    for(int i=0;i<5;i++){
+        int goal=CourtyardPass.Goals[i];
+        Require(!cp.Finish(i,30,i,goal-1)&&cp.Finish(i,300,i,goal)&&!cp.Finish(i,30,i,goal),"story threshold and replay");
+    }
+    Require(cp.album==31&&cp.episodes==31&&cp.stars==45,"collection and tier");
+    Require(!other.Select(4)&&!other.Claim(0,false),"insufficient");
+    int wallet=cp.threads;
+    Require(cp.Select(2)&&cp.equipped==2&&cp.Select(2)&&cp.equipped==-1&&cp.threads==wallet-20,"equip and remove");
+    Require(cp.Claim(0,false)&&!cp.Claim(0,false)&&!cp.Claim(0,true)&&!cp.Claim(2,false),"pass claims");
+    cp.preview=true;Require(cp.Claim(0,true)&&!cp.Claim(0,true),"test premium");
+    cp.Refresh(dayId+2,8101);
+    Require(!cp.preview&&cp.stars==0&&cp.plus==0&&cp.free==0&&cp.album==31&&cp.owned==4,"season preserves collection");
+    var activity=new BetaStats();
+    foreach(int offset in new[]{0,0,1,2,7,30})activity.Visit(dayId+offset);
+    Require(activity.activeDays==5&&activity.returns==7,"local return windows");
+    Console.WriteLine("Club episodes, daily challenges, invites, retention, cosmetics and pass checks passed");
+}
 class TestPlatform:IRewardPlatform,IRewardLedger {
     public int consumes,requests;
     public Action<bool> reply;
