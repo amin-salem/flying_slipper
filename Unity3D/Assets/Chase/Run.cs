@@ -9,12 +9,20 @@ public sealed class Marker {
     public double At;
     public int Lane, Parent;
     public float Lift, Attraction,Aim;
+    public bool Throw=>Kind==Tehran.Kind.Low||Kind==Tehran.Kind.High;
+    public float Clearance(float x){
+        float gap=Math.Abs(x-Aim);
+        return Paired?Math.Min(gap,Math.Abs(x-OtherAim)):gap;
+    }
     public bool Locked,Paired;
     public float OtherAim=>Aim>0?-WidthForPair:WidthForPair;
     const float WidthForPair=Run.Width;
     public bool Done, Warned, Removed;
 }
 public sealed partial class Run {
+    // Commit the lane before the action cue. No retargeting after the wind-up.
+    public const float LockLead=.79f, ThrowLead=.60f, ThrowRadius=.72f;
+    public static float ActionLead(Kind kind)=>kind==Kind.High?.68f:kind==Kind.Low?.63f:.57f;
     public const float Width=1.28f, Flight=.8f;
     public const int Span=64, Count=39;
     public readonly Marker[] Items=new Marker[Count*3];
@@ -361,8 +369,8 @@ public sealed partial class Run {
                 if(dz<0)m.Done=true;
                 continue;
             }
-            if(Expanded&&(m.Kind==Kind.High||m.Kind==Kind.Low)&&!m.Locked&&dz<=Speed*.72f){
-                m.Locked=true;m.Aim=Predict(m.Parent);
+            if(Expanded&&m.Throw&&!m.Locked&&dz<=Speed*LockLead){
+                m.Locked=true;m.Aim=Width*(float)Math.Round(Predict(m.Parent)/Width);
                 // Both throws share one height, so one correct gesture always clears them.
                 m.Paired=Anger>=.58f||(Encounter==Visit.Relay&&VisitTime>0);
             }
@@ -402,10 +410,9 @@ public sealed partial class Run {
                 float height=priorY+(Y-priorY)*fraction;
                 float slide=priorSlide+(Slide-priorSlide)*fraction;
                 if(m.Locked){
-                    float separation=Math.Abs(priorX+(X-priorX)*fraction-m.Aim);
+                    float separation=m.Clearance(priorX+(X-priorX)*fraction);
                     RememberThrow(height>.38f);
-                    if(m.Paired)separation=Math.Min(separation,Math.Abs(priorX+(X-priorX)*fraction-m.OtherAim));
-                    if(separation>.94f-.06f*Motion.Ease(12,16,Speed)){
+                    if(separation>ThrowRadius){
                         m.Done=true;Clears++;Dodges++;Escape=.54f;
                         Signal?.Invoke(Cue.Clear);
                         continue;

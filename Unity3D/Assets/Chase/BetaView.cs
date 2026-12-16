@@ -20,7 +20,7 @@ public sealed partial class ChaseGame {
         PlayerPrefs.Save();
     }
     void OnDestroy(){
-        foreach(var icon in new[]{coinStamp,heartStamp,flowerStamp,crestStamp,inlay,glaze,titleArt,symbolArt,prizes,portraits})if(icon)Discard(icon);
+        foreach(var icon in new[]{coinStamp,heartStamp,flowerStamp,crestStamp,inlay,glaze,poster,families,roster,parentPortrait,titleArt,symbolArt,prizes,portraits})if(icon)Discard(icon);
         Application.lowMemory-=LowMemory;Application.logMessageReceived-=CountErrors;
         SaveStats();
         if(activePipeline){
@@ -36,8 +36,8 @@ public sealed partial class ChaseGame {
         }
         if(stats!=null){
             string report=Digits(stats.runs)+" ﺭﻭﺩ   "+Digits(stats.finished)+" ﻥﺎﯾﺎﭘ   "+Digits(stats.errors)+" ﺎﻄﺧ   "+Digits(stats.SlowPercent)+"٪ ﺪﻨﮐ";
-            Letter(new Rect(40,y+46,320,31),report,14,cream);
-        }else Letter(new Rect(40,y+46,320,31),"ﻝﺎﺳﺭﺍ ﻥﻭﺪﺑ ،ﺍﺮﺟﺍ ﯼﺪﻨﮐ ﻭ ﺎﻄﺧ ،ﺭﻭﺩ",14,cream);
+            PaperText(new Rect(40,y+46,320,31),report,14,cream);
+        }else PaperText(new Rect(40,y+46,320,31),"ﻝﺎﺳﺭﺍ ﻥﻭﺪﺑ ،ﺍﺮﺟﺍ ﯼﺪﻨﮐ ﻭ ﺎﻄﺧ ،ﺭﻭﺩ",14,cream);
     }
 }
 }

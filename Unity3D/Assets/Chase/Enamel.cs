@@ -90,7 +90,7 @@ public sealed partial class ChaseGame {
         GUI.color=new Color(1,1,1,show);
         Card(new Rect(68,y,264,49));
         EmblemAt(coinStamp,98,y+24,31+6*Cinematics.Pulse(age,.5f));
-        Letter(new Rect(120,y+1,202,46),rewardTitle,17,cream);
+        Letter(new Rect(120,y+1,202,46),rewardTitle,17,navy);
         for(int i=0;i<8;i++){
             float u=Mathf.Clamp01(age/.88f);
             EmblemAt(flowerStamp,200+Mathf.Cos(i*2.4f)*155*u,y+22+Mathf.Sin(i*2.4f)*68*u+40*u*u,14*(1-u));
@@ -102,27 +102,28 @@ public sealed partial class ChaseGame {
         EmblemAt(coinStamp,r.x+20,r.center.y,28+pop*7);
         Letter(new Rect(r.x+37,r.y,r.width-42,r.height),Digits(amount),amount>=100000?14:18,honey);
     }
-    void RunHeader(float top){
+    void RunHeader(float top,float bottom){
         if(run.Expanded){
             int slot=(int)Run.Signature(locker.Runner);
             bool charged=run.Charge>=run.ChargeCost&&!run.Active((Power)slot);
-            if(Tile(new Rect(190,top,70,42),charged?"ﻥﺰﺑ":"",14,charged?red:lagoon)&&run.UseSkill()){
+            var buttonArea=new Rect(316,bottom-89,70,70);
+            if(GUI.Button(buttonArea,GUIContent.none,GUIStyle.none)&&charged&&run.UseSkill()){
                 sounds.PlayOneShot(bank["Chime"],.38f);prizeHue=tints[slot];
                 sparkle=run.Time;burst=ali.Root.position+Vector3.up;
             }
-            if(!charged){
-                Prize(slot,225,top+17,28);
-                Round(new Rect(201,top+32,48,3),navy,1);
-                if(run.Charge>0)Round(new Rect(201,top+32,48f*run.Charge/run.ChargeCost,3),honey,1);
-            }
+            Round(Shift(buttonArea,0,4),navy,35);
+            Round(buttonArea,charged?honey:lagoon,35);
+            Prize(slot,351,bottom-58,48);
+            Round(new Rect(330,bottom-35,42,5),navy,2);
+            if(run.Charge>0)Round(new Rect(330,bottom-35,42f*run.Charge/run.ChargeCost,5),charged?sea:honey,2);
         }
-        if(Tile(new Rect(12,top,48,42),"II",19,red))Pause();
+        if(Tile(new Rect(12,top,48,44),"II",19,lagoon))Pause();
         if(Event.current.type!=EventType.Repaint)return;
-        Badge(new Rect(70,top,113,42),"",16);
+        Badge(new Rect(133,top,121,42),"",16);
         var old=GUI.color;
         for(int i=0;i<3;i++){
             GUI.color=i<run.Hearts?old:new Color(1,1,1,.22f);
-            EmblemAt(heartStamp,94+32*i,top+21,28+run.Flash*11);
+            EmblemAt(heartStamp,161+32*i,top+21,28+run.Flash*11);
         }
         GUI.color=old;
         float pulse=run.Coins==0?0:Cinematics.Pulse(run.Time-coinTimes[run.Coins%5],.26f);

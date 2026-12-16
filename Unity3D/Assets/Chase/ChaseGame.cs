@@ -118,7 +118,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         QualitySettings.skinWeights=SkinWeights.FourBones;
         Shader.SetGlobalFloat("_ChaseDetail",index*.5f);
     }
-    Texture2D titleArt,symbolArt,prizes,portraits;
+    Texture2D titleArt,symbolArt,prizes,portraits,poster,families,roster,parentPortrait;
     static Texture2D Artwork(string name){
         var file=Resources.Load<TextAsset>("Staged/"+name);
         var map=new Texture2D(2,2,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
@@ -127,17 +127,20 @@ public sealed partial class ChaseGame : MonoBehaviour {
         return map;
     }
     System.Collections.IEnumerator Start(){
-        titleArt=Artwork("Title");
+        titleArt=Artwork("Title");poster=Artwork("Courtyard");
         yield return null;
         InitializeScene();
     }
     void InitializeScene(){
         if(!titleArt)titleArt=Artwork("Title");
+        if(!poster)poster=Artwork("Courtyard");
+        families=Artwork("Families");roster=Artwork("ParentsRoster");
+        Shader.SetGlobalTexture("_Households",roster);
         symbolArt=Artwork("Symbols");
         prizes=Artwork("Prizes");
         portraits=Artwork("Runners");
         Shader.SetGlobalTexture("_RunnerFaces",portraits);
-        Shader.SetGlobalTexture("_ParentFaces",Artwork("Parents"));
+        parentPortrait=Artwork("Parents");Shader.SetGlobalTexture("_ParentFaces",parentPortrait);
         sensitive=PlayerPrefs.GetInt("quickSwipe",0)!=0;
         stableCamera=PlayerPrefs.GetInt("steady",0)!=0;
         saver=PlayerPrefs.GetInt("eco30",0)!=0;LoadStats();
@@ -224,8 +227,10 @@ public sealed partial class ChaseGame : MonoBehaviour {
         if(Application.isPlaying)HomeAudio();
         Present();
     }
-    int credited;
+    int credited,seenDodges;
+    float lastSidestep=-2;
     void Feedback(Cue cue){
+        if(run.Dodges>seenDodges){lastSidestep=run.Time;seenDodges=run.Dodges;}
         if(credited<run.BranchCoins){
             while(credited<run.BranchCoins){credited++;locker.Earn();}
             PlayerPrefs.SetInt("purse",locker.Balance);sounds.PlayOneShot(bank["Chime"],.36f);
@@ -281,7 +286,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         StartRun();
     }
     void StartRun(){
-        lastOpening=-1;yard.gameObject.SetActive(false);
+        exitQuestion=false;lastOpening=-1;yard.gameObject.SetActive(false);
         if(ready||!run.Alive){
             if(stats!=null)stats.runs++;
             sessionTicket=race?.ticket;
@@ -291,7 +296,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             festivalGoal=journal.FestivalGoal;holiday=festivalMode?journal.Holiday:0;
             run=festivalMode?new Run(festivalDay,festival:true,arcade:true):
                 race==null?new Run(Random.Range(1,int.MaxValue),progress,mastery:journal.Tier(locker.Runner),arcade:true,runner:locker.Runner):new Run(race.seed,powers:false){Track=new RaceTrack()};
-            credited=0;run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
+            seenDodges=0;lastSidestep=-2;credited=0;run.Picked+=CollectFeedback;run.Signal+=Feedback;run.Speak+=Speak;voice.Stop();ready=false;
             for(int i=0;i<coinTimes.Length;i++)coinTimes[i]=-1;
             dustAt=sparkle=close=-1;StartAudio();
         }else{run.Pause(false);PauseAudio(false);}
@@ -303,9 +308,18 @@ public sealed partial class ChaseGame : MonoBehaviour {
     }
     void OnApplicationPause(bool paused){if(paused){SaveStats();Pause();}}
     void OnApplicationFocus(bool focus){if(!focus)Pause();}
+    bool posterOnly;
+    int sceneLayers;
     void Update(){
         if(run==null)return;
         Pace();
+        // Keep the camera alive for IMGUI, but skip the hidden street behind the poster.
+        bool covered=ready&&!dressing&&opening<0&&launch<0;
+        if(covered!=posterOnly){
+            if(covered)sceneLayers=view.cullingMask;
+            view.cullingMask=covered?0:sceneLayers;
+            posterOnly=covered;
+        }
         if(opening>=0){OpeningTick();Present();return;}
         MixStreet();
         if(launch>=0){
@@ -314,7 +328,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
             if(launch>=1)launch=-1;
             Present();return;
         }
-        if(ready&&Panel&&Input.GetKeyDown(KeyCode.Escape)){ClosePanel();return;}
+        if(ready&&Panel&&Input.GetKeyDown(KeyCode.Escape)){MenuBack();return;}
+        if(run.Paused&&exitQuestion&&Input.GetKeyDown(KeyCode.Escape)){exitQuestion=false;return;}
         if(run.Capturing){run.Advance(Mathf.Min(.1f,Time.deltaTime));Present();return;}
         if(Input.GetKeyDown(KeyCode.Escape)&&(ready||!run.Alive)){Application.Quit();return;}
         if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.P)){
@@ -322,7 +337,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
         if(ready||!run.Alive||run.Paused){
             if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.Space))Begin();
-            if(ready)Present();
+            if(ready&&dressing)Present();
             return;
         }
         if(Input.GetKeyDown(KeyCode.LeftArrow))run.Input(Move.Left);
@@ -340,7 +355,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
         run.Advance(Mathf.Min(.1f,Time.deltaTime));Present();
     }
     void Pointer(int id,Vector2 point,bool down,bool up){
-        if(down&&!tracking&&point.y<Screen.safeArea.yMax-Screen.width*.16f){
+        float unit=Screen.width/400f;
+        bool skillArea=run.Expanded&&point.x>Screen.width-93*unit&&point.y<Screen.safeArea.yMin+110*unit;
+        if(down&&!tracking&&!skillArea&&point.y<Screen.safeArea.yMax-Screen.width*.16f){
             touchStart=Time.unscaledTime;travel=0;origin=point;gesture=null;tracking=true;finger=id;
         }
         if(!tracking||finger!=id)return;
@@ -355,6 +372,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
     }
     readonly Dictionary<Transform,Quaternion>[] basePose={
         new Dictionary<Transform,Quaternion>(),new Dictionary<Transform,Quaternion>()};
+    readonly Marker[] launched=new Marker[2];
+    readonly Vector3[] releasePoint=new Vector3[2];
+    readonly Quaternion[] releaseTurn=new Quaternion[2];
     void Family(int i){
         var actor=parents[i];var shot=shots[i];var prop=props[i];
         Marker next=null;
@@ -365,14 +385,15 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float tired=1-parent.Energy;
         bool visible=ready||parent.Pressure>0;
         Visible(actor.Root,visible);
-        if(!visible&&eta>.62f){Visible(shot,false);return;}
+        if(!visible&&eta>Run.ThrowLead){Visible(shot,false);launched[i]=null;return;}
         int s=i==0?1:-1;
         float phase=parent.Cycle*2*Mathf.PI+i*1.35f, step=Mathf.Sin(phase);
         float stop=Ease(run.Caught,.1f,.82f), stride=1-stop;
         float x=Mathf.Lerp(parent.Position+s*.045f*step,run.X*.55f+s*.79f,stop);
         float gap=Mathf.Lerp(parent.Gap,-.38f,stop);
         float bank=Mathf.Clamp((run.X-parent.Track)*.72f,-1,1)*stride;
-        float spring=(i==0?.069f:.048f)*(1-.28f*tired);
+        float familyDrive=previewRunner==1?1.12f:previewRunner==2?.88f:previewRunner==3?1.06f:previewRunner==4?1.17f:1;
+        float spring=(i==0?.069f:.048f)*(1-.28f*tired)*familyDrive;
         float hop=parent.Vault;
         float wrong=parent.WrongFoot*stride;
         float pelvis=-.105f+spring*step*step-.028f*tired-.46f*parent.Duck;
@@ -388,7 +409,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             bone.Rotate(actor.Root.right,-(radians*stride+gag*stop)*Mathf.Rad2Deg,Space.World);
         }
         if(ready){
-            float scold=Mathf.Pow(Mathf.Max(0,Mathf.Sin(Time.time*3+i*2)),4);
+            float scold=Mathf.Pow(Mathf.Max(0,Mathf.Sin(Time.time*3*familyDrive+i*2)),4);
             Pitch("Chest",.11f+.055f*scold);
             Pitch("Head",.09f+.13f*scold);
             Pitch("Arm"+(-s),-.12f-.24f*scold);
@@ -408,7 +429,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
                 bool holding=j==(i==0?-1:1);
                 float gesture=freeze?(i==1&&holding?-1.35f:0):
                     search?(holding?-.27f*beat:-.67f*beat):-(.82f+.5f*scolding);
-                Pitch("Arm"+j,((i==0?.55f:.38f)*swing+.09f)*effort,gesture);
+                Pitch("Arm"+j,((i==0?.55f:.38f)*familyDrive*swing+.09f)*effort,gesture);
                 float bend=(i==0?.79f:.62f)+.16f*j*Mathf.Sin(phase-.42f)-.09f*tired+(holding?.13f:0);
                 Pitch("Elbow"+j,-bend*effort,freeze?-.12f:-.55f);
             }
@@ -462,16 +483,21 @@ public sealed partial class ChaseGame : MonoBehaviour {
             shot.rotation=Quaternion.Slerp(prop.rotation,Quaternion.Euler(0,20,9),f)*Quaternion.Euler(360*f,0,0);
             shot.localScale=prop.lossyScale;return;
         }
-        bool released=run.Alive&&!ready&&eta<=.62f&&eta>=-.18f;
+        bool released=run.Alive&&!ready&&eta<=Run.ThrowLead&&eta>=-.18f;
         Visible(prop,!released);Visible(shot,released);
-        if(!released)return;
-        float u=1-eta/.62f;
-        float arc=i==0?.59f:.19f;
-        shot.position=Vector3.LerpUnclamped(prop.position,V(next.Locked?(i==next.Parent?next.Aim:next.OtherAim):run.X,run.Ground+(next.Kind==Kind.High?2.03f:.31f),0),u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*arc);
-        shot.rotation=prop.rotation*Quaternion.Euler(i==0?-360*u:-55*u,0,i==0?360*u:90*u);
-        shot.localScale=prop.lossyScale*(1+u*.85f);
+        if(!released){launched[i]=null;return;}
+        // Store a world-space release pose. The prop must not move with the wrist in flight.
+        if(launched[i]!=next){
+            launched[i]=next;releasePoint[i]=prop.position;releaseTurn[i]=prop.rotation;
+        }
+        float u=1-eta/Run.ThrowLead;
+        float aim=next.Locked?(i==next.Parent?next.Aim:next.OtherAim):run.X;
+        var target=V(aim,run.Ground+(next.Kind==Kind.High?2.03f:.31f),0);
+        float arc=i==0?.51f:.16f;
+        shot.position=Vector3.LerpUnclamped(releasePoint[i],target,u)+Vector3.forward*(6*Mathf.Max(0,u-1))+Vector3.up*(Mathf.Sin(Mathf.PI*u)*arc);
+        shot.rotation=releaseTurn[i]*Quaternion.Euler(i==0?-360*u:-55*u,0,i==0?360*u:90*u);
+        shot.localScale=prop.lossyScale*(1+.32f*Mathf.Min(1,u));
     }
-    static float Ease(float value,float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,value));
     // Aim the joint in actor space. The glTF reader mirrors the forward axis.
     void Aim(Transform bone,Vector3 direction,float weight){
         if(weight<=0)return;
@@ -616,6 +642,15 @@ public sealed partial class ChaseGame : MonoBehaviour {
         float dodge=Cinematics.Pulse(.54f-run.Escape,.54f)*(1-air)*(1-tuck);
         ali["Chest"].Rotate(-6*dodge,15*dodge,-9*dodge);
         ali["Head"].Rotate(8*dodge,-22*dodge,5*dodge);
+        if(!ready&&run.Alive){
+            float sway=Mathf.Sin(cycle)*sprint*(1-wall)*(1-trip);
+            switch(locker.Runner){
+                case 1:ali["Chest"].Rotate(6*sprint,5*sway,0);break;
+                case 2:ali["Chest"].Rotate(-2*sprint,7*sway,-5*sway);break;
+                case 3:ali["Head"].Rotate(4*Mathf.Abs(sway),0,6*sway);break;
+                case 4:ali["Chest"].Rotate(3*sprint,-5*sway,6*sway);break;
+            }
+        }
         float glance=body.Look*(1-air)*(1-trip);
         if(!ready){
             float side=body.LookSide;
@@ -678,9 +713,9 @@ public sealed partial class ChaseGame : MonoBehaviour {
             if(m.Removed)continue;
             if(lane||(!m.Done&&Course.Overhead(m.Kind)))ShowHazard(m,dz);
             if(m.Kind==Kind.Truck&&run.Lane!=0)continue;
-            if(!m.Done&&!lane&&eta<soonest&&eta>Mathf.Max(run.Left(Power.Slipper),Mathf.Max(run.Guard,run.Left(Power.Balloon)))){
+            if(!m.Done&&!lane&&eta>=0&&eta<soonest&&eta>Mathf.Max(run.Left(Power.Slipper),Mathf.Max(run.Guard,run.Left(Power.Balloon)))){
                 upcoming=m;soonest=eta;
-                warning=Course.Overhead(m.Kind)?Labels.Slide:m.Kind==Kind.High?Labels.Low:
+                warning=m.Throw?null:Course.Overhead(m.Kind)?Labels.Slide:m.Kind==Kind.High?Labels.Low:
                     m.Kind==Kind.Gap?Labels.Roof:eta>.67f?Labels.Ready:Labels.Jump;
             }
         }
@@ -707,7 +742,8 @@ public sealed partial class ChaseGame : MonoBehaviour {
             GUI.color=navy;
             GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
             GUI.color=Color.white;
-            if(titleArt)GUI.DrawTexture(new Rect(Screen.width*.06f,(Screen.height-Screen.width*.44f)/2,Screen.width*.88f,Screen.width*.44f),titleArt);
+            if(poster)GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),poster,ScaleMode.ScaleAndCrop);
+            if(titleArt)GUI.DrawTexture(new Rect(Screen.width*.06f,Screen.height*.09f,Screen.width*.88f,Screen.width*.44f),titleArt);
             return;
         }
         if(text==null){
@@ -740,15 +776,15 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
         if(!run.Paused&&run.Caption>0&&(run.Alive||run.Capturing)){
             int id=(int)run.Reaction;
-            var rect=new Rect(76,bottom-103,248,37);
+            var rect=new Rect(140,bottom-100,169,38);
             Round(rect,navy,14);
-            GUI.Label(rect,subtitles[id]+(id%2==0?"  •  ﻥﺎﻣﺎﻣ":"  •  ﺎﺑﺎﺑ"),text);
+            Letter(rect,subtitles[id],15,cream);
         }
         if(run.Capturing)return;
         if(!run.Paused&&run.Alive&&race?.trace!=null&&race.trace.Length>0)
             Badge(new Rect(63,bottom-147,274,32),RaceLabel(),15);
         if(run.Paused||!run.Alive){Results(top,bottom);return;}
-        RunHeader(top);
+        RunHeader(top,bottom);
         if(run.Expanded){
             int city=(int)Journey.Route((int)(run.Distance/Run.Span),false);
             if(city>=7&&run.SectionZ<5&&!run.AtGate)
@@ -759,6 +795,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
         }
         if(run.Festival)Badge(new Rect(83,bottom-147,234,32),FestivalText(),15);
         if(sign!=0)DrawPrompt(top);
+        else if(run.Escape>.17f&&run.Dodges>0&&run.Time-lastSidestep<.4f)Badge(new Rect(159,top+63,226,39),"!ﯼﺩﺍﺩ ﯽﻟﺎﺧ ﺎﺟ",17);
         else if(warning!=null||run.Time-close<.5f)
             Badge(new Rect(153,top+61,234,42),warning??Labels.Close,19);
         Timers(top);
@@ -770,7 +807,7 @@ public sealed partial class ChaseGame : MonoBehaviour {
             Round(new Rect(158,bottom-20,70*Mathf.Clamp01(run.ChainTime/(Run.ChainWindow+(run.Mastery>=1?.24f:0))),3),honey,1.5f);
             GUI.color=previous;
         }
-        Badge(new Rect(248,bottom-51,140,40),Digits((int)run.Distance)+" ﺮﺘﻣ",19);
+        Badge(new Rect(12,bottom-96,126,38),Digits((int)run.Distance)+" ﺮﺘﻣ",19);
     }
 }
 }

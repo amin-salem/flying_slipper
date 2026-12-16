@@ -22,6 +22,12 @@ def check(path):
         if not any(png in apk.read(i) for i in candidates):
             raise ValueError("Original Ali PNG missing from APK")
         print("Original Ali artwork verified in APK")
+        for stem in ("Courtyard", "Families", "ParentsRoster"):
+            jpg = (Path(__file__).resolve().parents[2] / "Art/UI" / (stem + ".jpg")).read_bytes()
+            if not any(jpg in apk.read(f) for f in apk.infolist()
+                       if f.filename.startswith("assets/bin/Data/") and f.file_size >= len(jpg)):
+                raise ValueError("Missing artwork " + stem)
+        print("Courtyard, four alternate covers and family atlas verified")
         missing = required - {info.filename for info in apk.infolist() if info.file_size}
         if missing:
             raise ValueError("Missing Unity payload: " + ", ".join(sorted(missing)))

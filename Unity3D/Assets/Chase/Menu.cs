@@ -26,15 +26,17 @@ public sealed partial class ChaseGame {
         if(Event.current.type!=EventType.Repaint)return clicked;
         bool pressed=GUIUtility.hotControl!=0&&r.Contains(Event.current.mousePosition);
         if(pressed)r=Shift(r,0,3);
-        float radius=r.height*.38f;
-        Round(Shift(r,0,pressed?2:6),navy,radius);
-        Round(r,honey,radius);
-        var face=new Rect(r.x+3,r.y+3,r.width-6,r.height-6);
-        Round(face,Color.Lerp(color,navy,.43f),radius-2);
-        face.height-=pressed?1:4;
-        Round(face,pressed?Color.Lerp(color,navy,.16f):color,radius-2);
-        GUI.DrawTexture(new Rect(face.x+2,face.y+1,face.width-4,face.height-2),glaze);
-        Letter(Shift(r,0,2),label,size,new Color(0,0,0,.4f));Letter(r,label,size,cream);
+        bool primary=color==red;
+        float radius=Mathf.Min(21,r.height*.34f);
+        Round(Shift(r,0,pressed?1:4),primary?new Color32(167,74,16,255):navy,radius);
+        Round(r,primary?new Color32(255,244,174,255):new Color32(56,178,180,255),radius);
+        var face=new Rect(r.x+1.6f,r.y+1.6f,r.width-3.2f,r.height-3.2f);
+        Round(face,primary?new Color32(241,147,19,255):lagoon,radius-1);
+        face.height-=pressed?1:3;
+        Round(face,primary?honey:color,radius-1);
+        if(glaze)GUI.DrawTexture(face,glaze);
+        Round(new Rect(face.x+radius,face.y+1,Mathf.Max(1,face.width-2*radius),2),new Color(1,1,1,.39f),1);
+        Letter(Shift(r,0,-1),label,size,primary?new Color32(87,41,9,255):Color.white);
         return clicked;
     }
     static string Digits(int n){
@@ -42,8 +44,7 @@ public sealed partial class ChaseGame {
         for(int i=0;i<a.Length;i++)a[i]=(char)('۰'+a[i]-'0');
         return new string(a);
     }
-    float arrived,panelSince;
-    int panelKey;
+    float arrived;
     void Prize(int index,float x,float y,float size){
         if(Event.current.type==EventType.Repaint)
             GUI.DrawTextureWithTexCoords(new Rect(x-size/2,y-size/2,size,size),prizes,
@@ -88,8 +89,8 @@ public sealed partial class ChaseGame {
         float y=(bottom+top+48-529*scale)/2;
         GUIUtility.ScaleAroundPivot(new Vector2(scale,scale),new Vector2(200,y));
         Card(new Rect(18,y,364,529));
-        Letter(new Rect(45,y+6,310,49),"ﺕﺎﻤﯿﻈﻨﺗ",27,honey);
-        Symbol(0,66,y+31,47);
+        PaperText(new Rect(126,y+6,186,49),"ﺕﺎﻤﯿﻈﻨﺗ",27,honey);
+        if(Tile(new Rect(34,y+10,87,38),"ﺎﻤﻨﻫﺍﺭ",15,sea)){help=true;helpStep=0;}
         void Row(float at,string label){
             Round(new Rect(42,y+at+15,316,2),lagoon,1);
             for(int s=-1;s<=1;s+=2)EmblemAt(flowerStamp,200+s*87,y+at+15,17);
@@ -123,87 +124,199 @@ public sealed partial class ChaseGame {
         BetaPanel(y+425);
         GUI.matrix=saved;
     }
+    static readonly Color paperIvory=new Color32(255,246,221,255),paperRow=new Color32(235,231,207,255);
+    void PaperText(Rect r,string value,int size,Color tone){
+        Letter(r,value,size,tone==honey?new Color32(0,100,107,255):navy);
+    }
+    bool overview,help,exitQuestion,fromReport;
+    int purchase=-1,helpStep;
+    void MenuBack(){
+        if(purchase>=0){purchase=-1;return;}
+        if(help){help=false;return;}
+        if(confirm!=""){confirm="";return;}
+        bool showReport=fromReport;
+        ClosePanel();
+        overview=showReport;
+    }
+    void Backdrop(float height){
+        int n=locker.Runner-1;
+        var uv=n<0?new Rect(0,0,1,1):new Rect((n%2)*.5f,n<2?.5f:0,.5f,.5f);
+        var area=new Rect(0,0,400,height);
+        // Keep the faces centered on extra-tall handsets without stretching them.
+        float artHeight=Mathf.Clamp(height,690,830);
+        Round(area,lagoon,0);
+        area.y=(height-artHeight)*.55f;area.height=artHeight;
+        if(area.y>0)Round(new Rect(0,0,400,area.y+1),new Color32(0,175,229,255),0);
+        GUI.DrawTextureWithTexCoords(area,n<0?poster:families,uv);
+        for(int i=0;i<16;i++)
+            Round(new Rect(0,height*(.60f+i*.025f),400,height*.026f),new Color(.01f,.09f,.2f,i*.052f),0);
+    }
+    static readonly string[] dock={"ﺎﻫﻩﺪﻧﻭﺩ","ﺎﻘﺗﺭﺍ","ﺎﻫﺖﯾﺭﻮﻣﺄﻣ","ﺖﺑﺎﻗﺭ"};
+    static readonly int[] dockArt={5,8,3,1};
+    static readonly string[] routes={"ﺎﻫﺩﺭﻮﮐﺭ","ﺎﻫﻥﺎﺸﻧ ﻭ ﺕﺭﺎﻬﻣ","ﻦﻣ ﯼﺎﻫﻥﺎﺸﻧ","ﺮﻔﺳ ﯼﺎﻫﺮﻬﻣ","ﯽﯾﺎﭙﻣﺩ ﻪﻋﻮﻤﺠﻣ","ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ"};
+    static readonly int[] routeArt={1,4,3,7,5,6};
+    void OpenBook(int n,bool details=false){
+        overview=false;book=true;tab=n;profilePage=details;profileRunner=locker.Runner;
+    }
+    void Report(float top,float bottom){
+        float h=Mathf.Min(544,bottom-top-84),y=top+66;
+        Card(new Rect(16,y,368,h));
+        Round(new Rect(30,y+14,340,80),sea,15);
+        Symbol(4,325,y+53,60);
+        Letter(new Rect(39,y+18,238,38),Digits(journal.Level)+"  "+"ﺢﻄﺳ",23,honey);
+        Letter(new Rect(39,y+54,238,31),Digits(journal.xp)+"  "+"ﻪﺑﺮﺠﺗ",16,cream);
+        float row=(h-112)/6;
+        for(int i=0;i<6;i++){
+            var rect=new Rect(27,y+101+i*row,346,row);
+            if(GUI.Button(rect,GUIContent.none,GUIStyle.none)){
+                overview=false;fromReport=true;
+                if(i==0)records=true;
+                else if(i==3)travelPage=true;
+                else if(i==5)chestPage=true;
+                else OpenBook(i==4?2:1,i==1);
+                return;
+            }
+            Symbol(routeArt[i],337,rect.center.y,Mathf.Min(51,row-6));
+            Letter(new Rect(68,rect.y,236,row),routes[i],18,navy);
+            Letter(new Rect(30,rect.y,44,row),i==5?Digits(journal.boxes):"<",19,sea);
+            Round(new Rect(46,rect.yMax-1,307,1),paperRow,0);
+        }
+    }
     void DrawMenu(float top,float bottom){
-        if(lettering==null)lettering=new GUIStyle{font=text.font,alignment=TextAnchor.MiddleCenter,wordWrap=false};
-        float k=Mathf.Clamp((bottom-top)/760,.68f,1);
-        int key=book?1:options?2:dressing?3:upgrades?4:records?5:0;
-        if(key!=panelKey){panelKey=key;panelSince=Time.unscaledTime;}
+        float height=Screen.height*400f/Screen.width;
+        if(!dressing)Backdrop(height);
         if(Panel){
-            if(!dressing)Round(new Rect(0,0,400,bottom+top),new Color(.01f,.025f,.09f,.43f),0);
-            if(Tile(new Rect(14,top,111,41),"ﺖﺸﮔﺯﺎﺑ",17,sea)){ClosePanel();return;}
-            Purse(267,top+2);
-            float reveal=Locker.Reveal(Time.unscaledTime-panelSince);
-            GUIUtility.ScaleAroundPivot(Vector2.one*(.92f+.08f*reveal),new Vector2(200,(bottom+top)/2));
+            if(!dressing||purchase>=0)Round(new Rect(0,0,400,height),new Color(.012f,.13f,.24f,.86f),0);
+            Purse(14,top+3);
+            if(Tile(new Rect(336,top,49,44),">",23,lagoon)){MenuBack();return;}
+            string heading=purchase>=0?"ﺪﯾﺮﺧ":help?"ﺎﻤﻨﻫﺍﺭ":overview?"ﻪﻣﺎﻧﺭﺎﮐ":records?"ﺎﻫﺩﺭﻮﮐﺭ":dressing?dock[0]:
+                upgrades?dock[1]:options?"ﺕﺎﻤﯿﻈﻨﺗ":travelPage?"ﺮﻔﺳ ﯼﺎﻫﺮﻬﻣ":chestPage?"ﻩﺰﯾﺎﺟ ﻕﻭﺪﻨﺻ":pages[tab];
+            Badge(new Rect(140,top+1,183,43),heading,19);
+            if(purchase>=0){PurchasePanel(top,bottom);return;}
+            if(help){HelpPanel(top,bottom);return;}
+            if(overview){Report(top,bottom);return;}
+            if(travelPage||chestPage){Collection(top,bottom);return;}
             if(book){JournalView(top,bottom);return;}
             if(dressing||upgrades){Boutique(top,bottom);return;}
-        }
-        if(records){
-            float height=Mathf.Min(440,bottom-top-80),start=(top+bottom-height+55)*.5f;
-            Card(new Rect(29,start,342,height));
-            Symbol(1,64,start+27,49);
-            Letter(new Rect(36,start+6,328,44),Digits(best)+"   "+Labels.Best,25,honey);
-            float row=(height-64)/Run.PowerCount;
-            for(int i=0;i<Run.PowerCount;i++){
-                float y=start+53+i*row;
-                if(i%2==0)Round(new Rect(41,y+1,318,row-2),lagoon,12);
-                int n=progress[i],level=Run.Rank(n);
-                Prize(i,334,y+row*.5f,Mathf.Min(43,row-2));
-                Letter(new Rect(188,y,129,row),powerNames[i],16,tints[i]);
-                Letter(new Rect(111,y,76,row),Digits(level)+"  ﺢﻄﺳ",16,cream);
-                Letter(new Rect(38,y,73,row),level==3?"ﻞﻣﺎﮐ":Digits(n)+" / "+Digits(n<3?3:8),16,honey);
+            if(options){SettingsPanel(top,bottom);return;}
+            if(records){
+                float h=Mathf.Min(532,bottom-top-80),y=top+65;
+                Card(new Rect(16,y,368,h));
+                Round(new Rect(28,y+12,344,72),sea,16);
+                Symbol(1,329,y+48,54);
+                Letter(new Rect(33,y+12,262,72),Digits(best)+"   "+Labels.Best,25,honey);
+                float row=(h-102)/Run.PowerCount;
+                for(int i=0;i<Run.PowerCount;i++){
+                    float a=y+90+i*row;
+                    int count=progress[i],level=Run.Rank(count);
+                    Prize(i,334,a+row*.5f,Mathf.Min(47,row-4));
+                    Letter(new Rect(176,a,130,row),powerNames[i],16,navy);
+                    Letter(new Rect(40,a,125,row),level==3?"ﻞﻣﺎﮐ":Digits(count)+" / "+Digits(count<3?3:8),16,sea);
+                }
             }
-
             return;
         }
-        if(options){SettingsPanel(top,bottom);return;}
-        float clock=Time.unscaledTime;
-        Purse(268,top+3);
-        if(Medallion(0,32,top+23,45)){options=true;return;}
-        if(Tile(new Rect(69,top+4,104,37),Digits(journal.Level)+"   ﺢﻄﺳ",15,sea)){book=true;tab=1;profileRunner=locker.Runner;profilePage=true;return;}
-        Symbol(4,77,top+20,46);
-        float baseLevel=journal.Level-1;
-        float xp=Mathf.Clamp01((journal.xp-100*baseLevel*baseLevel)/(100*(2*baseLevel+1)));
-        Round(new Rect(98,top+34,62,4),navy,2);
-        if(xp>0)Round(new Rect(98,top+34,62*xp,4),honey,2);
-        if(Medallion(2,217,top+23,45)){upgrades=true;entered=clock;return;}
-        // Keep the lower corners of the title between the two parents.
-        float enter=Locker.Reveal(clock-arrived);
-        float width=Mathf.Clamp((bottom-top)*.34f,170,286)*(.8f+.2f*enter);
-        if(Event.current.type==EventType.Repaint){
-            var matrix=GUI.matrix;
-            GUIUtility.RotateAroundPivot(-2+1.3f*Mathf.Sin(clock*1.65f),new Vector2(200,top+110*k));
-            GUI.DrawTexture(new Rect(200-width/2,top+47+2*Mathf.Sin(clock*2),width,width/2),titleArt);
-            GUI.matrix=matrix;
-        }
-        float low=bottom-53*k-16+32*(1-enter);
-        float badgeY=low-38*k-40;
-        Badge(new Rect(118,badgeY,164,34),runnerNames[locker.Runner],17);
-        Prize((int)Run.Signature(locker.Runner),138,badgeY+16,32);
-        Symbol(5,262,badgeY+16,31);
-        if(GUI.Button(new Rect(118,badgeY,164,34),GUIContent.none,GUIStyle.none)){dressing=true;entered=clock;return;}
-        float middle=low-Mathf.Max(89,116*k);
-        if(Medallion(3,40,middle,54,"ﻪﻧﺍﺯﻭﺭ")){book=true;tab=0;return;}
-        if(journal.boxes>0||!journal.Taken(0)){
-            Round(new Rect(53,middle-34,18,18),red,9);
-            Letter(new Rect(53,middle-35,18,18),"!",15,cream);
-        }
-        if(Medallion(8,360,middle,54,"ﺎﻘﺗﺭﺍ")){upgrades=true;entered=clock;return;}
-        if(Medallion(7,40,middle-82,54,"ﻩﺭﺍﻮﻨﺸﺟ")){book=true;tab=4;return;}
-        if(Medallion(4,360,middle-82,54,"ﺖﺑﺎﻗﺭ")){book=true;tab=3;return;}
-        float pulse=2*Mathf.Sin(3*clock);
-        if(Event.current.type==EventType.Repaint){
-            for(int j=0;j<5;j++){
-                float phase=Mathf.Repeat(clock*.48f+j*.21f,1);
-                float size=11*k*Mathf.Sin(phase*Mathf.PI);
-                EmblemAt(flowerStamp,106+47*j,low-34*k-16*phase,size);
+        Purse(140,top+3);
+        if(Medallion(0,39,top+23,46)){options=true;return;}
+        if(Tile(new Rect(282,top+2,104,42),Digits(journal.Level)+"   "+"ﺢﻄﺳ",15,lagoon)){overview=true;return;}
+        Symbol(4,290,top+21,39);
+        int levelBase=journal.Level-1;
+        float xp=Mathf.Clamp01((journal.xp-100*levelBase*levelBase)/(100f*(2*levelBase+1)));
+        Round(new Rect(315,top+34,52*xp,4),new Color32(67,240,212,255),2);
+        float w=Mathf.Min(284,(bottom-top)*.34f);
+        GUI.DrawTexture(new Rect(200-w/2,top+56+2*Mathf.Sin(Time.unscaledTime*1.6f),w,w/2),titleArt);
+        float dockY=bottom-92,playY=dockY-94;
+        var tag=new Rect(94,playY-58,212,44);
+        if(GUI.Button(tag,GUIContent.none,GUIStyle.none)){dressing=true;entered=Time.unscaledTime;return;}
+        Badge(tag,"",16);
+        int slot=(int)Run.Signature(locker.Runner);
+        Prize(slot,282,tag.center.y,35);
+        Letter(new Rect(105,tag.y,159,44),powerNames[slot]+"  •  "+runnerNames[locker.Runner],16,cream);
+        if(Tile(new Rect(55,playY,290,72),"ﯼﺯﺎﺑ ﻉﻭﺮﺷ",30,red)){Begin();return;}
+        Round(new Rect(0,dockY,400,height-dockY+24),new Color32(77,204,205,255),24);
+        Round(new Rect(0,dockY+2,400,height-dockY+24),navy,24);
+        for(int i=0;i<4;i++){
+            float x=350-i*100;
+            if(GUI.Button(new Rect(x-49,dockY,98,92),GUIContent.none,GUIStyle.none)){
+                entered=Time.unscaledTime;
+                if(i==0)dressing=true;else if(i==1)upgrades=true;else OpenBook(i==2?0:3);
+                return;
+            }
+            Symbol(dockArt[i],x,dockY+34,55);
+            Letter(new Rect(x-50,dockY+59,100,31),dock[i],15,cream);
+            if(i==2&&(!journal.Taken(0)||journal.boxes>0)){
+                Round(new Rect(x+15,dockY+8,19,19),red,10);
+                Letter(new Rect(x+15,dockY+8,19,19),"!",13,cream);
             }
         }
-        Round(new Rect(85-pulse,low-42*k-pulse,230+pulse*2,88*k+pulse*2),new Color(1,.82f,.24f,.28f),38*k);
-        if(Tile(new Rect(92,low-38*k,216,76*k),Labels.Play,(int)(39*k),red)){Begin();return;}
-        EmblemAt(flowerStamp,118,low,21*k);
-        EmblemAt(flowerStamp,282,low,21*k);
-        if(Medallion(5,46,low-4,65,"ﺎﻫ ﻩﺪﻧﻭﺩ")){dressing=true;entered=clock;return;}
-        if(Medallion(1,354,low-4,65,"ﺎﻫﺩﺭﻮﮐﺭ"))records=true;
+    }
+    bool travelPage,chestPage;
+    void CompletePurchase(int slot){
+        bool clothing=slot==7;
+        bool success=clothing?journal.Level>=unlockLevels[previewRunner]&&locker.Equip(previewRunner,previewShirt):
+            locker.Upgrade(progress,slot);
+        purchase=-1;
+        if(success){
+            if(!clothing)PlayerPrefs.SetInt("pickup."+(Power)slot,progress[slot]);
+            SaveLocker();
+            if(clothing)ClosePanel();
+        }
+        Notify(success);
+    }
+    void PurchasePanel(float top,float bottom){
+        float y=(bottom+top-310)*.5f;
+        int cost=purchase==7?locker.Price(previewShirt):Locker.Cost(progress[purchase]);
+        bool enough=locker.Balance>=cost;
+        Card(new Rect(27,y,346,310));
+        if(purchase==7)Symbol(5,200,y+56,90);else Prize(purchase,200,y+56,90);
+        Letter(new Rect(35,y+105,330,38),purchase==7?styles[previewShirt]:powerNames[purchase],21,navy);
+        Letter(new Rect(35,y+145,330,36),enough?Digits(cost)+"  "+Labels.Coins:"ﺖﺴﯿﻧ ﯽﻓﺎﮐ ﻪﮑﺳ",18,sea);
+        if(Tile(new Rect(65,y+191,270,55),enough?"ﺪﯾﺮﺧ ﺪﯿﯾﺄﺗ":"ﺎﻫﺖﯾﺭﻮﻣﺄﻣ ﻥﺪﯾﺩ",20,red)){
+            if(enough)CompletePurchase(purchase);else{ClosePanel();OpenBook(0);}
+            return;
+        }
+        if(Tile(new Rect(137,y+258,126,37),"ﻑﺍﺮﺼﻧﺍ",15,sea))purchase=-1;
+    }
+    static readonly string[] instructions={"ﺶﮑﺑ ﺖﺳﺍﺭ ﺎﯾ ﭗﭼ ﻪﺑ","ﺶﮑﺑ ﻻﺎﺑ ﻪﺑ ﺵﺮﭘ ﯼﺍﺮﺑ","ﺶﮑﺑ ﻦﯿﯾﺎﭘ ﻪﺑ ﻥﺩﺭﻮﺧ ﺮﺳ ﯼﺍﺮﺑ","ﻦﮐ ﺩﺭ ﺵﺮﭘ ﺎﺑ ﺍﺭ ﻩﺎﺗﻮﮐ ﺏﺎﺗﺮﭘ","ﺮﭙﻧ ﺪﻨﻠﺑ ﺏﺎﺗﺮﭘ ﯼﺍﺮﺑ","ﻦﮐ ﺽﻮﻋ ﺍﺭ ﺕﺮﯿﺴﻣ ﯼﺮﯿﮔﻪﻧﺎﺸﻧ ﺯﺍ ﺪﻌﺑ"};
+    void HelpPanel(float top,float bottom){
+        float y=(top+bottom-335)*.5f;
+        Card(new Rect(20,y,360,335));
+        Round(new Rect(35,y+16,330,135),sea,20);
+        Prize(helpStep<3?3:4,200,y+78,100);
+        Letter(new Rect(25,y+157,350,55),instructions[helpStep],17,navy);
+        for(int i=0;i<instructions.Length;i++)Round(new Rect(248-21*i,y+214,10,10),i==helpStep?sea:honey,5);
+        if(Tile(new Rect(70,y+246,260,57),helpStep==5?"ﻡﺪﯿﻤﻬﻓ":"ﯼﺪﻌﺑ",20,red)){
+            if(++helpStep==6){help=false;helpStep=0;}
+        }
+    }
+    void Collection(float top,float bottom){
+        float y=top+67;
+        if(chestPage){
+            Card(new Rect(22,y,356,328));
+            Symbol(7,200,y+96,150);
+            Letter(new Rect(28,y+180,344,46),Digits(journal.boxes)+"  "+"ﻕﻭﺪﻨﺻ",22,navy);
+            if(Tile(new Rect(61,y+247,278,57),journal.boxes>0?"ﻕﻭﺪﻨﺻ ﻥﺩﺮﮐ ﺯﺎﺑ":dock[2],20,red)){
+                chestPage=false;
+                if(journal.boxes==0)OpenBook(0);
+                else{int amount=journal.Open(Random.Range(0,100));PaintPair();Deposit(amount);OpenBook(2);}
+            }
+            return;
+        }
+        float h=Mathf.Min(508,bottom-y-10);
+        Card(new Rect(15,y,370,h));
+        Round(new Rect(29,y+14,342,80),sea,16);
+        Symbol(7,327,y+52,62);
+        Letter(new Rect(35,y+14,247,80),"ﻥﺍﺮﯾﺍ ﺭﺩ ﺮﻔﺳ",24,cream);
+        float pitch=(h-168)/3;
+        for(int i=0;i<stampNames.Length;i++){
+            float x=313-i%3*113,a=y+109+i/3*pitch;
+            bool found=(journal.stamps&(1<<i))!=0;
+            Round(new Rect(x-52,a,104,pitch-7),found?new Color32(186,235,222,255):paperRow,13);
+            if(found)EmblemAt(flowerStamp,x,a+pitch*.31f,Mathf.Min(52,pitch*.55f));
+            else Letter(new Rect(x-48,a,96,pitch*.59f),"?",22,sea);
+            Letter(new Rect(x-51,a+pitch*.55f,102,pitch*.36f),stampNames[i],14,navy);
+        }
+        Letter(new Rect(21,y+h-59,358,43),journal.travelFlags==3?"ﯽﺘﻓﺮﮔ ﺍﺭ ﺮﻔﺳ ﻕﻭﺪﻨﺻ":"ﺮﯿﮕﺑ ﻕﻭﺪﻨﺻ ﯼﺍﺮﺑ ﺍﺭ ﺩﺰﯾ ﻭ ﻥﺎﺷﺎﮐ ﺮﻬﻣ",16,sea);
     }
     void ToggleBuzz(){
         buzz=!buzz;PlayerPrefs.SetInt("buzz",buzz?1:0);PlayerPrefs.Save();

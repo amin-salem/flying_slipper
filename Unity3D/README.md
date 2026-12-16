@@ -1,6 +1,14 @@
-# Flying Slipper · 0.59.0
+# Flying Slipper · 0.59.1
 
 Flying Slipper uses Unity 6 URP and native C# for Android. The release workflow builds only this project.
+
+## 0.59.1 · courtyard and family playtest
+
+The native courtyard follows the equipped runner. The profile button opens progress, mastery, stamps, records and chests. Settings includes a Persian gesture guide. Preview locked runners in the live dressing room. Purchases require confirmation. Test returning from pause, cancelling purchases, local practice while offline, and a normal run after a wardrobe change.
+
+In free runs the floor indicator commits before the jump or stay cue. A low throw can be jumped and a high one passes over a grounded runner. Step into an unmarked lane to dodge. Paired throws share their height. Practice, ranked and festival runs retain their original height checks. The right thumb activates the character skill outside the swipe area.
+
+The five families share the three animation rigs. Alternate runners have baked silhouettes, expressions and individual movement accents. Each column of ParentsRoster.jpg is a family, with two pairs of expression rows. Verify wardrobe and chase on the device. These are playtest packages and use temporary signing unless private credentials are configured.
 
 ## 0.59.0 · phase 59
 
@@ -188,7 +196,7 @@ Install Android Build Support with the Android SDK, NDK and OpenJDK modules in U
 "$UNITY" -batchmode -quit -projectPath "$PWD" -buildTarget Android -executeMethod ChaseSetup.Android -logFile -
 ```
 
-The expected output is Builds/Flying-Slipper-0.59.0.apk. The project does not include signing credentials.
+The expected output is Builds/Flying-Slipper-0.59.1.apk. The project does not include signing credentials.
 
 On Linux, run `bash build-android.sh` from Unity3D with UNITY set as above. The wrapper checks the APK archive, ARM64 Unity and IL2CPP libraries, signature, package and version before recording a SHA-256 checksum. Set ANDROID_SDK_ROOT or BUILD_TOOLS if the SDK is installed separately. The script keeps a prior local build with the .previous suffix. Keep the same Android debug keystore across builds for in-place updates.
 

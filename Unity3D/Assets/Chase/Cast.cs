@@ -56,6 +56,16 @@ public sealed class Cast {
                 points[j].x+=.105f*p.x*jacket;
             }
         }
+        // Vary the cheek, temple and shoe silhouettes without shifting the planted soles.
+        for(int j=0;j<n;j++){
+            Vector3 p=points[j];
+            float cheek=Mathf.Exp(-Mathf.Pow((p.y-1.265f)/.115f,2))*Mathf.Clamp01(-p.z*6);
+            float brow=Mathf.Exp(-Mathf.Pow((p.y-1.41f)/.067f,2))*Mathf.Clamp01(-p.z*5);
+            float shoe=Mathf.Clamp01((.21f-p.y)*9)*Mathf.Clamp01((p.y-.01f)*18);
+            points[j].x+=p.x*(id==2?.13f:id==4?.045f:-.058f)*cheek;
+            points[j].z-=brow*(id==3?.017f:id==1?.008f:.003f);
+            points[j].z+=p.z*shoe*(id==4?.12f:id==2?.07f:-.035f);
+        }
         mesh.vertices=points;
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
@@ -72,13 +82,24 @@ public sealed class Cast {
         if(portrait.sharedMesh!=players[runner])portrait.sharedMesh=players[runner];
         facePaint.SetColor("_Jersey",shirt);
         facePaint.SetFloat("_Style",style);
-        facePaint.SetFloat("_Identity",runner);
+        familyIndex=runner;facePaint.SetFloat("_Identity",runner);
         facePaint.SetFloat("_Runner",runner==2?.4f:runner==3?.76f:runner==4?.24f:runner);
+    }
+    int familyIndex;
+    public void FamilyLook(int id){
+        familyIndex=id;
+        facePaint.SetFloat("_Household",id);
+        float build=id==1?-.06f:id==2?.09f:id==3?-.035f:id==4?.055f:0;
+        // Scale only across the shoulders. Grounding and throw heights remain unchanged.
+        Root.localScale=new Vector3(1+build,1,1+build*.52f);
     }
     public void Express(float time,float reaction,float motion,float release,float talk=0,float tension=0,bool tethered=false,Motion body=null){
         if(!portrait)return;
-        if(actor>0)tension=Mathf.Max(.78f,tension);
-        float blink=CharacterMotion.Blink(time,actor);
+        if(actor>0){
+            tension=Mathf.Max(.78f,tension);
+            if(familyIndex>0)facePaint.SetFloat("_Scowl",Motion.Ease(.18f,.85f,reaction));
+        }
+        float blink=CharacterMotion.Blink(time+familyIndex*.21f,actor);
         facePaint.SetFloat("_Lid",Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,.95f,blink)));
         portrait.SetBlendShapeWeight(0,100*blink);
         portrait.SetBlendShapeWeight(1,100*Mathf.Clamp01(.14f+.11f*Mathf.Sin(time*2.7f)+reaction)*(1-blink));

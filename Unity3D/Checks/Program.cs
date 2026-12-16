@@ -167,6 +167,26 @@ Console.WriteLine("Phase 42 weather and sidewalk paths passed");
     Require(aimTest.Aim==0&&lateral.Hearts==3&&lateral.Dodges==1,"evade locked throw");
     Require(!new Run(arcade:true,powers:false).Expanded,"competitive isolation");
     Console.WriteLine("Phase 45 locked aim and lateral escape passed");
+    foreach(int hz in new[]{24,30,60,90,120})
+    foreach(int parentId in new[]{0,1})
+    foreach(Kind throwKind in new[]{Kind.Low,Kind.High})
+    foreach(int action in new[]{0,1,2,3,4}){
+        var testThrow=new Run(arcade:true);
+        foreach(var item in testThrow.Items)item.Done=true;
+        var targetThrow=Put(testThrow,0,throwKind,11);
+        targetThrow.Parent=parentId;
+        while((targetThrow.At-testThrow.Distance)/testThrow.Speed>Run.ActionLead(throwKind))
+            testThrow.Advance(1d/hz);
+        Require(targetThrow.Locked&&targetThrow.Aim==0,"aim before prompt");
+        if(action==1)testThrow.Input(Move.Jump);
+        if(action==2)testThrow.Input(Move.Slide);
+        if(action==3)testThrow.Input(Move.Left);
+        if(action==4)testThrow.Input(Move.Right);
+        testThrow.Advance(.88);
+        bool safe=action>=3||(throwKind==Kind.Low?action==1:action!=1);
+        Require(targetThrow.Done&&testThrow.Hearts==(safe?3:2),"throw timing "+hz+" "+action+" "+throwKind);
+    }
+    Console.WriteLine("100 throw scenarios passed for both parents at 24–120 Hz");
 }
 foreach(int hz in new[]{12,30,60,120})for(int routeSeed=1;routeSeed<=8;routeSeed++){
     var pathRun=new Run(routeSeed,arcade:true);

@@ -116,6 +116,11 @@ public sealed partial class ChaseGame {
         float swagger=.5f+.5f*Mathf.Sin(time*1.52f);
         ali["Chest"].Rotate(-1.5f*swagger,4*swagger,-1.7f*swagger);
         ali["Head"].Rotate(2*swagger,-6*swagger,2*swagger);
+        float beat=Mathf.Sin(time*2.7f);
+        if(previewRunner==1)ali["Head"].Rotate(6*beat,10*beat,0);
+        if(previewRunner==2)ali["Chest"].Rotate(-3,9*beat,-4);
+        if(previewRunner==3)ali["Head"].Rotate(7*Mathf.Sin(5*time),-4,9*beat);
+        if(previewRunner==4)ali["Chest"].Rotate(4,13*beat,5*beat);
         float push=launch<0?0:Ease(launch,0,.5f);
         view.transform.position=V(.109f*Mathf.Sin(time*.63f),1.78f,-5.22f+.4f*push+.052f*Mathf.Cos(time*.7f));
         view.transform.rotation=Quaternion.Euler(8.7f,-1.02f*Mathf.Sin(time*.63f),0);

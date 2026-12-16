@@ -39,6 +39,7 @@ public sealed partial class ChaseGame {
             (delta<0?" ﺐﻘﻋ ﺮﺘﻣ":" ﻮﻠﺟ ﺮﺘﻣ");
     }
     int board,page;
+    string unfollowCode;
     Reply hub,race;
     Cast phantom;
     string sessionTicket;
@@ -151,49 +152,52 @@ public sealed partial class ChaseGame {
     static readonly string[] teams={"ﺪﻨﺑﺭﺩ","ﺭﺍﺯ ﻪﻟﻻ","ﺭﺍﺯﺎﺑ"};
     void TeamView(float y,float height){
         if(hub.neighborhoods==null||hub.neighborhoods.Length!=3){
-            Letter(new Rect(30,y+103,340,56),"ﺖﺴﯿﻧ ﺱﺮﺘﺳﺩ ﺭﺩ ﺎﻫ ﻪﻠﺤﻣ ﻝﻭﺪﺟ",17,cream);
+            PaperText(new Rect(30,y+103,340,56),"ﺖﺴﯿﻧ ﺱﺮﺘﺳﺩ ﺭﺩ ﺎﻫ ﻪﻠﺤﻣ ﻝﻭﺪﺟ",17,cream);
         }else{
             float row=Mathf.Min(49,(height-199)/3);
-            Letter(new Rect(23,y+79,354,37),"ﺎﻫ ﻪﻠﺤﻣ ﯽﮕﺘﻔﻫ ﻡﺎﺟ   •   ﺮﺗﺮﺑ ﺩﺭﻮﮐﺭ ﺞﻨﭘ",16,honey);
+            PaperText(new Rect(23,y+79,354,37),"ﺎﻫ ﻪﻠﺤﻣ ﯽﮕﺘﻔﻫ ﻡﺎﺟ   •   ﺮﺗﺮﺑ ﺩﺭﻮﮐﺭ ﺞﻨﭘ",16,honey);
             int peak=Mathf.Max(1,Mathf.Max(hub.neighborhoods));
             for(int j=0;j<3;j++){
                 float top=y+118+j*row;
                 int score=hub.neighborhoods[j];
-                Round(new Rect(33,top,334,row-3),hub.team==j?red:lagoon,10);
-                Letter(new Rect(40,top,151,row-7),Digits(score)+" ﺮﺘﻣ",16,cream);
-                Letter(new Rect(191,top,165,row-7),teams[j]+(j==hub.team?" • ﻦﻣ ﻢﯿﺗ":""),16,cream);
+                Round(new Rect(33,top,334,row-3),hub.team==j?honey:paperRow,10);
+                PaperText(new Rect(40,top,151,row-7),Digits(score)+" ﺮﺘﻣ",16,cream);
+                PaperText(new Rect(191,top,165,row-7),teams[j]+(j==hub.team?" • ﻦﻣ ﻢﯿﺗ":""),16,cream);
                 if(score>0)Round(new Rect(48,top+row-9,304f*score/peak,3),honey,1);
             }
         }
         if(Tile(new Rect(56,y+height-78,288,38),"ﯽﮕﺘﻔﻫ ﻪﻘﺑﺎﺴﻣ",16,red))Send("start",new RequestBody{code=""});
     }
     void LeagueView(float y,float height){
-        if(pending){Letter(new Rect(27,y+30,347,55),status,17,honey);return;}
+        if(pending){PaperText(new Rect(27,y+30,347,55),status,17,honey);return;}
         if(string.IsNullOrEmpty(auth)){
-            Letter(new Rect(20,y,360,32),"ﻦﯾﻼﻧﺁ ﺏﺎﺴﺣ",20,honey);
-            Letter(new Rect(227,y+40,140,38),"ﯽﺴﯿﻠﮕﻧﺍ ﻡﺎﻧ",15,cream);
+            PaperText(new Rect(20,y,360,32),"ﻦﯾﻼﻧﺁ ﺏﺎﺴﺣ",20,honey);
+            PaperText(new Rect(227,y+40,140,38),"ﯽﺴﯿﻠﮕﻧﺍ ﻡﺎﻧ",15,cream);
             loginName=GUI.TextField(new Rect(35,y+40,185,38),loginName,16,text);
-            Letter(new Rect(227,y+87,140,38),"ﺭﻮﺒﻋ ﺰﻣﺭ",15,cream);
+            PaperText(new Rect(227,y+87,140,38),"ﺭﻮﺒﻋ ﺰﻣﺭ",15,cream);
             pass=GUI.PasswordField(new Rect(35,y+87,185,38),pass,'*',64,text);
             for(int i=0;i<2;i++)if(Tile(new Rect(34+i*174,y+139,158,42),i==0?"ﺩﻭﺭﻭ":"ﺏﺎﺴﺣ ﺖﺧﺎﺳ",17,sea)){
                 Send("session",new RequestBody{username=loginName.Trim(),password=pass,create=i==1});pass="";
             }
             if(Tile(new Rect(55,y+199,290,43),"ﻡﺩﻮﺧ ﺩﺭﻮﮐﺭ ﺎﺑ ﻪﻘﺑﺎﺴﻣ",17,red))Practice();
-        }else if(hub==null){
+        }else if(hub==null&&confirm==""){
             if(Tile(new Rect(60,y+40,280,48),"ﯽﻧﺎﺳﺭﺯﻭﺭ‌ﻪﺑ",17,sea))Send("hub");
-            if(Tile(new Rect(60,y+106,280,48),"ﺏﺎﺴﺣ ﺯﺍ ﺝﻭﺮﺧ",16,red)){auth="";status="";}
+            if(Tile(new Rect(60,y+106,280,48),"ﺏﺎﺴﺣ ﺯﺍ ﺝﻭﺮﺧ",16,sea))confirm="leave";
+            if(Tile(new Rect(60,y+176,280,48),"ﻦﯾﻼﻓﺁ ﻦﯾﺮﻤﺗ",16,red))Practice();
         }else if(confirm!=""){
-            Letter(new Rect(20,y+26,360,58),confirm=="up"?"؟ﯼﺮﺑﺍ ﻩﺮﯿﺧﺫ ﯽﻨﯾﺰﮕﯾﺎﺟ":"؟ﯽﺷﻮﮔ ﺖﻓﺮﺸﯿﭘ ﯽﻨﯾﺰﮕﯾﺎﺟ",18,honey);
+            PaperText(new Rect(20,y+26,360,58),confirm=="leave"?"؟ﯼﻮﺷ ﺝﺭﺎﺧ ﺏﺎﺴﺣ ﺯﺍ":confirm=="remove"?"؟ﯽﻨﮐ ﻑﺬﺣ ﺍﺭ ﺖﺘﺳﻭﺩ":confirm=="up"?"؟ﯼﺮﺑﺍ ﻩﺮﯿﺧﺫ ﯽﻨﯾﺰﮕﯾﺎﺟ":"؟ﯽﺷﻮﮔ ﺖﻓﺮﺸﯿﭘ ﯽﻨﯾﺰﮕﯾﺎﺟ",18,honey);
             if(Tile(new Rect(35,y+99,150,46),"ﺪﯿﯾﺄﺗ",17,red)){
                 if(confirm=="up")Send("save",new RequestBody{revision=hub.revision,save=SnapshotText()});
+                else if(confirm=="remove")Send("unfollow",new RequestBody{code=unfollowCode});
+                else if(confirm=="leave"){auth="";hub=null;status="";board=page=0;manage=false;}
                 else DownloadSave();
                 confirm="";
             }
             if(Tile(new Rect(210,y+99,150,46),"ﻮﻐﻟ",17,sea))confirm="";
         }else{
-            Letter(new Rect(26,y,200,34),hub.code+"   ﻦﻣ ﺪﮐ",17,honey);
+            PaperText(new Rect(26,y,200,34),hub.code+"   ﻦﻣ ﺪﮐ",17,honey);
             int myRank=board==0?hub.weeklyRank:board==1?hub.overallRank:0;
-            if(myRank>0)Letter(new Rect(184,y,64,32),"#"+Digits(myRank),14,cream);
+            if(myRank>0)PaperText(new Rect(184,y,64,32),"#"+Digits(myRank),14,cream);
             if(Tile(new Rect(248,y,110,31),"ﯼﺯﺎﺳ‌ﻩﺯﺎﺗ",13,sea))Send("hub");
             string[] headings={"ﯽﮕﺘﻔﻫ","ﯽﻧﺎﻬﺟ","ﻥﺎﺘﺳﻭﺩ","ﺏﺎﺴﺣ","ﻪﻠﺤﻣ"};
             for(int i=0;i<5;i++)if(Tile(new Rect(22+i*72,y+43,68,33),headings[i],14,board==i?red:sea)){board=i;page=0;manage=false;status="";}
@@ -201,12 +205,12 @@ public sealed partial class ChaseGame {
             else if(board==3){
                 if(Tile(new Rect(37,y+95,150,40),"ﯼﺮﺑﺍ ﻩﺮﯿﺧﺫ",15,sea))confirm="up";
                 if(!string.IsNullOrEmpty(hub.save)&&Tile(new Rect(209,y+95,150,40),"ﯽﺑﺎﯾﺯﺎﺑ",15,sea))confirm="down";
-                if(Tile(new Rect(75,y+152,250,42),"ﺏﺎﺴﺣ ﺯﺍ ﺝﻭﺮﺧ",16,red)){auth="";hub=null;status="";}
+                if(Tile(new Rect(75,y+152,250,42),"ﺏﺎﺴﺣ ﺯﺍ ﺝﻭﺮﺧ",16,red))confirm="leave";
             }else{
                 float start=y+88;
                 if(board==0){
                     journal.Refresh(System.DateTime.UtcNow);
-                    Letter(new Rect(22,start,356,32),Digits(journal.weekBest)+" ﺮﺘﻣ ۵۰۰ ﻭ ۲۵۰ ،۱۰۰ ﺭﺩ ﻕﻭﺪﻨﺻ  •  ﺮﺘﻣ",15,honey);
+                    PaperText(new Rect(22,start,356,32),Digits(journal.weekBest)+" ﺮﺘﻣ ۵۰۰ ﻭ ۲۵۰ ،۱۰۰ ﺭﺩ ﻕﻭﺪﻨﺻ  •  ﺮﺘﻣ",15,honey);
                     Round(new Rect(44,start+32,312,5),lagoon,2);
                     if(journal.weekBest>0)Round(new Rect(44,start+32,312*Mathf.Clamp01(journal.weekBest/500f),5),honey,2);
                     for(int j=0;j<3;j++){
@@ -228,24 +232,24 @@ public sealed partial class ChaseGame {
                 int visible=Mathf.Clamp((int)((height-(start-y)-88)/39),1,6);
                 if(board==2&&manage&&hub.following!=null){
                     var list=hub.following;
-                    if(list.Length==0)Letter(new Rect(30,start,340,36),"ﺖﺳﺍ ﯽﻟﺎﺧ ﺖﺳﺮﻬﻓ",15,cream);
+                    if(list.Length==0)PaperText(new Rect(30,start,340,36),"ﺖﺳﺍ ﯽﻟﺎﺧ ﺖﺳﺮﻬﻓ",15,cream);
                     for(int j=0;j<visible&&page+j<list.Length;j++){
                         string code=list[page+j];
                         bool both=hub.mutual!=null&&System.Array.IndexOf(hub.mutual,code)>=0;
-                        Letter(new Rect(27,start+j*39,212,32),code+(both?"  •  ﻪﻓﺮﻃﻭﺩ":""),15,cream);
-                        if(Tile(new Rect(250,start+j*39,112,32),"ﻑﺬﺣ",14,red))Send("unfollow",new RequestBody{code=code});
+                        PaperText(new Rect(27,start+j*39,212,32),code+(both?"  •  ﻪﻓﺮﻃﻭﺩ":""),15,cream);
+                        if(Tile(new Rect(250,start+j*39,112,32),"ﻑﺬﺣ",14,red)){unfollowCode=code;confirm="remove";}
                     }
                     if(list.Length>visible&&Tile(new Rect(95,y+height-78,210,38),"ﯼﺪﻌﺑ",15,sea))
                         page=page+visible<list.Length?page+visible:0;
                     return;
                 }
                 if(rows==null)rows=new BoardRow[0];
-                if(rows.Length==0)Letter(new Rect(27,start,340,36),"ﻩﺪﺸﻧ ﺖﺒﺛ ﯼﺩﺭﻮﮐﺭ ﺯﻮﻨﻫ",15,cream);
+                if(rows.Length==0)PaperText(new Rect(27,start,340,36),"ﻩﺪﺸﻧ ﺖﺒﺛ ﯼﺩﺭﻮﮐﺭ ﺯﻮﻨﻫ",15,cream);
                 for(int j=0;j<visible&&page+j<rows.Length;j++){
                     var row=rows[page+j];
                     string label=Digits(page+j+1)+"   "+row.code+"    "+Digits(row.meters)+" ﺮﺘﻣ";
                     Rect r=new Rect(30,start+j*39,336,32);
-                    if(board==1)Letter(r,label,15,cream);
+                    if(board==1)PaperText(r,label,15,cream);
                     else if(Tile(r,label+"    •   ﺖﺑﺎﻗﺭ",14,sea))Send("start",new RequestBody{code=row.code});
                 }
                 if(Tile(new Rect(30,y+height-78,205,38),"ﯽﮕﺘﻔﻫ ﻪﻘﺑﺎﺴﻣ",16,red))Send("start",new RequestBody{code=""});
@@ -253,7 +257,7 @@ public sealed partial class ChaseGame {
                     page=page+visible<rows.Length?page+visible:0;
             }
         }
-        Letter(new Rect(18,y+height-33,364,31),status,14,honey);
+        PaperText(new Rect(18,y+height-33,364,31),status,14,honey);
     }
 }
 }

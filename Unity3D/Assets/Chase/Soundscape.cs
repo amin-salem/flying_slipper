@@ -73,35 +73,33 @@ public sealed partial class ChaseGame {
     }
     double soundedAt=-1;
     int sign;
+    Marker guided;
     float signEta,nextBird;
     void Prompt(Marker marker,float eta){
-        if(!guideOn||marker==null){sign=0;return;}
+        guided=marker;
+        sign=0;
+        if(!guideOn||marker==null||eta>Run.ActionLead(marker.Kind))return;
+        if(marker.Locked&&marker.Clearance(run.X)>Run.ThrowRadius)return;
         sign=Run.ActionSign(marker.Kind);
         signEta=eta;
-        if(eta>.83f||soundedAt==marker.At||run.Paused)return;
+        if(soundedAt==marker.At||run.Paused)return;
         soundedAt=marker.At;
         guideSource.PlayOneShot(bank[sign==1?"Rise":sign==2?"Stay":"Duck"],.52f);
     }
     void DrawPrompt(float top){
         if(Event.current.type!=EventType.Repaint)return;
-        float pulse=Cinematics.Pulse(.6f-signEta,.32f);
-        float y=top+105+7*(sign==1?-1:sign==3?1:0)*pulse;
-        float x=200,r=25+5*pulse;
+        float time=Mathf.Clamp01(signEta/Run.ActionLead(guided.Kind));
+        float y=top+64;
         Color tint=sign==1?honey:sign==2?cream:new Color32(90,240,240,255);
-        Round(new Rect(x-r,y-r,2*r,2*r),tint,r);
-        Round(new Rect(x-r+2,y-r+2,2*r-4,2*r-4),navy,r-2);
-        if(sign==2){
-            for(int j=-1;j<=1;j+=2)Round(new Rect(x-14,y+j*5-3,28,6),tint,3);
-        }else{
-            int dir=sign==1?1:-1;
-            var saved=GUI.matrix;
-            for(int j=-1;j<=1;j+=2)for(int i=0;i<2;i++){
-                float ty=y+dir*(-11+i*11);
-                GUIUtility.RotateAroundPivot(dir*j*39,new Vector2(x,ty));
-                Round(new Rect(x+(j<0?-18:-2),ty-3,20,6),tint,3);
-                GUI.matrix=saved;
-            }
+        Badge(new Rect(151,y,235,54),"",16);
+        string label=sign==1?Labels.Jump:sign==2?"ﺮﭙﻧ":Labels.Slide;
+        if(guided.Throw){
+            string item=guided.Paired?"ﻭﺩ ﺮﻫ":guided.Parent==0?"ﯽﯾﺎﭙﻣﺩ":"ﻝﺮﺘﻨﮐ";
+            label=label+"  •  "+item;
         }
+        Letter(new Rect(161,y+2,215,37),label,19,tint);
+        Round(new Rect(169,y+41,199,5),lagoon,2);
+        Round(new Rect(169,y+41,199*time,5),tint,2);
     }
     void HomeAudio(){
         water.volume=.26f;water.panStereo=.21f;water.Play();

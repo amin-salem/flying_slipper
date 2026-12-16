@@ -26,7 +26,7 @@ public static class ChaseSetup {
             input.CopyTo(output);
         }
     }
-    [MenuItem("Flying Slipper/Prepare Phase 58")]
+    [MenuItem("Flying Slipper/Prepare 0.59.1")]
     public static void Prepare(){
         if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())throw new System.OperationCanceledException();
         Directory.CreateDirectory(Stage);Directory.CreateDirectory(Generated);
@@ -35,6 +35,8 @@ public static class ChaseSetup {
         foreach(string name in new[]{"coin","pot","ball"})Copy("Unity3D/Assets/Resources/"+name+".glb",name+".bytes");
         Copy("Art/UI/Prizes.png","Prizes.bytes");
         Copy("Art/UI/Title.png","Title.bytes");
+        foreach(string key in new[]{"Courtyard","Families","ParentsRoster"})
+            Copy("Art/UI/"+key+".jpg",key+".bytes");
         Copy("Art/UI/Symbols.png","Symbols.bytes");
         Copy("Art/UI/Runners.jpg","Runners.bytes");
         Copy("Art/UI/Parents.jpg","Parents.bytes");
@@ -119,8 +121,8 @@ public static class ChaseSetup {
         }
         QualitySettings.SetQualityLevel(original,false);
         PlayerSettings.productName="Flying Slipper";
-        PlayerSettings.bundleVersion="0.59.0";
-        PlayerSettings.Android.bundleVersionCode=5900;
+        PlayerSettings.bundleVersion="0.59.1";
+        PlayerSettings.Android.bundleVersionCode=5901;
         PlayerSettings.Android.forceInternetPermission=true;
         PlayerSettings.Android.optimizedFramePacing=true;
         PlayerSettings.colorSpace=ColorSpace.Linear;
@@ -269,7 +271,7 @@ public static class ChaseSetup {
         }finally{UnityEngine.Object.DestroyImmediate(fixture);}
         Directory.CreateDirectory("Builds");
         EditorUserBuildSettings.buildAppBundle=false;
-        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.59.0.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
+        var report=BuildPipeline.BuildPlayer(new[]{Scene},"Builds/Flying-Slipper-0.59.1.apk",BuildTarget.Android,BuildOptions.DetailedBuildReport);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());
         bool included=false;
         foreach(var pack in report.packedAssets)

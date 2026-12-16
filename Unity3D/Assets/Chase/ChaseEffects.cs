@@ -161,11 +161,11 @@ public sealed partial class ChaseGame {
             foreach(var m in run.Items){
                 if(!m.Locked||m.Done)continue;
                 float eta=(float)(m.At-run.Distance)/run.Speed;
-                if(eta<0||eta>.72f)continue;
+                if(eta<0||eta>Run.LockLead)continue;
                 Color mark=m.Parent==0?new Color(1,.24f,.06f):new Color(.14f,.79f,1);
-                Stamp(V(m.Aim,run.Ground+.045f,.06f),Vector3.right*.89f,Vector3.forward*.6f,
+                Stamp(V(m.Aim,run.Ground+.045f,.06f),Vector3.right*Run.ThrowRadius,Vector3.forward*.6f,
                     mark,.58f+.29f*Mathf.Sin(eta*24),2);
-                if(m.Paired)Stamp(V(m.OtherAim,run.Ground+.045f,.06f),Vector3.right*.89f,Vector3.forward*.6f,
+                if(m.Paired)Stamp(V(m.OtherAim,run.Ground+.045f,.06f),Vector3.right*Run.ThrowRadius,Vector3.forward*.6f,
                     m.Parent==0?new Color(.14f,.79f,1):new Color(1,.24f,.06f),.78f,2);
             }
             foreach(var pair in models)

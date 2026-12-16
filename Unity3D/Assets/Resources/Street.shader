@@ -8,6 +8,8 @@ Shader "Tehran/Street"
         _Style("Style", Float) = 0
         _Runner("Runner", Float) = 0
         _Identity("Roster", Float) = 0
+        _Household("Household", Float) = 0
+        _Scowl("Scowl", Float) = 0
         _Parent("Expression", Float) = 0
         _Character("Character", Float) = 0
         _Water("Pool water", Float) = 0
@@ -33,6 +35,7 @@ Shader "Tehran/Street"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             TEXTURE2D(_RunnerFaces); SAMPLER(sampler_RunnerFaces);
+            TEXTURE2D(_Households); SAMPLER(sampler_Households);
             TEXTURE2D(_ParentFaces); SAMPLER(sampler_ParentFaces);
             TEXTURE2D(_Mountains); SAMPLER(sampler_Mountains);
             TEXTURE2D(_ShadeMap); SAMPLER(sampler_ShadeMap);
@@ -40,7 +43,7 @@ Shader "Tehran/Street"
             float4 _TehranLight;
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _Jersey;
-                half _Identity, _Parent, _Style, _Runner, _Ghost, _Masonry, _Lacquer;
+                half _Household, _Scowl, _Identity, _Parent, _Style, _Runner, _Ghost, _Masonry, _Lacquer;
                 half _Sky, _Character, _Lid, _Water, _Metal, _Street, _Jewel;
             CBUFFER_END
             half _ChaseDetail, _Sprint;
@@ -92,6 +95,26 @@ Shader "Tehran/Street"
                     mask.y-=mum?0:.14;
                     half coverage=1-smoothstep(.78,1,length(mask));
                     half3 face=SAMPLE_TEXTURE2D(_ParentFaces,sampler_ParentFaces,float2(uv.x/1774,1-uv.y/887)).rgb;
+                    if(_Household>.5){
+                        // Each column belongs to one family. Paired rows share the eye line.
+                        float2 localUV=(mum?float2(.515,.485):float2(.51,.423))+
+                            d*(mum?float2(.00535,.00565):float2(.00415,.00465));
+                        float2 cellUV=(float2(_Household-1,mum?0:1)+clamp(localUV,.01,.99))*.25;
+                        cellUV.y=1-cellUV.y;
+                        half3 resting=SAMPLE_TEXTURE2D(_Households,sampler_Households,cellUV).rgb;
+                        half3 angry=SAMPLE_TEXTURE2D(_Households,sampler_Households,cellUV-float2(0,.5)).rgb;
+                        face=lerp(resting,angry,_Scowl);
+                        half3 accent=_Household<1.5?half3(.09,.69,.65):
+                            _Household<2.5?half3(.61,.19,.38):
+                            _Household<3.5?half3(.14,.37,.87):half3(1,.57,.09);
+                        half luminance=dot(albedo,half3(.30,.59,.11));
+                        half fabric=saturate(i.surface.y);
+                        // Preserve the weave, printed flowers and sleeve shading.
+                        half3 dyed=accent*(.08+luminance*1.35);
+                        half coverageCloth=mum?fabric*.69:fabric*.39;
+                        albedo=lerp(albedo,dyed,coverageCloth);
+                        if(!mum&&abs(_Household-3)<.3)albedo+=i.surface.x*.18;
+                    }
                     albedo=lerp(albedo,face*i.color,coverage);
                 }
                 half dusk=_TehranLight.x, night=_TehranLight.y, rain=_TehranLight.z;
