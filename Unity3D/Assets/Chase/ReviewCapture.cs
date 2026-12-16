@@ -25,10 +25,15 @@ public sealed partial class ChaseGame {
             preview.AddComponent<MeshRenderer>().sharedMaterials=skin.sharedMaterials;
             skin.enabled=false;
         }
+        // Full movie sequences are opt-in. Headless software rendering of hundreds of
+        // frames can consume the entire Android build timeout after packaging.
+        bool movie=System.Environment.GetEnvironmentVariable("CHASE_REVIEW_MOVIE")=="1";
         void Capture(string name,bool still){
+            if(!movie&&!still)return;
+            if(still)Debug.Log("Review still: "+name);
             for(int i=0;i<skins.Length;i++)
                 if(skins[i].gameObject.activeInHierarchy)skins[i].BakeMesh(poses[i],false);
-            int w=still?720:360,h=still?1280:640;
+            int w=movie&&still?720:360,h=movie&&still?1280:640;
             var target=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             var prior=RenderTexture.active;
             var rgb=new Texture2D(w,h,TextureFormat.RGB24,false);
@@ -66,6 +71,13 @@ public sealed partial class ChaseGame {
             Capture("kit-"+outfit,true);
         }
         dressing=false;RestoreLook();
+        if(!movie){
+            yard.gameObject.SetActive(false);ready=false;
+            run=new Run(42,arcade:true);
+            run.Advance(.55);Present();Capture("chase",true);
+            Debug.Log("Family and wardrobe stills complete");
+            return;
+        }
         yard.gameObject.SetActive(false);ready=false;
         run=new Run(42,powers:false,arcade:true);
         // Repeatable double-back and escape, rendered with the gameplay camera.
